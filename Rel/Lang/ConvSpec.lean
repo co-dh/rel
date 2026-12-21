@@ -301,10 +301,12 @@ theorem convTm_den (ρ : Val) : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : Li
       cases hS : convTm δ [] S with
       | error l => simp only [hS] at hp; cases hp
       | ok s =>
+        by_cases hl : s.lazyHead δ = true
+        · rw [hS] at hp; change (if s.lazyHead δ = true then _ else _) = _ at hp; rw [if_pos hl] at hp; cases hp
         cases hR : convProj δ R with
-        | error l => simp only [hS, hR] at hp; cases hp
+        | error l => rw [hS] at hp; change (if s.lazyHead δ = true then _ else _) = _ at hp; rw [if_neg hl, hR] at hp; cases hp
         | ok x =>
-          simp only [hS, hR] at hp; cases hp
+          rw [hS] at hp; change (if s.lazyHead δ = true then _ else _) = _ at hp; rw [if_neg hl, hR] at hp; cases hp
           have hs : s.den ρ = (S.den ρ)° := ((ihS ρ δ [] hok.2).1 _ hS).1
           rw [Proj.den_pre, hs, (ihR ρ δ [] hok.1).2 _ _ rfl x hR]; exact Relation.flip_comp.symm
   | join R S ihR ihS | diff R S ihR ihS =>
@@ -759,10 +761,12 @@ theorem convTm_instObj_den (ph : List Rel.QAtomicType) (σ : List Obj) (ρ : Val
       cases hS : convTm δ [] S with
       | error l => simp only [hS] at hp; cases hp
       | ok s =>
+        by_cases hl : s.lazyHead δ = true
+        · rw [hS] at hp; change (if s.lazyHead δ = true then _ else _) = _ at hp; rw [if_pos hl] at hp; cases hp
         cases hR : convProj δ R with
-        | error l => simp only [hS, hR] at hp; cases hp
+        | error l => rw [hS] at hp; change (if s.lazyHead δ = true then _ else _) = _ at hp; rw [if_neg hl, hR] at hp; cases hp
         | ok x =>
-          simp only [hS, hR] at hp; cases hp
+          rw [hS] at hp; change (if s.lazyHead δ = true then _ else _) = _ at hp; rw [if_neg hl, hR] at hp; cases hp
           obtain ⟨s', x', hs', hx', rfl⟩ := Proj.instObj_pre ph σ s x hp'
           have hs : s'.den ρ = (S'.den ρ)° := ((ihS ρ δ [] S' hS' hok.2).1 _ _ hS hs').1
           rw [Proj.den_pre, hs, (ihR ρ δ [] R' hR' hok.1).2 _ _ rfl x x' hR hx']; exact Relation.flip_comp.symm

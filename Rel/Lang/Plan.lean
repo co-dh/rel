@@ -575,10 +575,12 @@ theorem convTm_WF : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : List Bool), t.
       cases hS : convTm δ [] S with
       | error l => simp only [hS] at hp; cases hp
       | ok s =>
+        by_cases hl : s.lazyHead δ = true
+        · rw [hS] at hp; change (if s.lazyHead δ = true then _ else _) = _ at hp; rw [if_pos hl] at hp; cases hp
         cases hR : convProj δ R with
-        | error l => simp only [hS, hR] at hp; cases hp
+        | error l => rw [hS] at hp; change (if s.lazyHead δ = true then _ else _) = _ at hp; rw [if_neg hl, hR] at hp; cases hp
         | ok x =>
-          simp only [hS, hR] at hp; cases hp
+          rw [hS] at hp; change (if s.lazyHead δ = true then _ else _) = _ at hp; rw [if_neg hl, hR] at hp; cases hp
           exact Proj.pre_WF ((ihS δ [] ht.2).1 _ hS) ((ihR δ [] ht.1).2 _ _ rfl x hR)
   | join R S ihR ihS | diff R S ihR ihS =>
     refine ⟨fun u hu => ?_, by intro A₁ A₂ h p hp; cases h; dsimp only at hp; unfold convProj at hp; cases hp⟩

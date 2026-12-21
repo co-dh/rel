@@ -2913,6 +2913,14 @@ def convArgTm {A B C D : Obj} (f : Tm A B) (x : Tm C D) (x' : Except String (Tm 
   | .prim r, .ok u => if r.convArg then .arg (.prim r) u else .conv (.arg f x)
   | _, _ => .conv (.arg f x)
 
+/-- `t` runs first a row's lazy converse (`convTm`'s `(.prim r)°`, run on demand), which needs the side its context
+    knows to be the row's domain, so it does not run from its own source. -/
+def Tm.lazyHead {A B : Obj} (δ : Dem) : Tm A B → Bool
+  | .conv t => (t matches .prim _) && t.dem δ []
+  | .comp R _ => R.lazyHead δ
+  | .call _ _ _ _ b => b.lazyHead δ
+  | _ => false
+
 mutual
 
 /-- `R°` for `R` run on demand (§a), itself run on demand: pushed to the leaves by `(RS)° = S°R°`,
@@ -3000,7 +3008,12 @@ def convProj {A₁ A₂ B : Obj} (δ : Dem) (t : Tm (.prod A₁ A₂) B) : Excep
   match t with
   | .outl => pure (.inl .id)
   | .outr => pure (.inr .id)
-  | .comp R S => do let s ← convTm δ [] S; pure (Proj.pre s (← convProj δ R))
+  -- `s` runs from the projection's value alone: a lazy row converse first cannot (`sum°` in Tardy's `penalty°`), so the
+  -- caller tests or reads the side whole
+  | .comp R S => do
+    let s ← convTm δ [] S
+    if s.lazyHead δ then throw "a row's converse run on demand through a projection" else do
+      let x ← convProj δ R; pure (Proj.pre s x)
   | .meet R S => do match Proj.meet (← convProj δ R) (← convProj δ S) with
     | .inr z => pure z
     | .inl _ => throw "a meet across both projections"

@@ -94,6 +94,13 @@ theorem PF.convTm_convIn (δ : Dem) {S : Obj} {b : Bool} (F : PF Obj b) {σ τ :
   | X i => exact convTm_of_false (hR i)
   | _ => rw [convTm.eq_def, if_neg (by simp [Tm.dem, PF.map, PF.tmAlg])]; dsimp only; rw [hj, h]; rfl
 
+/-- `PF.mapConv` at closed leaves runs no row's lazy converse first: its only converse leaves are the closed `R i`. -/
+theorem PF.mapConv_lazyHead (δ : Dem) {b : Bool} (F : PF Obj b) {σ τ : Nat → Obj} (R : (i : Nat) → Tm (σ i) (τ i))
+    (hR : ∀ i, (R i).dem δ [] = false) : (F.mapConv R).lazyHead δ = false := by
+  cases F with
+  | X i => simp only [PF.mapConv, Tm.lazyHead, hR i, Bool.and_false]
+  | _ => rfl
+
 /-- **`convTm` makes `PF.mapConv` of `F(R)`** when every leaf `R i` is closed (`Tm.dem` false, so conversed whole):
     `F(R)` itself runs on demand at every other node, and `convTm` takes the branch `PF.mapConv` writes out. -/
 theorem PF.convTm_map (δ : Dem) : ∀ {b : Bool} (F : PF Obj b) {σ τ : Nat → Obj} (R : (i : Nat) → Tm (σ i) (τ i)),
@@ -112,10 +119,14 @@ theorem PF.convTm_map (δ : Dem) : ∀ {b : Bool} (F : PF Obj b) {σ τ : Nat �
       rw [convTm.eq_def, if_neg (by simp [Tm.dem])]; dsimp only; rw [hG, convTm.eq_def]; rfl
     have pl : convProj δ (Tm.comp (Tm.outl : Tm (.prod (F.app σ) (G.app σ)) _) (PF.map PF.tmAlg F R)) =
         .ok (.inl (.comp (F.mapConv R) .id)) := by
-      rw [convProj.eq_def]; dsimp only; rw [hF, convProj.eq_def]; rfl
+      rw [convProj.eq_def]; dsimp only; rw [hF]
+      change (if (F.mapConv R).lazyHead δ = true then _ else _) = _
+      rw [F.mapConv_lazyHead δ R hR, if_neg Bool.false_ne_true, convProj.eq_def]; rfl
     have pr : convProj δ (Tm.comp (Tm.outr : Tm (.prod (F.app σ) (G.app σ)) _) (PF.map PF.tmAlg G R)) =
         .ok (.inr (.comp (G.mapConv R) .id)) := by
-      rw [convProj.eq_def]; dsimp only; rw [hG, convProj.eq_def]; rfl
+      rw [convProj.eq_def]; dsimp only; rw [hG]
+      change (if (G.mapConv R).lazyHead δ = true then _ else _) = _
+      rw [G.mapConv_lazyHead δ R hR, if_neg Bool.false_ne_true, convProj.eq_def]; rfl
     show convTm δ [] (Tm.pair (Tm.comp Tm.outl (PF.map PF.tmAlg F R)) (Tm.comp Tm.outr (PF.map PF.tmAlg G R))) = _
     rw [convTm.eq_def, if_neg (by simp [Tm.dem])]; dsimp only; rw [hl, hr]; dsimp only; rw [pl, pr]; rfl
   | _, .sum F G _, σ, τ, R, hR => by
