@@ -1597,7 +1597,7 @@ def genCore (m : DenMemo) (fold : Meta.Simp.Context) (pf relC : Name) (vars : Li
 def genRels (n : Name) (opens : List OpenDecl) (prog : Program) (r : Expand.Read) : TermElabM Unit := do
   -- a module that does not import the denotation states no `den` (a test of the elaborator alone)
   unless (← getEnv).contains `Rel.Lang.Tm.den do return
-  let (ds, _, _, _, _, os, _, ks, dens, _) := r
+  let (ds, _, _, _, _, os, _, ks, dens, _, _) := r
   -- one simp set, one `ρ` and so one cache for the program: a callee's body, inlined in each caller's run term, is
   -- simplified once
   let m ← relDenMemo

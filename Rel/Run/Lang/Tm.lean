@@ -209,9 +209,10 @@ abbrev Calls (β : Obj → Obj → Type) := Lean.Name → List Obj → (A B : Ob
     a body once per entry, never a copy at a call. -/
 def Defs.read {β : Obj → Obj → Type} (z : (A B : Obj) → β A B) (f : (e : Entry) → Calls β → β e.A e.B) :
     Defs → Calls β
-  | [], _, _, A, B => z A B
-  | e :: ds, c, os, A, B => if h : e.c = c ∧ e.os = os ∧ e.A = A ∧ e.B = B then h.2.2.1 ▸ h.2.2.2 ▸ f e (Defs.read z f ds)
-      else Defs.read z f ds c os A B
+  | [] => fun _ _ A B => z A B
+  -- `v` bound outside the key test: a reading held as a value computes each entry's `f` once, not once per call
+  | e :: ds => let m := Defs.read z f ds; let v := f e m
+    fun c os A B => if h : e.c = c ∧ e.os = os ∧ e.A = A ∧ e.B = B then h.2.2.1 ▸ h.2.2.2 ▸ v else m c os A B
 
 /-- The entry at the key `(c, os)` at `A ⟶ B`: its parameters and body, and the entries after it, which it reads. -/
 def Defs.find? (D : Defs) : Calls fun A B => Option (List Nat × Tm A B × Defs) :=
@@ -219,6 +220,88 @@ def Defs.find? (D : Defs) : Calls fun A B => Option (List Nat × Tm A B × Defs)
   | [] => none
   | e :: ds => if h : e.c = c ∧ e.os = os ∧ e.A = A ∧ e.B = B then some (e.ks, h.2.2.1 ▸ h.2.2.2 ▸ e.t, ds)
       else Defs.find? ds c os A B
+
+/-- `t`'s size with each call counting `m` at its key (`Defs.size`: its body's, read through the table), so a body read
+    through a call is smaller than the call (`Defs.size_find`): the measure of a pass that reads bodies. -/
+def Tm.sizeW (m : Calls fun _ _ => Nat) : {A B : Obj} → Tm A B → Nat
+  | _, _, .top R | _, _, .conv R | _, _, .lam R
+  | _, _, .mu _ _ _ R | _, _, .hylo _ _ R => R.sizeW m + 1
+  | _, _, .comp R S | _, _, .meet R S | _, _, .join R S | _, _, .diff R S | _, _, .pair R S
+  | _, _, .foldr R S | _, _, .fold R S | _, _, .arg R S
+  | _, _, .nu _ R S => R.sizeW m + S.sizeW m + 1
+  | _, _, .ldiv R S U V | _, _, .rdiv R S U V => R.sizeW m + S.sizeW m + U.sizeW m + V.sizeW m + 1
+  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi .. | _, _, .mem
+  | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .prim _ | _, _, .var .. => 1
+  | A, B, .call c _ os => m c os A B + 1
+
+/-- Every call of `t` passes `p` at its key. -/
+def Tm.callAll (p : Calls fun _ _ => Bool) : {A B : Obj} → Tm A B → Bool
+  | _, _, .top R | _, _, .conv R | _, _, .lam R
+  | _, _, .mu _ _ _ R | _, _, .hylo _ _ R => R.callAll p
+  | _, _, .comp R S | _, _, .meet R S | _, _, .join R S | _, _, .diff R S | _, _, .pair R S
+  | _, _, .foldr R S | _, _, .fold R S | _, _, .arg R S
+  | _, _, .nu _ R S => R.callAll p && S.callAll p
+  | _, _, .ldiv R S U V | _, _, .rdiv R S U V => R.callAll p && S.callAll p && U.callAll p && V.callAll p
+  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi .. | _, _, .mem
+  | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .prim _ | _, _, .var .. => true
+  | A, B, .call c _ os => p c os A B
+
+/-- Whether `D` has an entry at the key. -/
+def Defs.has (D : Defs) : Calls fun _ _ => Bool := fun c os A B => (D.find? c os A B).isSome
+
+/-- Each key once, each body's calls among the entries after it: a call then reads the one entry of its key, and a
+    body read through the table is smaller than its call (`Defs.size_find`). Checked once per program. -/
+def Defs.wf : Defs → Bool
+  | [] => true
+  | e :: ds => !Defs.has ds e.c e.os e.A e.B && e.t.callAll (Defs.has ds) && Defs.wf ds
+
+/-- Each entry's `Tm.sizeW`: its body's size with its calls read at the entries after it. -/
+def Defs.size (D : Defs) : Calls fun _ _ => Nat := D.read (fun _ _ => 0) fun e m => e.t.sizeW m
+
+theorem Defs.wf_tail {e : Entry} {ds : Defs} (h : Defs.wf (e :: ds) = true) : Defs.wf ds = true := by
+  simp only [Defs.wf, Bool.and_eq_true] at h; exact h.2
+
+theorem Tm.sizeW_congr {p : Calls fun _ _ => Bool} {m m' : Calls fun _ _ => Nat}
+    (hm : ∀ c os A B, p c os A B = true → m c os A B = m' c os A B) {A B : Obj} (t : Tm A B) :
+    t.callAll p = true → t.sizeW m = t.sizeW m' := by
+  induction t <;> intro h <;> simp_all [Tm.sizeW, Tm.callAll]
+
+theorem Tm.callAll_mono {p p' : Calls fun _ _ => Bool} (hp : ∀ c os A B, p c os A B = true → p' c os A B = true)
+    {A B : Obj} (t : Tm A B) : t.callAll p = true → t.callAll p' = true := by
+  induction t <;> intro h <;> simp_all [Tm.callAll]
+
+theorem Defs.has_cons {e : Entry} {ds : Defs} {c : Lean.Name} {os : List Obj} {A B : Obj}
+    (h : Defs.has ds c os A B = true) : Defs.has (e :: ds) c os A B = true := by
+  simp only [Defs.has, Defs.find?] at *; split <;> simp_all
+
+/-- A key `ds` has is not `e`'s where `e :: ds` is `wf`. -/
+theorem Defs.wf_ne {e : Entry} {ds : Defs} (hw : Defs.wf (e :: ds) = true) {c : Lean.Name} {os : List Obj} {A B : Obj}
+    (h : Defs.has ds c os A B = true) : ¬(e.c = c ∧ e.os = os ∧ e.A = A ∧ e.B = B) := by
+  rintro ⟨rfl, rfl, rfl, rfl⟩; simp_all [Defs.wf]
+
+/-- **A body found at a key reads, under a `wf` table, smaller than its call**: its `Defs.size` is the body's
+    `sizeW` (its calls the entries after it, which the whole table reads alike), and it calls only keys `D` has. -/
+theorem Defs.size_find : ∀ {D : Defs}, Defs.wf D = true → ∀ {c : Lean.Name} {os : List Obj} {A B : Obj} {ks : List Nat}
+    {b : Tm A B} {D' : Defs}, Defs.find? D c os A B = some (ks, b, D') →
+    Defs.size D c os A B = b.sizeW (Defs.size D) ∧ b.callAll (Defs.has D) = true
+  | [], _, _, _, _, _, _, _, _, hf => by simp [Defs.find?] at hf
+  | e :: ds, hw, c, os, A, B, ks, b, D', hf => by
+    have hne := fun {c os A B} (h : Defs.has ds c os A B = true) => Defs.wf_ne hw (c := c) (os := os) (A := A) (B := B) h
+    have hc : ∀ c os A B, Defs.has ds c os A B = true → Defs.size ds c os A B = Defs.size (e :: ds) c os A B :=
+      fun c os A B h => by simp only [Defs.size, Defs.read, dif_neg (hne h)]
+    simp only [Defs.find?] at hf
+    split at hf
+    · rename_i h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+      simp only [Option.some.injEq, Prod.mk.injEq] at hf; obtain ⟨rfl, rfl, rfl⟩ := hf
+      have hw' := hw; simp only [Defs.wf, Bool.and_eq_true] at hw'
+      refine ⟨?_, Tm.callAll_mono (fun _ _ _ _ => Defs.has_cons) _ hw'.1.2⟩
+      simp only [Defs.size, Defs.read, dif_pos (And.intro rfl (And.intro rfl (And.intro rfl rfl)))]
+      exact Tm.sizeW_congr hc _ hw'.1.2
+    · rename_i h
+      obtain ⟨ih, ha⟩ := Defs.size_find (Defs.wf_tail hw) hf
+      refine ⟨?_, Tm.callAll_mono (fun _ _ _ _ => Defs.has_cons) _ ha⟩
+      simp only [Defs.size, Defs.read, dif_neg h]
+      exact ih.trans (Tm.sizeW_congr hc _ ha)
 
 /-- The object variables `σ` that make the pattern `o` the object `A`, extending `σ`: none where they cannot. -/
 def OExp.unify : OExp → Obj → List (String × Obj) → Option (List (String × Obj))
@@ -539,11 +622,17 @@ def Tm.memAt : (C E : Obj) → Tm C E
 @[simp] theorem Tm.size_memAt (C E : Obj) : (Tm.memAt C E).size = 1 := by
   unfold Tm.memAt; split <;> (try split) <;> (try subst_vars) <;> rfl
 
+@[simp] theorem Tm.sizeW_memAt (m : Calls fun _ _ => Nat) (C E : Obj) : (Tm.memAt C E).sizeW m = 1 := by
+  unfold Tm.memAt; split <;> (try split) <;> (try subst_vars) <;> rfl
+
 /-- `𝟙` at `C ⟶ E`: `id` where `C` is `E`, `𝟘` at any other objects; what `kids` puts for `dom(x)`, which reads
     `x` at its own source, a source a row's type does not tie to `x`'s. -/
 def Tm.idAt (C E : Obj) : Tm C E := if h : C = E then h ▸ .id else .zero
 
 @[simp] theorem Tm.size_idAt (C E : Obj) : (Tm.idAt C E).size = 1 := by
+  unfold Tm.idAt; split <;> (try subst_vars) <;> rfl
+
+@[simp] theorem Tm.sizeW_idAt (m : Calls fun _ _ => Nat) (C E : Obj) : (Tm.idAt C E).sizeW m = 1 := by
   unfold Tm.idAt; split <;> (try subst_vars) <;> rfl
 
 /-- The children `t` reads the variable `k : A ⟶ _` at: from `t`'s source to the nodes of `A` (`Tm.den_local`);
@@ -571,6 +660,12 @@ theorem Tm.size_kids (k : Nat) (A : Obj) {C D : Obj} (t : Tm C D) : ((t.kids k A
   induction t
   case arg f x _ _ => cases f <;> unfold Tm.kids <;> (try dsimp only) <;> (repeat' split) <;> simp_all [Tm.size] <;> omega
   all_goals unfold Tm.kids <;> (try dsimp only) <;> (repeat' split) <;> (try subst_vars) <;> simp_all [Tm.size] <;> omega
+
+theorem Tm.sizeW_kids (m : Calls fun _ _ => Nat) (k : Nat) (A : Obj) {C D : Obj} (t : Tm C D) :
+    ((t.kids k A).getD .zero).sizeW m ≤ t.sizeW m := by
+  induction t
+  case arg f x _ _ => cases f <;> unfold Tm.kids <;> (try dsimp only) <;> (repeat' split) <;> simp_all [Tm.sizeW] <;> omega
+  all_goals unfold Tm.kids <;> (try dsimp only) <;> (repeat' split) <;> (try subst_vars) <;> simp_all [Tm.sizeW] <;> omega
 
 /-- A substitution: the term `σ k A B` for the variable `k` read at `A ⟶ B`; `none` keeps the variable. -/
 abbrev Subst := (k : Nat) → (A B : Obj) → Option (Tm A B)

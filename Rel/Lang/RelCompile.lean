@@ -1737,7 +1737,7 @@ meta partial def heads : Res → List String
     it joins the read's keyed definitions, since no universe is supplied that the source does not write (owner G).
     `REL_PLAN_DIFF=<file>` (measurement, temporary): each definition's run term against the read's, and its demand. -/
 meta def planRun (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
-  let (ds, pr, cs, th, objs, os, io, ks, dens, srcs) := r
+  let (ds, pr, cs, th, objs, os, io, ks, dens, srcs, D) := r
   let o' := mkConst ``Obj
   let ctors := (← getConstInfoInduct ``Tm).ctors
   let log ← (← IO.getEnv "REL_PLAN_DIFF").mapM (IO.FS.Handle.mk · .append)
@@ -1772,7 +1772,7 @@ meta def planRun (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
     if io.any (fun | .output _ _ _ _ _ _ _ k => k == some (Parse.constOf n x) | _ => false) then
       throwError "#rel_compile: `{x}` is output whole, but its term needs keys: write the universe of its source \
         before it (`X.U ≫ …`)"
-  return (ds, pr, cs, th, objs, os, io, ks ++ kd, dens, srcs)
+  return (ds, pr, cs, th, objs, os, io, ks ++ kd, dens, srcs, D)
 
 end Reify
 

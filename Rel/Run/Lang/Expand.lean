@@ -327,7 +327,7 @@ abbrev Rt := List (String × Param × Option (List String))
     term run in its place (`#rel_compile`'s plan) is closed on it as its own is (`closeRes`). -/
 abbrev Read :=
   List (String × Res) × List (String × Top) × List Chk × Thms × Objs × List Once × List Io × List (String × Res) ×
-  List (String × Except Err Res) × List (String × Pos × OTy)
+  List (String × Except Err Res) × List (String × Pos × OTy) × Defs
 
 def paramVars (qs : List Param) : List String :=
   (qs.filterMap (·.ty)).flatMap fun (x, y) => x.vars ++ y.vars
@@ -1372,7 +1372,8 @@ def read (calls : Lean.Name → Option Once) (homes : List (Lean.Name × Program
   let env : Env := { res := res own, ext, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i), pfs := pfx }
   let (e, ds, ps, cs, ths, os, _, io', ks, dens, srcs) ← walk prog env (fun k => useDef (Parse.constOf own k) false) own calls true own specs
     false rt thmSigs check
-  pure (ds, ps, cs, ths, e.objs, os, io ++ io', ks, dens, srcs)
+  -- the .rel path expands every use of a constant (`Elab.build`), so its terms call no entry
+  pure (ds, ps, cs, ths, e.objs, os, io ++ io', ks, dens, srcs, [])
 
 /-! ### Constants as the `Expr` that builds them (`tmE`), and the registry -/
 
