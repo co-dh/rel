@@ -183,5 +183,36 @@ theorem lamDen_total (T : _root_.Rel (Obj.El A) (Obj.El B)) (a : A.El) (l : List
     exact hk x y hx.2 hy.2 e
   exact ⟨L, (lamDen_iff T a L).2 ⟨hL, fun b => by simpa [hm, List.mem_filter] using hl b⟩⟩
 
+/-- An array is below itself extended by a non-empty one (`Obj.lt` on `[B]`: a proper prefix first). -/
+theorem arr_lt_append (B : Obj) : ∀ (xs ys : List B.El), ys ≠ [] → (Obj.arr B).lt xs (xs ++ ys)
+  | [], [], h => (h rfl).elim
+  | [], y :: ys, _ => Obj.lt_nil_cons B y ys
+  | x :: xs, ys, h => (Obj.lt_cons B x x xs (xs ++ ys)).2 (Or.inr ⟨rfl, arr_lt_append B xs ys h⟩)
+
+/-- A shorter prefix of `xs` is below a longer one (`Obj.lt` on `[B]`). -/
+theorem arr_lt_take (B : Obj) (xs : List B.El) {i j : Nat} (hij : i < j) (hj : j ≤ xs.length) :
+    (Obj.arr B).lt (xs.take i) (xs.take j) := by
+  have h := arr_lt_append B (xs.take i) ((xs.take j).drop i) fun h0 => by
+    have := congrArg List.length h0; simp at this; omega
+  have e : xs.take i ++ (xs.take j).drop i = xs.take j := by
+    have t := List.take_append_drop i (xs.take j)
+    rwa [List.take_take, Nat.min_eq_left (by omega)] at t
+  rwa [e] at h
+
+/-- **`Λ(T)` at `a` is `L`** when `L` ascends strictly in `Obj.lt` and its members are the image of `a` under `T`. -/
+theorem lamDen_eq {A B : Obj} {T : _root_.Rel (Obj.El A) (Obj.El B)} {a : A.El} {L : List B.El} (hL : L.Pairwise B.lt)
+    (hm : ∀ b, b ∈ L ↔ T a b) (zs : List B.El) : lamDen T a zs ↔ zs = L :=
+  ⟨fun h => let ⟨hp, hz⟩ := (lamDen_iff _ _ _).1 h; pw_eq hp hL fun b => (hz b).trans (hm b).symm, fun h => (lamDen_iff _ _ _).2 (by subst h; exact ⟨hL, hm⟩)⟩
+
+/-- **`Λ(prefix)` at `xs`**: the one list strictly ascending in `Obj.lt` of the prefixes of `xs` is its prefixes by
+increasing length. -/
+theorem lamDen_inits {B : Obj} {T : _root_.Rel (Obj.El (.arr B)) (Obj.El (.arr B))} (xs : List B.El) (hT : ∀ ys, T xs ys ↔ ys <+: xs)
+    (zs : List (List B.El)) : lamDen T xs zs ↔ zs = (List.range (xs.length + 1)).map fun k => xs.take k :=
+  lamDen_eq ((Verify.pairwise_map_range_iff _ _ _).2 fun _ _ hij hj => arr_lt_take B xs hij (by omega)) (fun ys => by
+    rw [hT, List.mem_map]
+    constructor
+    · rintro ⟨k, -, rfl⟩; exact List.take_prefix k xs
+    · intro h
+      exact ⟨ys.length, List.mem_range.2 (Nat.lt_succ_of_le h.length_le), (List.prefix_iff_eq_take.1 h).symm⟩) zs
 
 end Rel.Lang
