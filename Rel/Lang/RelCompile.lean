@@ -823,6 +823,24 @@ where
     if P.isAppOfArity ``Tm.WF 3 then
       if let some s := P.appArg!.getAppFn.constName? then
         if srcs.any fun _ r => r.s == s then return mkAppN (mkConst (s.getPrefix ++ `wf)) P.appArg!.getAppArgs
+      -- a planned or a lifted term (a family's body, `fam`): by the function's theorem, never computed
+      let wf (A B t : Lean.Expr) := mkApp3 (mkConst ``Tm.WF) A B t
+      match P.appArg!.getAppFnArgs with
+      | (``Tm.plan, #[A, B, t]) => return mkApp4 (mkConst ``Tm.plan_WF) A B t (← pf memo (wf A B t))
+      | (``Option.get, #[_, lu, h]) =>
+        if let (``Tm.lift, #[I, A, B, u]) := lu.getAppFnArgs then
+          return mkAppN (mkConst ``Tm.lift_WF) #[I, A, B, u, ← pf memo (wf A B u), P.appArg!, ← mkEqSymm (← mkAppM ``Option.some_get #[h])]
+      | _ => pure ()
+      -- a node by its equation (`Tm.WF.eq_N`), not by `Tm.WF`'s recursor: matching a body kept symbolic
+      -- (a family's `Option.get`), the kernel would compute it
+      for eq in (← getEqnsFor? ``Tm.WF).getD #[] do
+        let (ms, _, ty) ← forallMetaTelescopeReducing (← inferType (mkConst eq))
+        let some (_, lhs, rhs) := ty.eq? | continue
+        unless ← withReducible (isDefEq lhs P) do continue
+        let ms ← ms.mapM instantiateMVars
+        -- the last equation, the leaves, has a premise per other constructor: left to `whnfD`
+        if ms.any (·.hasMVar) then continue
+        return ← mkEqMPR (mkAppN (mkConst eq) ms) (← pf memo (← instantiateMVars rhs))
     let P' ← whnfD P
     match P'.getAppFnArgs with
     | (``True, #[]) => return mkConst ``True.intro
@@ -839,28 +857,12 @@ meta def evalWhnf (e : Lean.Expr) : MetaM Lean.Expr := do
   | .ok r => pure r
   | .error ex => throwKernelException ex
 
-/-- A term of `Tm` in constructor form down to its leaves and calls: each node's head by the kernel, so a function of
-    terms (`Tm.plan`) computes before a reader that matches on it (`Tm.lift`), whose `whnf` stops at a match on an
-    unfolded call; each subterm once (`memo`). -/
-meta partial def normTm (e : Lean.Expr) : MetaM Lean.Expr := do
-  let memo ← IO.mkRef ({} : Std.HashMap Lean.Expr Lean.Expr)
-  let isTm (a : Lean.Expr) : MetaM Bool := do
-    return !a.hasLooseBVars && (← whnfR (← inferType a)).isAppOfArity ``Tm 2
-  let rec go (e : Lean.Expr) : MetaM Lean.Expr := do
-    if let some r := (← memo.get)[e]? then return r
-    let isCtor (f : Lean.Expr) : MetaM Bool := do
-      let some n := f.constName? | return false
-      return (← getEnv).find? n matches some (.ctorInfo _) && n.getPrefix == ``Tm && n != ``Tm.call
-    -- call by value: a function of terms (`Tm.plan`) is given its arguments computed, so the kernel never recomputes a
-    -- subterm each child of its result still holds as a call
-    let f := e.getAppFn
-    let e' ← if f.isConst && !(← isCtor f) then
-        pure (mkAppN f (← e.getAppArgs.mapM fun a => do if ← isTm a then go a else pure a)) else pure e
-    let w ← evalWhnf e'
-    let r ← if ← isCtor w.getAppFn then
-        pure (mkAppN w.getAppFn (← w.getAppArgs.mapM fun a => do if ← isTm a then go a else pure a)) else pure w
-    memo.modify (·.insert e r); return r
-  go e
+/-- A closed `b : Bool` (`Tm.lift`'s `isSome` of a planned term) by its compiled code, one over free objects or
+    metavariables by the kernel's reducer (`evalWhnf`): the compiled planner costs microseconds, its kernel
+    reduction node by node seconds. -/
+meta def decideTrue (b : Lean.Expr) : MetaM Bool := do
+  if b.hasFVar || b.hasMVar then return (← evalWhnf b).isConstOf ``Bool.true
+  unsafe evalExpr Bool (mkConst ``Bool) b
 
 /-- A call read in a definition: its key `(c, fixed)`, its entry `e`, its callee's table `sub` (`[]` for a family's
     entry), and each read's premise `Has δ e ∧ Tab δ sub`, given once the definition's table is known. -/
@@ -971,6 +973,32 @@ meta def cong (e : Lean.Expr) (kids : List (Nat × Out)) : MetaM (Option Lean.Ex
     | none, some q => acc := some (← mkCongrFun q a)
     | none, none => pure ()
   return acc
+
+/-- `s.den ρ` by its clause (`Tm.den.eq_N`) where `s` is a constructor node: cited, since the kernel matching the clause by
+    reduction runs `Tm.den`'s recursor, which computes each child to constructor form (a family's lift). -/
+meta def denClause (ρ A B s : Lean.Expr) : MetaM (Option Lean.Expr) := do
+  let some k := s.getAppFn.constName? | return none
+  for eq in (← getEqnsFor? ``Tm.den).getD #[] do
+    let k' ← mkConstWithFreshMVarLevels eq
+    let some (_, l, _) := (← inferType k').getForallBody.eq? | continue
+    unless l.appArg!.getAppFn.constName? == some k do continue
+    let (ms, _, ty) ← forallMetaTelescopeReducing (← inferType k')
+    let some (_, lhs, _) := ty.eq? | continue
+    unless ← isDefEq lhs (mkAppN (mkConst ``Tm.den) #[ρ, A, B, s]) do continue
+    return some (mkAppN k' (← ms.mapM instantiateMVars))
+  return none
+
+/-- The meaning of the call spine `c(xs)`, `s` (`Tm.call` under `Tm.arg`s, the arguments `args`), at `ρ`: its body `b`
+    at `Val.args` by `Tm.den_callSpine`, where the kernel unfolding `Tm.den` through `b` would compute it. -/
+meta def callSpine (ρ A B ks n cv os b s : Lean.Expr) (args : List (Lean.Expr × Lean.Expr × Lean.Expr))
+    (val : Lean.Expr) : MetaM Lean.Expr := do
+  let o := mkConst ``Obj
+  let sig (C : Lean.Expr) := Lean.mkLambda `B .default o (mkApp2 (mkConst ``Tm) C (.bvar 0))
+  let tms := Lean.mkLambda `C .default o (mkApp2 (mkConst ``Sigma [0, 0]) o (sig (.bvar 1)))
+  let xs ← mkListLit (mkApp2 (mkConst ``Sigma [0, 0]) o tms) (args.map fun (X, Y, T) =>
+    mkApp4 (mkConst ``Sigma.mk [0, 0]) o tms X (mkApp4 (mkConst ``Sigma.mk [0, 0]) o (sig X) Y T))
+  mkExpectedTypeHint (mkAppN (mkConst ``Tm.den_callSpine) #[A, B, ks, n, cv, os, b, xs, ρ])
+    (← mkEq (mkAppN (mkConst ``Tm.den) #[ρ, A, B, s]) (mkAppN (mkConst ``Tm.den) #[val, A, B, b]))
 
 meta def trans? (p : Lean.Expr) : Option Lean.Expr → MetaM Lean.Expr
   | none => pure p
@@ -1147,7 +1175,8 @@ where
       (kids.foldl (fun (acc : List (Nat × Out)) (x, o) =>
         acc ++ [((as.toList.zipIdx.find? fun (a, i) => a == x && !acc.any (·.1 == i)).elim as.size (·.2), o)]) [])
     let node (s : Lean.Expr) (kids : List (Lean.Expr × Out)) : MetaM Out := do
-      return { s, p := ← cong e (kidsAt kids) }
+      let some q ← cong e (kidsAt kids) | return { s }
+      return { s, p := some (← match ← denClause c.ρ A B s with | some d => mkEqTrans d q | none => pure q) }
     -- a composite `L` with a `@[rel_fuse]` theorem `L = R` (`setify ≫ est Q`) runs as the rows `R`, as the build path
     -- runs it: the theorem's left side matched at `e`'s own `≫` spine, its right side read, the theorem the proof
     let heads (x : Lean.Expr) := (compSpine x).map (·.getAppFn.constName?)
@@ -1537,7 +1566,7 @@ where
       let φ ← parts c i ρb ps (b.instantiate1 i)
       if φ.containsFVar i.fvarId! then fail m!"the key {x} is used other than in a fibre `fib F {x}` or an own definition"
       -- `φ` reads its parts at `ρb` alone: each a slot of `ρb` (`base`), no binder around, new binders past the parts
-      let read (c' : Ctx) : MetaM (Out × Lean.Expr × Option (Lean.Expr × Lean.Expr)) := do
+      let read (c' : Ctx) : MetaM (Out × Lean.Expr × Option (Lean.Expr × Lean.Expr × Lean.Expr)) := do
         let o ← go { c' with ρ := ρb, base := ρb, binds := [], next := (← ps.get).size, memo := ← IO.mkRef {} } φ X Y
         let t ← instantiateMVars o.s
         -- the body planned before it is lifted (`Tm.plan_den`): a rewrite reading neighbours (a division cut to its
@@ -1566,8 +1595,8 @@ where
             if word h then do let ks ← ls.filterM keyLaw; return if ks.isEmpty then m else m.insert h ks
             else return m.insert h ls
           read { c with leaves }
-      let some (tl, l) := l? | fail m!"its body {t} has a node with no lift to a family (`Tm.lift`)"
-      let hl ← mkEqRefl (mkApp2 (mkConst ``Option.some [0]) (tm ``Tm #[I, prod X Y]) l)
+      let some (tl, l, h) := l? | fail m!"its body {t} has a node with no lift to a family (`Tm.lift`)"
+      let hl ← mkEqSymm (← mkAppM ``Option.some_get #[h])
       -- each part as a family at the outer valuation, and `(fun a b => T i (a, b)) = part`, its fibre at `i`
       let at_ (U V : Lean.Expr) : MetaM Lean.Expr := do
         let el (o : Lean.Expr) := mkApp (mkConst ``Obj.El) o

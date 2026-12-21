@@ -110,6 +110,23 @@ theorem rdivDen_iff {TR : _root_.Rel (Obj.El A) (Obj.El C)} {TS : _root_.Rel (Ob
     rdivDen TR TS TA TB x y ↔ (∀ c, TS y c → TR x c) ∧ ((∃ c, TS y c) ∨ ((∃ a, TA a x) ∧ ∃ b, TB b y)) :=
   ldivDen_iff.trans (and_congr Iff.rfl (or_congr Iff.rfl and_comm))
 
+/-- A division reads its divisor only at its dividend's sources: `R \ S = R \ (dom(R) S)`, the plan's semi-join that
+    runs `S` knowing its domain (`Tm.planAt`). -/
+theorem ldivDen_dom {TR : _root_.Rel (Obj.El A) (Obj.El B)} {TS : _root_.Rel (Obj.El A) (Obj.El C)}
+    {TB : _root_.Rel (Obj.El B) (Obj.El B)} {TC : _root_.Rel (Obj.El C) (Obj.El C)} :
+    ldivDen TR ((𝟙 _ ⊓ TR ≫ TR°) ≫ TS) TB TC = ldivDen TR TS TB TC := by
+  funext b c; apply propext; rw [ldivDen_iff, ldivDen_iff]
+  refine and_congr ⟨fun h a ha => ?_, fun h a ha => ⟨a, ⟨rfl, b, ha, ha⟩, h a ha⟩⟩ Iff.rfl
+  obtain ⟨a', ⟨rfl, -⟩, hs⟩ := h a ha; exact hs
+
+/-- The mirror of `ldivDen_dom`: `R / S = (R ran(S)) / S`. -/
+theorem rdivDen_ran {TR : _root_.Rel (Obj.El A) (Obj.El C)} {TS : _root_.Rel (Obj.El B) (Obj.El C)}
+    {TA : _root_.Rel (Obj.El A) (Obj.El A)} {TB : _root_.Rel (Obj.El B) (Obj.El B)} :
+    rdivDen (TR ≫ (𝟙 _ ⊓ TS° ≫ TS°°)) TS TA TB = rdivDen TR TS TA TB := by
+  funext x y; apply propext; rw [rdivDen_iff, rdivDen_iff]
+  refine and_congr ⟨fun h c hc => ?_, fun h c hc => ⟨c, h c hc, rfl, y, hc, hc⟩⟩ Iff.rfl
+  obtain ⟨c', hr, rfl, -⟩ := h c hc; exact hr
+
 /-- The division counit `(R / S) ≫ S ≤ R` at `S = e ≫ m`, `R = e' ≫ m' ≫ R0` with each converse
 distributed over the composition, as `Tm.den` unfolds it. Pointwise, since the distributed converse is not definitionally `(e ≫ m)°` (the `∧` swaps). -/
 theorem ldivDen_recip_comp_le {C Y X : Obj} {β β' α : Type} (e : _root_.Rel (Obj.El Y) β) (m : _root_.Rel β (Obj.El C))

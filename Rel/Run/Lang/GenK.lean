@@ -66,9 +66,8 @@ def compR {A B C : Obj} (r : Tab A B) (s : Tab B C) : Rel A C := match Tab.compS
     (`Tab.compTabMat`), so it is never read back as rows; else as `compR`. -/
 def compV {A B C : Obj} (r : Tab A B) : Rel B C → Rel A C
   | .bits g w o x ra y rc => match Tab.compTabMat r g w o x ra with
-    | .ok (ka, o', ⟨_, key⟩, ra') =>
-      if ka.toNat * w.toNat ≤ Tab.bitsMax then .bits ka w o' key ra' y rc
-      else match Tab.ofBits g w o x ra y rc with | .ok s => compR r s | .error e => .tab (.error e)
+    | .ok (some (ka, o', ⟨_, key⟩, ra')) => .bits ka w o' key ra' y rc
+    | .ok none => match Tab.ofBits g w o x ra y rc with | .ok s => compR r s | .error e => .tab (.error e)
     | .error e => .tab (.error e)
   | S => match S.runE {} with | .ok s => compR r s | .error e => .tab (.error e)
 
