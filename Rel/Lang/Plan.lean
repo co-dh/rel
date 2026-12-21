@@ -201,23 +201,50 @@ theorem Tm.closeUnit_WF {A B : Obj} (t : Tm A B) (h : t.WF) : t.closeUnit.WF := 
     · exact h
   · exact h
 
-/-- The converse of a planned term: `u°° = u`, else `convTm`'s converse run from the other side, else `r°`. -/
+/-- `t` with each product of closed operands behind its universe `ran⟨dom R, ⊤(dom S)⟩` (`Tm.guard`), inner ones first,
+    as the build closes every product: run whole (`Tm.planConv`), a product reads no keys, where its `π₁` would. -/
+def Tm.closeProd : {A B : Obj} → (t : Tm A B) → (u : Tm A B) ×' (∀ ρ, u.den ρ = t.den ρ) ∧ (t.WF → u.WF)
+  | _, _, .comp R S => let ⟨r, hr, wr⟩ := R.closeProd; let ⟨s, hs, ws⟩ := S.closeProd
+    ⟨.comp r s, fun ρ => by simp only [Tm.den, hr, hs], fun h => ⟨wr h.1, ws h.2⟩⟩
+  | .prod _ _, _, .pair (.comp .outl R) (.comp .outr S) => let ⟨r, hr, wr⟩ := R.closeProd; let ⟨s, hs, ws⟩ := S.closeProd
+    have hp : ∀ ρ, (Tm.pair (.comp .outl r) (.comp .outr s)).den ρ = (Tm.pair (.comp .outl R) (.comp .outr S)).den ρ :=
+      fun ρ => by simp only [Tm.den, hr, hs]
+    if r.dem Dem.empty [] || s.dem Dem.empty [] then ⟨.pair (.comp .outl r) (.comp .outr s), hp, fun h =>
+      ⟨⟨trivial, wr h.1.2⟩, trivial, ws h.2.2⟩⟩
+    else ⟨.comp ((Tm.dom r).prodUni (Tm.dom s)) (.pair (.comp .outl r) (.comp .outr s)), fun ρ =>
+      (Tm.prodUni_dom_comp_den rfl rfl rfl ρ r s).trans (hp ρ), fun h =>
+      ⟨⟨rfl, ⟨rfl, wr h.1.2⟩, rfl, ws h.2.2⟩, ⟨trivial, wr h.1.2⟩, trivial, ws h.2.2⟩⟩
+  | _, _, .pair R S => let ⟨r, hr, wr⟩ := R.closeProd; let ⟨s, hs, ws⟩ := S.closeProd
+    ⟨.pair r s, fun ρ => by simp only [Tm.den, hr, hs], fun h => ⟨wr h.1, ws h.2⟩⟩
+  | _, _, .meet R S => let ⟨r, hr, wr⟩ := R.closeProd; let ⟨s, hs, ws⟩ := S.closeProd
+    ⟨.meet r s, fun ρ => by simp only [Tm.den, hr, hs], fun h => ⟨wr h.1, ws h.2⟩⟩
+  | _, _, .join R S => let ⟨r, hr, wr⟩ := R.closeProd; let ⟨s, hs, ws⟩ := S.closeProd
+    ⟨.join r s, fun ρ => by simp only [Tm.den, hr, hs], fun h => ⟨wr h.1, ws h.2⟩⟩
+  | _, _, .diff R S => let ⟨r, hr, wr⟩ := R.closeProd; let ⟨s, hs, ws⟩ := S.closeProd
+    ⟨.diff r s, fun ρ => by simp only [Tm.den, hr, hs], fun h => ⟨wr h.1, ws h.2⟩⟩
+  | _, _, .conv R => let ⟨r, hr, wr⟩ := R.closeProd; ⟨.conv r, fun ρ => by simp only [Tm.den, hr], wr⟩
+  | _, _, t => ⟨t, fun _ => rfl, fun h => h⟩
+
+/-- The converse of a planned term: `u°° = u`; a term that runs closed once its products are (`Tm.closeProd`) its
+    table's converse `r°`, which needs no side known, where `convTm`'s pushed in can reach a row with no converse kernel
+    (`plus°`); else `convTm`'s, else `r°`. -/
 def Tm.planConv {A B : Obj} (r : Tm A B) : Tm B A :=
   match r with
   | .conv u => u
-  | r => match convTm Dem.closed [] r with
+  | r => if !r.closeProd.1.dem Dem.empty [] then .conv r.closeProd.1 else match convTm Dem.closed [] r with
     | .ok u => u
     | .error _ => .conv r
 
 /-- A closed coreflexive `g` with `g t = t` that bounds `t`'s source, read down `t`'s left spine, with the evidence:
     `R × S` of two closed operands behind `ran⟨dom R, ⊤(dom S)⟩`, the closed universe of `dom R × dom S`
     (`Tm.prodUni_dom_comp_den`), where the source writes `R × S` as the universe of a product (`Z.U × Z.U`). -/
-def Tm.guard : {A B : Obj} → (t : Tm A B) → Option ((g : Tm A A) ×' ∀ ρ, g.den ρ ≫ t.den ρ = t.den ρ)
-  | _, _, .comp R S => R.guard.map fun ⟨g, h⟩ => ⟨g, fun ρ => by
-    show g.den ρ ≫ (R.den ρ ≫ S.den ρ) = R.den ρ ≫ S.den ρ; rw [← Relation.comp_assoc, h ρ]⟩
+def Tm.guard : {A B : Obj} → (t : Tm A B) → Option ((g : Tm A A) ×' (∀ ρ, g.den ρ ≫ t.den ρ = t.den ρ) ∧ (t.WF → g.WF))
+  | _, _, .comp R S => R.guard.map fun ⟨g, h, w⟩ => ⟨g, fun ρ => by
+    show g.den ρ ≫ (R.den ρ ≫ S.den ρ) = R.den ρ ≫ S.den ρ; rw [← Relation.comp_assoc, h ρ], fun h => w h.1⟩
   | .prod _ _, _, .pair (.comp .outl R) (.comp .outr S) =>
     if R.dem Dem.empty [] || S.dem Dem.empty [] then none
-    else some ⟨(Tm.dom R).prodUni (Tm.dom S), fun ρ => Tm.prodUni_dom_comp_den rfl rfl rfl ρ R S⟩
+    else some ⟨(Tm.dom R).prodUni (Tm.dom S), fun ρ => Tm.prodUni_dom_comp_den rfl rfl rfl ρ R S,
+      fun h => ⟨rfl, ⟨rfl, h.1.2⟩, rfl, h.2.2⟩⟩
   | _, _, _ => none
 
 /-- A term from the unit that needs keys runs at the unit's one key (`Tm.closeUnit`); any other behind its `Tm.guard`. -/
@@ -232,8 +259,17 @@ theorem Tm.closeOne_den (ρ : Val) {A B : Obj} (t : Tm A B) : t.closeOne.den ρ 
   · split
     · match hg : t.guard with
       | none => rfl
-      | some ⟨g, h⟩ => exact h ρ
+      | some ⟨g, h, _⟩ => exact h ρ
     · rfl
+
+theorem Tm.closeOne_WF {A B : Obj} (t : Tm A B) (h : t.WF) : t.closeOne.WF := by
+  unfold Tm.closeOne; split
+  · exact Tm.closeUnit_WF _ h
+  · split
+    · match hg : t.guard with
+      | none => exact h
+      | some ⟨g, _, w⟩ => exact ⟨w h, h⟩
+    · exact h
 
 
 theorem Tm.WF.convOK (ρ : Val) {A B : Obj} {t : Tm A B} (h : t.WF) : t.ConvOK ρ Dem.closed := by
@@ -423,6 +459,209 @@ theorem Tm.subst_WF (σ : Subst) (hσ : ∀ j C D x, σ j C D = some x → x.WF)
     exact ⟨ihR σ hσ _ ht.1, ihS σ hσ _ ht.2.1, ihU σ hσ _ ht.2.2.1, ihV σ hσ _ ht.2.2.2⟩
   | conv _ ih | top _ ih | lam _ ih => exact ih σ hσ _ ht
   | _ => exact ht
+
+/-- `Tm.WF` of a term built from structural nodes, rows `prims` lists and parts already `WF`. -/
+local macro "wf_tac" : tactic => `(tactic| repeat' first | refine ⟨?_, ?_⟩ | exact True.intro | assumption | exact rfl)
+
+/-- A lifted term keeps `Tm.WF`: the rows `Tm.lift` writes (`dom`, `foldI`) are the ones `prims` lists, every other
+    node is the term's own or structural; by `Tm.lift_den`'s induction, its three parts. -/
+theorem Tm.lift_WF (I : Obj) {A B : Obj} (t : Tm A B) (ht : t.WF) {l : Tm I (.prod A B)} (h : t.lift I = some l) :
+    l.WF := by
+  -- every node a structural one, a row `prims` lists or a part already `WF`
+  have hc : ∀ {A B : Obj} (t : Tm A B), t.WF → (t.const I).WF := fun t h => by
+    unfold Tm.const Tm.constRun; split <;> split <;> wf_tac
+  have hrd : ∀ {A B C D : Obj} (f : Tm A B) (l : Tm I (.prod C D)) r, l.WF → Tm.liftRanDom I f l = some r → r.WF := by
+    intro A B C D f l r hl h
+    unfold Tm.liftRanDom at h; split at h
+    · split at h
+      · rename_i e; obtain ⟨_, _, rfl, rfl⟩ := e; cases h; simp only [cast_eq]; wf_tac
+      · split at h
+        · rename_i e; obtain ⟨_, _, rfl, rfl⟩ := e; cases h; simp only [cast_eq]; wf_tac
+        · cases h
+    · cases h
+  have hdk : ∀ {A B C D : Obj} (f : Tm A B) (k : Tm (.prod I C) D) r, k.WF → Tm.liftDomK I f k = some r → r.WF := by
+    intro A B C D f k r hk h
+    unfold Tm.liftDomK at h; split at h
+    · split at h
+      · rename_i e; obtain ⟨_, _, rfl, rfl⟩ := e; cases h; simp only [cast_eq]; wf_tac
+      · cases h
+    · cases h
+  suffices H : ∀ {A B : Obj} (t : Tm A B), t.WF →
+      (∀ l : Tm I (.prod A B), t.lift I = some l → l.WF) ∧
+      (∀ ps (f' : Tm (.prod I A) (.prod I B)), t.liftRow I ps = some f' → f'.WF) ∧
+      ∀ (l : Tm I (.prod A B)) (k : Tm (.prod I A) B), l.WF → t.liftK I l = some k → k.WF from (H t ht).1 l h
+  -- a node whose keyed form is `π₂t` closed, else its family read at the key (`Tm.liftK`'s last case)
+  have dflt : ∀ {A B : Obj} {t : Tm A B}, t.WF →
+      (∀ l, t.liftK I l = if t.fv.isEmpty then some (.comp .outr t) else some (.comp l.key .outr)) →
+      ∀ (l : Tm I (.prod A B)) (k : Tm (.prod I A) B), l.WF → t.liftK I l = some k → k.WF := by
+    intro A B t ht e l k hl hk; rw [e] at hk; split at hk <;> (cases hk; wf_tac)
+  intro A B t
+  induction t with
+  | var k =>
+    exact fun ht => ⟨fun l h => by simp only [Tm.lift, Option.some.injEq] at h; subst h; trivial,
+      fun _ _ h => by simp [Tm.liftRow] at h, dflt ht fun _ => rfl⟩
+  | top V ih =>
+    intro ht
+    refine ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h, fun l k _ hk => ?_⟩
+    · simp only [Tm.lift, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at h
+      obtain ⟨V', hV, rfl⟩ := h
+      have := (ih ht).1 _ hV; wf_tac
+    · simp only [Tm.liftK] at hk; split at hk
+      · cases hk; exact ⟨True.intro, ht⟩
+      simp only [Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at hk
+      obtain ⟨V', hV, rfl⟩ := hk
+      have := (ih ht).1 _ hV; wf_tac
+  | comp R S ihR ihS =>
+    intro ht
+    refine ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h, fun l k hl hk => ?_⟩
+    · simp only [Tm.lift, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at h
+      obtain ⟨S', hS, k, hk, R', hR, rfl⟩ := h
+      have := (ihR ht.1).1 _ hR; have := (ihS ht.2).2.2 _ _ ((ihS ht.2).1 _ hS) hk; wf_tac
+    simp only [Tm.liftK] at hk; split at hk
+    · cases hk; exact ⟨True.intro, ht⟩
+    simp only [Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at hk
+    obtain ⟨R', hR, kR, hkR, S', hS, kS, hkS, rfl⟩ := hk
+    have := (ihR ht.1).2.2 _ _ ((ihR ht.1).1 _ hR) hkR; have := (ihS ht.2).2.2 _ _ ((ihS ht.2).1 _ hS) hkS; wf_tac
+  | conv R ih =>
+    intro ht
+    refine ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h, dflt ht fun _ => rfl⟩
+    simp only [Tm.lift, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨R', hR, rfl⟩ := h
+    have := (ih ht).1 _ hR; wf_tac
+  | meet R S ihR ihS | join R S ihR ihS | diff R S ihR ihS | pair R S ihR ihS =>
+    intro ht
+    refine ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h, fun l k hl hk => ?_⟩
+    · simp only [Tm.lift, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at h
+      obtain ⟨R', hR, S', hS, rfl⟩ := h
+      have := (ihR ht.1).1 _ hR; have := (ihS ht.2).1 _ hS; wf_tac
+    simp only [Tm.liftK] at hk; split at hk
+    · cases hk; exact ⟨True.intro, ht⟩
+    simp only [Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at hk
+    obtain ⟨R', hR, kR, hkR, S', hS, kS, hkS, rfl⟩ := hk
+    have := (ihR ht.1).2.2 _ _ ((ihR ht.1).1 _ hR) hkR; have := (ihS ht.2).2.2 _ _ ((ihS ht.2).1 _ hS) hkS; wf_tac
+  | ldiv R S U V ihR ihS ihU ihV | rdiv R S U V ihR ihS ihU ihV =>
+    intro ht
+    refine ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h, dflt ht fun _ => rfl⟩
+    simp only [Tm.lift, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨R', hR, S', hS, U', hU, V', hV, rfl⟩ := h
+    have := (ihR ht.1).1 _ hR; have := (ihS ht.2.1).1 _ hS; have := (ihU ht.2.2.1).1 _ hU
+    have := (ihV ht.2.2.2).1 _ hV; wf_tac
+  | lam R ih =>
+    intro ht
+    refine ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h, dflt ht fun _ => rfl⟩
+    simp only [Tm.lift, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨R', hR, rfl⟩ := h
+    have := (ih ht).1 _ hR; wf_tac
+  | fold e S ihe ihS =>
+    intro ht
+    refine ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h, fun l k _ hk => ?_⟩
+    · simp only [Tm.lift, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at h
+      obtain ⟨e', he, S', hS, kS, hkS, rfl⟩ := h
+      have := (ihe ht.1).1 _ he; have := (ihS ht.2).2.2 _ _ ((ihS ht.2).1 _ hS) hkS; wf_tac
+    simp only [Tm.liftK] at hk; split at hk
+    · cases hk; exact ⟨True.intro, ht⟩
+    simp only [Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at hk
+    obtain ⟨e', he, S', hS, kS, hkS, rfl⟩ := hk
+    have := (ihe ht.1).1 _ he; have := (ihS ht.2).2.2 _ _ ((ihS ht.2).1 _ hS) hkS; wf_tac
+  | foldr e S ihe ihS =>
+    intro ht
+    refine ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h, dflt ht fun _ => rfl⟩
+    simp only [Tm.lift, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨e', he, S', hS, kS, hkS, rfl⟩ := h
+    have := (ihe ht.1).1 _ he; have := (ihS ht.2).2.2 _ _ ((ihS ht.2).1 _ hS) hkS; wf_tac
+  | nu k S b ihS ihb =>
+    intro ht
+    refine ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h, dflt ht fun _ => rfl⟩
+    simp only [Tm.lift, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨S', hS, b', hb, rfl⟩ := h
+    have := (ihS ht.1).1 _ hS; have := (ihb ht.2).1 _ hb; wf_tac
+  | mu k w n b ih =>
+    intro ht
+    have h1 : ∀ l, (Tm.mu k w n b).lift I = some l → l.WF := fun l h => by
+      simp only [Tm.lift, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at h
+      obtain ⟨b', hb, rfl⟩ := h
+      exact ((ih ht).1 _ hb : b'.WF)
+    refine ⟨h1, fun _ _ h => by simp [Tm.liftRow] at h, fun l kt hl hk => ?_⟩
+    simp only [Tm.liftK] at hk; split at hk
+    · cases hk; exact ⟨True.intro, ht⟩
+    split at hk
+    · next t' hd =>
+      cases hk
+      simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at hd
+      obtain ⟨b', hb', kb, hkb, hd⟩ := hd
+      split at hd
+      · cases hd
+      cases hd
+      exact Tm.subst_WF _ (fun j C D x e => by
+        simp only [Subst.unkeyed] at e; split at e
+        · rename_i hj; obtain ⟨rfl, rfl, rfl⟩ := hj; cases e; simp only [cast_eq]; wf_tac
+        · cases e) false _ ((ih ht).2.2 _ _ ((ih ht).1 _ hb') hkb)
+    · cases hk; wf_tac
+  | hylo k w b ih =>
+    intro ht
+    refine ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h, dflt ht fun _ => rfl⟩
+    simp only [Tm.lift, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨b', hb, rfl⟩ := h
+    exact ((ih ht).1 _ hb : b'.WF)
+  | arg f x ihf ihx =>
+    intro ht
+    have hka : ∀ a', Tm.keyArg (x.lift I) (x.liftK I) = some a' → a'.WF := by
+      intro a' h
+      simp only [Tm.keyArg, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+      obtain ⟨x', hx, h⟩ := h
+      have := (ihx ht.2).1 _ hx
+      split at h
+      · simp only [Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at h
+        obtain ⟨kx, hkx, rfl⟩ := h
+        have := (ihx ht.2).2.2 _ _ ‹_› hkx; wf_tac
+      · cases h; wf_tac
+    have hr : ∀ ps f', (Tm.arg f x).liftRow I ps = some f' → f'.WF := by
+      intro ps f' h
+      simp only [Tm.liftRow, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at h
+      obtain ⟨g', hg, a', ha, rfl⟩ := h
+      have := (ihf ht.1).2.1 _ _ hg; have := hka a' ha; wf_tac
+    have h1 : ∀ l, (Tm.arg f x).lift I = some l → l.WF := by
+      intro l h
+      simp only [Tm.lift] at h
+      split at h
+      · cases h; exact hc _ ht
+      · simp only [Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff] at h
+        obtain ⟨x', hx, h⟩ := h
+        cases e : Tm.liftRanDom I f x' with
+        | some r => rw [e] at h; cases h; exact hrd f x' _ ((ihx ht.2).1 _ hx) e
+        | none =>
+        rw [e] at h
+        simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
+        obtain ⟨g', hg, a', ha, rfl⟩ := h
+        have := (ihf ht.1).2.1 _ _ hg; have := hka a' ha; wf_tac
+    refine ⟨h1, hr, fun l k hl hk => ?_⟩
+    simp only [Tm.liftK] at hk; split at hk
+    · cases hk; exact ⟨True.intro, ht⟩
+    split at hk
+    · next k' hd =>
+      cases hk
+      simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at hd
+      obtain ⟨x', hx', kx, hkx, hd⟩ := hd
+      exact hdk f kx _ ((ihx ht.2).2.2 _ _ ((ihx ht.2).1 _ hx') hkx) hd
+    split at hk
+    · cases hk; wf_tac
+    split at hk
+    · next k' hd =>
+      cases hk
+      simp only [Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at hd
+      obtain ⟨g', hg, a', ha, rfl⟩ := hd
+      have := (ihf ht.1).2.1 _ _ hg; have := hka a' ha; wf_tac
+    · cases hk; wf_tac
+  | prim r =>
+    intro ht
+    refine ⟨fun l h => ?_, fun _ _ h => ?_, dflt ht fun _ => rfl⟩
+    · simp only [Tm.lift, Option.some.injEq] at h; subst h; exact hc _ ht
+    · simp only [Tm.liftRow] at h; split at h
+      · cases h; exact ht
+      · cases h
+  | _ =>
+    exact fun ht => ⟨fun l h => by simp only [Tm.lift, Option.some.injEq] at h; subst h; exact hc _ ht,
+      fun _ _ h => by simp [Tm.liftRow] at h, dflt ht fun _ => rfl⟩
 
 theorem Tm.spine_WF {A B : Obj} (t : Tm A B) (h : t.WF) : t.spine.1.WF ∧ ∀ y ∈ t.spine.2, y.2.2.WF := by
   induction t with
@@ -749,6 +988,8 @@ theorem Tm.planConv_den {A B : Obj} (r : Tm A B) (h : r.WF) :
   unfold Tm.planConv; split
   · exact ⟨fun _ => rfl, h⟩
   · split
+    · exact ⟨fun ρ => by show (r.closeProd.1.den ρ)° = _; rw [r.closeProd.2.1 ρ], r.closeProd.2.2 h⟩
+    split
     · next u hu => exact ⟨fun ρ => ((convTm_den ρ _ Dem.closed [] (Tm.WF.convOK ρ h)).1 u hu).1, (convTm_WF _ _ _ h).1 u hu⟩
     · exact ⟨fun _ => rfl, h⟩
 
@@ -846,21 +1087,50 @@ theorem Tm.testMeet_side {A B : Obj} (R t : Tm A B) (h : t.WF) (ρ : Val) :
   · rintro ⟨hr, ht⟩
     exact ⟨(a, b), ⟨rfl, hr⟩, (a, b), (back_iff hc _ _).1 (by rw [Tm.test_back ρ t h]; exact ht), rfl⟩
 
-/-- `π₁t ∩ π₂` (`cor(t)`'s argument) as `τ(t) ≫ π₂` where `t` divides (`Tm.divs`): the pairs in demand run the
-    division's pair test, where the meet would run the division on its left side alone, which no universe bounds. -/
+/-- `t` with `π₁` off the head of its left spine, `π₁ ≫ u = t`: the plan folds `≫` to the left (`Tm.compPlanL`), so
+    `π₁ ≫ u` reads `((π₁ ≫ u₁) ≫ u₂) ≫ …`. -/
+def Tm.outlOf : {A B C : Obj} → (t : Tm (.prod A B) C) →
+    Option ((u : Tm A C) ×' (∀ ρ, (Tm.comp .outl u).den ρ = t.den ρ) ∧ (t.WF → u.WF))
+  | _, _, _, .comp .outl u => some ⟨u, fun _ => rfl, fun h => h.2⟩
+  | _, _, _, .comp R S => R.outlOf.map fun ⟨u, h, w⟩ => ⟨.comp u S, fun ρ => by
+      show Tm.den ρ .outl ≫ (u.den ρ ≫ S.den ρ) = R.den ρ ≫ S.den ρ
+      rw [← Relation.comp_assoc]; exact congrArg (· ≫ S.den ρ) (h ρ), fun h' => ⟨w h'.1, h'.2⟩⟩
+  | _, _, _, _ => none
+
+/-- `π₁t ∩ π₂` (`cor(t)`'s argument) where `t` divides (`Tm.divs`) as `τ(t) ≫ π₂`: the pairs in demand run the
+    division's pair test, where the meet would run the division on its left side alone, which no universe bounds;
+    where `t` runs closed as `ran⟨dom t, t⟩ ≫ π₂`, closed: the meet's sides are `t`'s pairs, which no side bounds. -/
 -- pointfree-allow (owner E, 12-21): compiler meta-code returning `Option (Σ' term, certificate)`, not a relation
-def Tm.testMeet (side : Bool) : {A B : Obj} → (t : Tm A B) → Option ((u : Tm A B) ×' (t.WF → (∀ ρ, u.den ρ = t.den ρ) ∧ u.WF))
-  | _, _, .meet (.comp .outl t) .outr =>
-    if t.divs then some ⟨.comp t.test .outr, fun h => ⟨fun ρ => by
+def Tm.testCor {A B : Obj} (t : Tm A B) :
+    Option ((u : Tm (.prod A B) B) ×' (t.WF → (∀ ρ, u.den ρ = (Tm.meet (.comp .outl t) .outr).den ρ) ∧ u.WF)) :=
+  if t.divs then some ⟨.comp t.test .outr, fun ht => ⟨fun ρ => by
       have hc := (Tm.test_Test t).den_le ρ
       funext p b; obtain ⟨a, b'⟩ := p; apply propext
       simp only [Tm.den, Relation.Comp, graph, Pi.inf_apply, inf_Prop_eq]
       constructor
       · rintro ⟨q, hq, rfl⟩; obtain rfl := hc _ _ hq
-        exact ⟨⟨a, rfl, by rw [← Tm.test_back ρ t h.1.2]; exact (back_iff hc _ _).2 hq⟩, rfl⟩
-      · rintro ⟨⟨_, rfl, ht⟩, rfl⟩
-        exact ⟨_, (back_iff hc _ _).1 (by rw [Tm.test_back ρ t h.1.2]; exact ht), rfl⟩,
-      ⟨Tm.test_WF _ h.1.2, trivial⟩⟩⟩ else none
+        exact ⟨⟨a, rfl, by rw [← Tm.test_back ρ t ht]; exact (back_iff hc _ _).2 hq⟩, rfl⟩
+      · rintro ⟨⟨_, rfl, ht'⟩, rfl⟩
+        exact ⟨_, (back_iff hc _ _).1 (by rw [Tm.test_back ρ t ht]; exact ht'), rfl⟩,
+      ⟨Tm.test_WF _ ht, trivial⟩⟩⟩
+  else if t.dem Dem.empty [] then none
+  else some ⟨.comp (Tm.ran (.pair (Tm.dom t) t)) .outr, fun ht => ⟨fun ρ => by
+      funext p c; obtain ⟨a, b⟩ := p; apply propext
+      show (∃ q, (Tm.ran (.pair (Tm.dom t) t)).den ρ (a, b) q ∧ c = q.2) ↔ ((∃ x, x = a ∧ t.den ρ x c) ∧ c = b)
+      simp only [Tm.ran_den']
+      constructor
+      · rintro ⟨q, ⟨rfl, m, hd, hm⟩, rfl⟩
+        rw [Tm.dom_den] at hd; obtain ⟨rfl, -⟩ := hd; exact ⟨⟨_, rfl, hm⟩, rfl⟩
+      · rintro ⟨⟨_, rfl, hab⟩, rfl⟩
+        refine ⟨_, ⟨rfl, _, ?_, hab⟩, rfl⟩; rw [Tm.dom_den]; exact ⟨rfl, _, hab, hab⟩,
+      ⟨⟨rfl, ⟨rfl, ht⟩, ht⟩, trivial⟩⟩⟩
+
+-- pointfree-allow (owner E, 12-21): compiler meta-code returning `Option (Σ' term, certificate)`, not a relation
+def Tm.testMeet (side : Bool) : {A B : Obj} → (t : Tm A B) → Option ((u : Tm A B) ×' (t.WF → (∀ ρ, u.den ρ = t.den ρ) ∧ u.WF))
+  | _, _, .meet l .outr => match l.outlOf with
+    | some ⟨t, hl, wl⟩ => t.testCor.map fun ⟨u, hu⟩ => ⟨u, fun h => ⟨fun ρ => by
+        rw [(hu (wl h.1)).1 ρ]; show _ ⊓ _ = l.den ρ ⊓ _; rw [← hl ρ], (hu (wl h.1)).2⟩⟩
+    | none => none
   | _, _, .meet R t => if side && t.divs && !R.divs then some ⟨.comp (.pair .id R) (.comp t.test .outr), fun h =>
       ⟨Tm.testMeet_side R t h.2, ⟨trivial, h.1⟩, Tm.test_WF _ h.2, trivial⟩⟩ else none
   | _, _, _ => none
@@ -909,8 +1179,9 @@ def Tm.planAt : Bool → {A B : Obj} → Tm A B → Tm A B
   | true, _, _, .conv R => .conv (R.planAt true)
   | false, _, _, .arg f x => (Tm.expand (.arg (f.planAt true) (x.planAt false).closeUnit)).cutTest
   | true, _, _, .arg f x => .arg (f.planAt true) (x.planAt false).closeUnit
-  | false, _, _, .call ks c cv os b => Tm.expand (.call ks c cv os (b.planAt false))
-  | true, _, _, .call ks c cv os b => .call ks c cv os (b.planAt false)
+  -- a callee's body closed as its definition's plan is (`Tm.closeOne`): expanded, it keeps the guard its own run has
+  | false, _, _, .call ks c cv os b => Tm.expand (.call ks c cv os (b.planAt false).closeOne)
+  | true, _, _, .call ks c cv os b => .call ks c cv os (b.planAt false).closeOne
   | _, _, _, t => t
 
 /-- **Planning keeps `Tm.WF`**, by the induction of `Tm.planAt_den`: each rewrite writes only `WF` parts. -/
@@ -924,7 +1195,8 @@ theorem Tm.planAt_WF {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ sp, (t.planAt sp)
   | arg f x ihf ihx =>
     have hx := Tm.closeUnit_WF _ (ihx h.2 false)
     rintro (_ | _); exacts [(Tm.cutTest_den (Tm.expand (.arg (f.planAt true) (x.planAt false).closeUnit)) (Tm.expand_WF _ ⟨ihf h.1 true, hx⟩)).2, ⟨ihf h.1 true, hx⟩]
-  | call ks c cv os b ih => rintro (_ | _); exacts [Tm.expand_WF _ ⟨h.1, ih h.2 false⟩, ⟨h.1, ih h.2 false⟩]
+  | call ks c cv os b ih =>
+    rintro (_ | _); exacts [Tm.expand_WF _ ⟨h.1, Tm.closeOne_WF _ (ih h.2 false)⟩, ⟨h.1, Tm.closeOne_WF _ (ih h.2 false)⟩]
   | meet R S ihR ihS => rintro (_ | _); exacts [(Tm.cutTest_den (Tm.meet (R.planAt false) (S.planAt false)) ⟨ihR h.1 false, ihS h.2 false⟩).2, h]
   | join R S ihR ihS | diff R S ihR ihS | pair R S ihR ihS | fold R S ihR ihS
   | foldr R S ihR ihS | nu _ R S ihR ihS => rintro (_ | _); exacts [⟨ihR h.1 false, ihS h.2 false⟩, h]
@@ -957,9 +1229,9 @@ theorem Tm.planAt_den {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ (sp : Bool) (ρ 
     · exact ⟨by simp only [Tm.planAt, Tm.den, hf.2 rfl, hx], fun _ ss => by simp only [Tm.planAt, Tm.argDen, hf.2 rfl, hx]⟩
   | call ks c cv os b ih =>
     rintro (_ | _) ρ
-    · exact ⟨by simp only [Tm.planAt, Tm.expand_den, Tm.den, (ih h.2 false _).1], nofun⟩
-    · exact ⟨by simp only [Tm.planAt, Tm.den, (ih h.2 false _).1],
-        fun _ ss => by simp only [Tm.planAt, Tm.argDen, (ih h.2 false _).1]⟩
+    · exact ⟨by simp only [Tm.planAt, Tm.expand_den, Tm.den, Tm.closeOne_den, (ih h.2 false _).1], nofun⟩
+    · exact ⟨by simp only [Tm.planAt, Tm.den, Tm.closeOne_den, (ih h.2 false _).1],
+        fun _ ss => by simp only [Tm.planAt, Tm.argDen, Tm.closeOne_den, (ih h.2 false _).1]⟩
   | meet R S ihR ihS =>
     rintro (_ | _) ρ
     · have hc := Tm.cutTest_den (Tm.meet (R.planAt false) (S.planAt false)) ⟨R.planAt_WF h.1 false, S.planAt_WF h.2 false⟩
@@ -1046,5 +1318,10 @@ def Tm.plan {A B : Obj} (s : Tm A B) : Tm A B := (s.planAt false).tests.closeOne
 /-- **`Tm.plan_den`**: the term that runs means the source term, at every valuation, wherever the source is `WF`. -/
 theorem Tm.plan_den {A B : Obj} (s : Tm A B) (h : s.WF) (ρ : Val) : s.plan.den ρ = s.den ρ :=
   ((Tm.closeOne_den ρ _).trans ((Tm.tests_den _ (s.planAt_WF h false)).1 ρ)).trans (s.planAt_den h false ρ).1
+
+/-- Planning keeps `Tm.WF` (`Tm.planAt_WF`, `Tm.tests_den`, `Tm.closeOne_WF`): a planned term is itself a premise of
+    `Tm.plan_den`, never computed to be checked. -/
+theorem Tm.plan_WF {A B : Obj} (s : Tm A B) (h : s.WF) : s.plan.WF :=
+  Tm.closeOne_WF _ (Tm.tests_den _ (s.planAt_WF h false)).2
 
 end Rel.Lang

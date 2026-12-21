@@ -2338,6 +2338,18 @@ theorem Subst.den_args (ρ : Val) : ∀ (ks : List Nat) (xs : List ((C D : Obj) 
   | [], _ => by funext j A B; simp [Subst.den, Subst.args, Val.args, Val.empty, Tm.den]
   | _ :: _, [] => by funext j A B; simp [Subst.den, Subst.args, Val.args, Val.empty, Tm.den]
 
+/-- A call's spine `c(xs)` means its body at its arguments' meanings bound at `ks` (`Tm.den`'s `call` and `arg` clauses,
+    `Tm.argDen_spine`): a proof cites it where a type check would unfold `Tm.den` through the body (a family's
+    `Option.get` of a lift, computed by the kernel to match). -/
+theorem Tm.den_callSpine {A B : Obj} (ks : List Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) (b : Tm A B)
+    (xs : List ((C D : Obj) × Tm C D)) (ρ : Val) :
+    (xs.foldl (fun f x => .arg f x.2.2) (Tm.call ks c cv os b)).den ρ =
+      b.den (Val.args ks (xs.map fun x => ⟨_, _, x.2.2.den ρ⟩)) := by
+  obtain rfl | ⟨ys, x, rfl⟩ := xs.eq_nil_or_concat
+  · rfl
+  · simp only [List.concat_eq_append, List.foldl_append, List.foldl_cons, List.foldl_nil, Tm.den, Tm.argDen_spine,
+      Tm.argDen, List.map_append, List.map_cons, List.map_nil]
+
 /-- **A call means its body with its arguments put for its variables** (`Tm.subst`): `c(xs)`, as `Elab.callNode`
     builds it, and its expansion read one relation, where no argument reads a variable a binder of the body binds. -/
 theorem Tm.den_call {A B : Obj} (ks : List Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) (b : Tm A B)
@@ -2345,12 +2357,7 @@ theorem Tm.den_call {A B : Obj} (ks : List Nat) (c : Lean.Name) (cv : Option Lea
     (xs.foldl (fun f x => .arg f x.2.2) (Tm.call ks c cv os b)).den ρ = (b.subst (Subst.args ks xs) false).den ρ := by
   rw [(b.den_subst _ ρ _ (fun j C D x hx i hi => let ⟨y, hy, hi'⟩ := Subst.args_fv ks xs j C D x hx i hi; h y hy i hi')
     fun i _ => by rw [Subst.den_args]).1]
-  clear h
-  obtain rfl | ⟨ys, x, rfl⟩ := xs.eq_nil_or_concat
-  · rfl
-  · simp only [List.concat_eq_append, List.foldl_append, List.foldl_cons, List.foldl_nil, Tm.den, Tm.argDen_spine,
-      Tm.argDen, List.map_append,
-      List.map_cons, List.map_nil]
+  exact Tm.den_callSpine ks c cv os b xs ρ
 
 /-! ### Monotoneity -/
 
