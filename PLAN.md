@@ -101,3 +101,11 @@ KMULSTEP KSTAGE. Single-thread gaps against q: `doc/bench-1t-gap.zh.typ`. Timing
 - CCG-CAP-MOD: the cap rule (cc-guard `capRule`, `CcGuard/Guard/Text.lean:38`, a PreToolUse refusal of a background
   Bash not under `cap`) becomes a mod in `cc-guard/mods`: it runs the call under `cap` itself and answers it
   (`{result}`), not a refusal that costs a retry; never a rewrite of the `tool.call` input, which auto mode refuses.
+
+## DEN-FOLLOW — after DEN (PR #170)
+- PC9-SPEED: SudokuPC9 is 1.28x slower since complement was removed (the positive K0, owner V); owner accepted the
+  slowdown for now. Profile with `perf record -g` and bring pc9-time back under its 7 s budget (master 9988 ms, den-k
+  13.2 s).
+- RANGE-COMP: `unit ≫ range 0 3` runs as `unit`: reify reads every `range lo hi` as the universe `Gen.range`
+  (`RelCompile.lean` ~1162-1174), right only in a generator position; after a relation it must be the coreflexive
+  filter `lo ≤ · ≤ hi`. Report: /data/tmp/den-k-chess/range-bug.md.
