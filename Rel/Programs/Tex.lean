@@ -139,16 +139,6 @@ def exT : K ⟶ Obj.one + (Num × Ix) := X ≫ interval ≫ T
 def final : K ⟶ Num × Num := X ≫ ⟨⟨start, ⊤ ≫ (nil : Obj.one ⟶ Num.L)⟩, ⊤ ≫ fuel⟩ ≫ loop step ≫ π₁
 
 -- the den simp set closes neither the list append nor the prefix and est these rows unfold to
-/--
-error: #rel_compile: no `Rel.Programs.tex.Dec.den`: #rel_compile reify: `Rel.Programs.tex.Dec`: no row law's right side is it: fun
-    a b =>
-  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
----
-error: #rel_compile: no `Rel.Programs.tex.spec.den`: #rel_compile reify: `Rel.Programs.tex.spec`: no row law's right side is it: fun
-    a b =>
-  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
--/
-#guard_msgs in
 #rel_compile prog
 
 -- tex-defn: val [1,2,5] = 125/1000, val [] = 0/1; interval 8192 = (16383/w, 16385/w)

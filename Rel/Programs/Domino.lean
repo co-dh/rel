@@ -127,40 +127,6 @@ def ySpec : Obj.long ⟶ Obj.one + Cnt := y ≫ spec
 def ySafe : Obj.long ⟶ Dom.L := y ≫ safe
 
 -- the den simp set closes neither the sum, the folds nor the set rows these rows unfold to
-/--
-error: #rel_compile: no `Rel.Programs.Domino.turnsAt.den`: #rel_compile reify: `Rel.Programs.Domino.turnsAt`: no row law's right side is it: fun
-    a b =>
-  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
----
-error: #rel_compile: no `Rel.Programs.Domino.domino.den`: #rel_compile reify: `Rel.Programs.Domino.domino`: no row law's right side is it: fun
-    a b =>
-  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
----
-error: #rel_compile: no `Rel.Programs.Domino.xDomino.den`: #rel_compile reify: `Rel.Programs.Domino.xDomino`: no row law's right side is it: fun
-    a b =>
-  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
----
-error: #rel_compile: no `Rel.Programs.Domino.smallDomino.den`: #rel_compile reify: `Rel.Programs.Domino.smallDomino`: no row law's right side is it: fun
-    a b =>
-  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
----
-error: #rel_compile: no `Rel.Programs.Domino.safe.den`: #rel_compile reify: `Rel.Programs.Domino.safe`: no row law's right side is it: fun
-    a b =>
-  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
----
-error: #rel_compile: no `Rel.Programs.Domino.zDomino.den`: #rel_compile reify: `Rel.Programs.Domino.zDomino`: no row law's right side is it: fun
-    a b =>
-  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
----
-error: #rel_compile: no `Rel.Programs.Domino.yDomino.den`: #rel_compile reify: `Rel.Programs.Domino.yDomino`: no row law's right side is it: fun
-    a b =>
-  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
----
-error: #rel_compile: no `Rel.Programs.Domino.ySafe.den`: #rel_compile reify: `Rel.Programs.Domino.ySafe`: no row law's right side is it: fun
-    a b =>
-  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
--/
-#guard_msgs in
 #rel_compile prog
 
 -- f[2 1 2 4 2 2;5 2 6 2 3 2]=2, f[3 5 1 2 3;3 6 3 3 4]=-1, f[1 1;1 1]=0, on the specification and the program

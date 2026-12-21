@@ -982,6 +982,14 @@ theorem loopDen_iff {X Y : Obj} (T : _root_.Rel (Obj.El (.prod X Y)) (Obj.El X))
     refine ⟨(List.range (p.2.length + 1)).map g, by simp, ⟨p.1, by simp [hg0]⟩, fun t ht => ⟨trivial, (g t, p.2[t]), ⟨by simp [Core.Rel.graph], rfl⟩, ?_⟩, by simp⟩
     simpa using hg t ht
 
+/-- `length`: each list shorter than `2^63` to its count, an `Int64` (`Row.length`, `Prim.den_lengthRow`). -/
+def lengthDen {E : Obj} : _root_.Rel (Obj.El (.arr E)) (Obj.El .long) :=
+  Core.Rel.corefl (GT.gt (2 ^ 63) ∘ List.length) ≫ graph fun xs => Int64.ofNat xs.length
+
+theorem lengthDen_iff {E : Obj} (xs : List E.El) (w : Int64) :
+    lengthDen xs w ↔ w = Int64.ofNat xs.length ∧ xs.length < 2 ^ 63 :=
+  ⟨fun ⟨_, ⟨h, hl⟩, e⟩ => by subst h; exact ⟨e, hl⟩, fun ⟨e, hl⟩ => ⟨xs, ⟨rfl, hl⟩, e⟩⟩
+
 open Classical RowCode in
 /-- Every row of `prims` with its meaning. `setify` is `Λ(∋)`. -/
 def rowDens : List ((c : RowCode) × RowDen c) :=
@@ -997,7 +1005,7 @@ def rowDens : List ((c : RowCode) × RowDen c) :=
       graph fun p => List.merge p.1 p.2 fun a b => decide (T (a, b) (a, b))⟩,
    ⟨loop, fun σ => Sem.one (X := .prod (σ₁ σ) (σ₂ σ)) (Y := σ₁ σ) loopDen⟩,
    ⟨uncons, fun _ _ => (graph fun p => p.1 :: p.2)°⟩,
-   ⟨length, fun _ _ => Core.Rel.corefl (GT.gt (2 ^ 63) ∘ List.length) ≫ graph fun xs => Int64.ofNat xs.length⟩,
+   ⟨length, fun σ _ => lengthDen (E := σ₁ σ)⟩,
    ⟨sum, fun σ _ => sumAt (σ₁ σ)⟩,
    ⟨inits, fun _ _ => graph fun xs => (List.range (xs.length + 1)).map fun k => xs.take k⟩,
    ⟨tails, fun _ _ => graph fun xs => (List.range (xs.length + 1)).map fun k => xs.drop k⟩,

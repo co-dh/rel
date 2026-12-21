@@ -6,26 +6,6 @@ namespace Rel.Programs.Edit
 open Rel Rel.Prog Rel.Prelude
 
 /--
-error: #rel_compile: no `Rel.Programs.Edit.R.den`: #rel_compile reify: `Rel.Programs.Edit.R`: no row law's right side is it: fun
-    a b =>
-  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
----
-error: #rel_compile: no `Rel.Programs.Edit.spec.den`: #rel_compile reify: `Rel.Programs.Edit.spec`: no row law's right side is it: fun
-    a b =>
-  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
----
-error: #rel_compile: no `Rel.Programs.Edit.shorter.den`: #rel_compile reify: `Rel.Programs.Edit.shorter`: no row law's right side is it: fun
-    a b =>
-  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
----
-error: #rel_compile: no `Rel.Programs.Edit.bmin.den`: #rel_compile reify: `Rel.Programs.Edit.bmin`: no row law's right side is it: fun
-    a b =>
-  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
----
-error: #rel_compile: no `Rel.Programs.Edit.step'.den`: #rel_compile reify: `Rel.Programs.Edit.step'`: no row law's right side is it: fun
-    a b =>
-  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
----
 error: #rel_compile: no `Rel.Programs.Edit.xus.den`: #rel_compile reify: `Rel.Programs.Edit.xus`: no row law's right side is it: Core.Rel.graph
   fun p => List.zip p.1 p.2
 ---
@@ -40,10 +20,6 @@ error: #rel_compile: no `Rel.Programs.Edit.mle.den`: #rel_compile reify: `Rel.Pr
 ---
 error: #rel_compile: no `Rel.Programs.Edit.Dmle.den`: #rel_compile reify: `Rel.Programs.Edit.Dmle`: no row law's right side is it: Core.Rel.graph
   fun p => List.zip p.1 p.2
----
-error: #rel_compile: no `Rel.Programs.Edit.spec₁.den`: #rel_compile reify: `Rel.Programs.Edit.spec₁`: no row law's right side is it: fun
-    a b =>
-  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 ---
 error: #rel_compile: no `Rel.Programs.Edit.Dmle₁.den`: #rel_compile reify: `Rel.Programs.Edit.Dmle₁`: no row law's right side is it: Core.Rel.graph
   fun p => List.zip p.1 p.2

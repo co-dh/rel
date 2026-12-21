@@ -30,7 +30,7 @@ variable {A : Obj}
 
 /-- A count `w` names the length of `a` exactly when `a` is shorter than `2^63` and `w` is its word: the row `length`. -/
 theorem lengthWord_iff (a : List A.El) (w : Int64) : ((a.length : Nat) : Int) = w.toInt ↔ (Row.length : A.L ⟶ Obj.long) a w := by
-  simp only [Row.length, Relation.Comp, Core.Rel.corefl, Core.Rel.graph, Function.comp, GT.gt]
+  simp only [Row.length, Lang.lengthDen, Relation.Comp, Core.Rel.corefl, Core.Rel.graph, Function.comp, GT.gt]
   constructor
   · intro h
     have := Int64.toInt_lt w

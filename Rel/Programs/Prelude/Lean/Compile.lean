@@ -45,10 +45,6 @@ error: #rel_compile: no `Rel.Prelude.asc.den`: #rel_compile reify: `Rel.Prelude.
 error: #rel_compile: no `Rel.Prelude.rank.den`: #rel_compile reify: `Rel.Prelude.rank`: a literal at Obj.one ⟶ V, an object no declaration fixes: its table is built at a closed object only: {((),
     0)}
 ---
-error: #rel_compile: no `Rel.Prelude.sized.den`: #rel_compile reify: `Rel.Prelude.sized`: no row law's right side is it: fun a
-    b =>
-  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
----
 error: #rel_compile: no `Rel.Prelude.positions.den`: #rel_compile reify: `Rel.Prelude.positions`: a literal at Obj.one ⟶ V, an object no declaration fixes: its table is built at a closed object only: {((),
     0)}
 -/
