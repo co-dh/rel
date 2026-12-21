@@ -1224,6 +1224,10 @@ where
         steps := steps ++ [← mkCongrArg f p]
       let p ← steps.foldrM (fun q acc => mkEqTrans q acc) law
       return { s, p := some p }
+    -- a structure projection no law reads (`R∗`, Mathlib's `kstar` at `Rel`'s `KleeneAlgebra`) is the field the
+    -- instance defines (`μX : 𝟙 ∪ R X`), equal by `rfl`
+    if e.getAppFn.isProj then
+      if let some f ← reduceProj? e.getAppFn then return ← go c (mkAppN f e.getAppArgs).headBeta A B
     fail "no row law's right side is it"
   /-- Each slot `Val.args [0, …] ss j Xⱼ Yⱼ = Tⱼ` of the arguments `ss = [⟨X₀, Y₀, T₀⟩, …]`, read through their
       binders (`readSlot`). -/
