@@ -181,102 +181,6 @@ theorem Tm.closeUnit_WF {A B : Obj} (t : Tm A B) (h : t.WF) : t.closeUnit.WF := 
     · exact h
   · exact h
 
-/-- `τ(t)`, the pair test of `t` on the pairs in demand (Elab's `test`): a division within no universe (`𝟙`) runs
-    its divisor on the pairs' sides (`divTest`), where whole it would read sides nothing bounds; through `°`. -/
-def Tm.test : {A B : Obj} → Tm A B → Tm (.prod A B) (.prod A B)
-  | _, _, .conv R => .comp swapTm (.comp R.test swapTm)
-  | _, _, .rdiv R S U V => match U, V with
-    | .id, .id => divTest R.test S
-    | _, _ => pairTest (.rdiv R S U V)
-  | _, _, .ldiv R S U V => match U, V with
-    | .id, .id => .diff .id (.dom (.comp (.pair (.comp .outl (.conv R)) .outr) (.diff .id S.test)))
-    | _, _ => pairTest (.ldiv R S U V)
-  | _, _, t => pairTest t
-
-/-- `t` is a division within no universe, through `°`: `Tm.test` reads it on demand. -/
-def Tm.divs : {A B : Obj} → Tm A B → Bool
-  | _, _, .conv R => R.divs
-  | _, _, .rdiv _ _ .id .id | _, _, .ldiv _ _ .id .id => true
-  | _, _, _ => false
-
-theorem Tm.test_Test {A B : Obj} (t : Tm A B) : Tm.Test t.test := by
-  induction t with
-  | conv R ih => exact .swap ih
-  | rdiv R S U V => simp only [Tm.test]; split
-                    · exact .diff _ .id
-                    · exact .dom _
-  | ldiv R S U V => simp only [Tm.test]; split
-                    · exact .diff _ .id
-                    · exact .dom _
-  | _ => exact .dom _
-
-theorem Tm.test_back (ρ : Val) {A B : Obj} (t : Tm A B) :
-    (Core.Rel.graph Prod.fst)° ≫ t.test.den ρ ≫ Core.Rel.graph Prod.snd = t.den ρ := by
-  induction t with
-  | conv R ih =>
-    show _ ≫ (Tm.comp swapTm (.comp R.test swapTm)).den ρ ≫ _ = _
-    rw [Tm.swap_back ρ _ ((Tm.test_Test R).den_le ρ), ih]; rfl
-  | rdiv R S U V ihR =>
-    simp only [Tm.test]; split
-    · rw [Tm.divTest_back ρ _ _ ((Tm.test_Test R).den_le ρ), ihR]
-      funext a b; apply propext; simp only [Tm.den]; rw [rdivDen_iff, Core.Rel.rdiv_apply]
-      exact ⟨fun h => ⟨h, Or.inr ⟨⟨a, rfl⟩, b, rfl⟩⟩, And.left⟩
-    · exact Tm.pairTest_back ρ _
-  | ldiv R S U V _ ihS =>
-    simp only [Tm.test]; split
-    · rw [Tm.ldivTest_back ρ _ _ ((Tm.test_Test S).den_le ρ), ihS]
-      funext b c; apply propext; simp only [Tm.den]; rw [ldivDen_iff, Core.Rel.ldiv_apply]
-      exact ⟨fun h => ⟨h, Or.inr ⟨⟨b, rfl⟩, c, rfl⟩⟩, And.left⟩
-    · exact Tm.pairTest_back ρ _
-  | _ => exact Tm.pairTest_back ρ _
-
-theorem Tm.test_WF {A B : Obj} (t : Tm A B) (h : t.WF) : t.test.WF := by
-  have hd : Prim.find? domRow.sym = some domRow := rfl
-  induction t with
-  | conv R ih => exact ⟨⟨trivial, trivial⟩, ih h, ⟨trivial, trivial⟩⟩
-  | rdiv R S U V ihR =>
-    simp only [Tm.test]; split
-    · exact ⟨trivial, ⟨hd, ⟨⟨trivial, ⟨trivial, h.2.1⟩⟩, ⟨trivial, ihR h.1⟩⟩⟩⟩
-    · exact ⟨hd, ⟨trivial, ⟨trivial, h⟩⟩⟩
-  | ldiv R S U V _ ihS =>
-    simp only [Tm.test]; split
-    · exact ⟨trivial, ⟨hd, ⟨⟨⟨trivial, h.1⟩, trivial⟩, ⟨trivial, ihS h.2.1⟩⟩⟩⟩
-    · exact ⟨hd, ⟨trivial, ⟨trivial, h⟩⟩⟩
-  | _ => exact ⟨hd, ⟨trivial, ⟨trivial, h⟩⟩⟩
-
-/-- `π₁t ∩ π₂` (`cor(t)`'s argument) as `τ(t) ≫ π₂` where `t` divides (`Tm.divs`): the pairs in demand run the
-    division's pair test, where the meet would run the division on its left side alone, which no universe bounds. -/
-def Tm.testMeet : {A B : Obj} → (t : Tm A B) → Option ((u : Tm A B) ×' (∀ ρ, u.den ρ = t.den ρ) ∧ (t.WF → u.WF))
-  | _, _, .meet (.comp .outl t) .outr =>
-    if t.divs then some ⟨.comp t.test .outr, fun ρ => by
-      have hc := (Tm.test_Test t).den_le ρ
-      funext p b; obtain ⟨a, b'⟩ := p; apply propext
-      simp only [Tm.den, Relation.Comp, graph, Pi.inf_apply, inf_Prop_eq]
-      constructor
-      · rintro ⟨q, hq, rfl⟩; obtain rfl := hc _ _ hq
-        exact ⟨⟨a, rfl, by rw [← Tm.test_back ρ t]; exact (back_iff hc _ _).2 hq⟩, rfl⟩
-      · rintro ⟨⟨_, rfl, ht⟩, rfl⟩
-        exact ⟨_, (back_iff hc _ _).1 (by rw [Tm.test_back ρ t]; exact ht), rfl⟩,
-      fun h => ⟨Tm.test_WF _ h.1.2, trivial⟩⟩ else none
-  | _, _, _ => none
-
-/-- `t` by `Tm.testMeet`, at `t` or at the argument `t` applies its row to (`dom` of an expanded `cor`). -/
-def Tm.cutTest {A B : Obj} (t : Tm A B) : Tm A B :=
-  let one {C D : Obj} (x : Tm C D) : Tm C D := match x.testMeet with | some u => u.1 | none => x
-  match t with
-  | .arg f x => .arg f (one x)
-  | t => one t
-
-theorem Tm.cutTest_den (ρ : Val) {A B : Obj} (t : Tm A B) : t.cutTest.den ρ = t.den ρ ∧ (t.WF → t.cutTest.WF) := by
-  have one : ∀ {C D : Obj} (x : Tm C D), (match x.testMeet with | some u => u.1 | none => x).den ρ = x.den ρ ∧
-      (x.WF → (match x.testMeet with | some u => u.1 | none => x).WF) := by
-    intro C D x; split
-    · next u _ => exact ⟨u.2.1 ρ, u.2.2⟩
-    · exact ⟨rfl, fun h => h⟩
-  unfold Tm.cutTest; split
-  · next f x => exact ⟨by simp only [Tm.den, (one x).1], fun h => ⟨h.1, (one x).2 h.2⟩⟩
-  · exact one _
-
 /-- The converse of a planned term: `u°° = u`, else `convTm`'s converse run from the other side, else `r°`. -/
 def Tm.planConv {A B : Obj} (r : Tm A B) : Tm B A :=
   match r with
@@ -284,34 +188,6 @@ def Tm.planConv {A B : Obj} (r : Tm A B) : Tm B A :=
   | r => match convTm Dem.closed [] r with
     | .ok u => u
     | .error _ => .conv r
-
-/-- `plan` at a node; `sp`: the node is a spine (the function of an `arg`), whose `argDen` the run reads, so only
-    its parts are planned and a converse stays a node. -/
-def Tm.planAt : Bool → {A B : Obj} → Tm A B → Tm A B
-  -- `S` from the unit behind its one key (`Tm.closeUnit`): a converse of `R S` runs `S` first, where no left side keys it
-  | false, _, _, .comp R S => Tm.compPlanL (R.planAt false) (S.planAt false).closeUnit
-  -- `R` planned first, so its rewrites run on the term the converse is taken of, never under a converse unseen
-  | false, _, _, .conv R => (R.planAt false).planConv
-  | false, _, _, .meet R S => (Tm.meet (R.planAt false) (S.planAt false)).cutTest
-  | false, _, _, .join R S => .join (R.planAt false) (S.planAt false)
-  | false, _, _, .diff R S => .diff (R.planAt false) (S.planAt false)
-  | false, _, _, .pair R S => .pair (R.planAt false) (S.planAt false)
-  | false, _, _, .ldiv R S U V => .ldiv (R.planAt false) (S.planAt false) (U.planAt false) (V.planAt false)
-  | false, _, _, .rdiv R S U V => .rdiv (R.planAt false) (S.planAt false) (U.planAt false) (V.planAt false)
-  -- `⊤`'s target universe, at the unit its one key whatever the source writes (`Tm.closeUnit`)
-  | false, _, _, .top V => .top (V.planAt false).closeUnit
-  | false, _, _, .lam R => .lam (R.planAt false)
-  | false, _, _, .fold e S => .fold (e.planAt false) (S.planAt false)
-  | false, _, _, .foldr e S => .foldr (e.planAt false) (S.planAt false)
-  | false, _, _, .nu k S b => .nu k (S.planAt false) (b.planAt false)
-  | false, _, _, .mu k w n b => .mu k w n (b.planAt false)
-  | false, _, _, .hylo k w b => .hylo k w (b.planAt false)
-  | true, _, _, .conv R => .conv (R.planAt true)
-  | false, _, _, .arg f x => (Tm.expand (.arg (f.planAt true) (x.planAt false).closeUnit)).cutTest
-  | true, _, _, .arg f x => .arg (f.planAt true) (x.planAt false).closeUnit
-  | false, _, _, .call ks c cv os b => Tm.expand (.call ks c cv os (b.planAt false))
-  | true, _, _, .call ks c cv os b => .call ks c cv os (b.planAt false)
-  | _, _, _, t => t
 
 /-- A closed coreflexive `g` with `g t = t` that bounds `t`'s source, read down `t`'s left spine, with the evidence:
     `R × S` of two closed operands behind `ran⟨dom R, ⊤(dom S)⟩`, the closed universe of `dom R × dom S`
@@ -339,8 +215,6 @@ theorem Tm.closeOne_den (ρ : Val) {A B : Obj} (t : Tm A B) : t.closeOne.den ρ 
       | some ⟨g, h⟩ => exact h ρ
     · rfl
 
-/-- The term that runs for the source term `s`. -/
-def Tm.plan {A B : Obj} (s : Tm A B) : Tm A B := (s.planAt false).closeOne
 
 theorem Tm.WF.convOK (ρ : Val) {A B : Obj} {t : Tm A B} (h : t.WF) : t.ConvOK ρ Dem.closed := by
   induction t with
@@ -799,7 +673,6 @@ theorem convTm_WF : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : List Bool), t.
           | inl _ => rw [hx, hy] at hp; dsimp only [Bind.bind, Except.bind] at hp; rw [hm] at hp; cases hp
           | inr z => rw [hx, hy] at hp; dsimp only [Bind.bind, Except.bind] at hp; rw [hm] at hp; cases hp; rw [hm] at w; exact w
 
-/-- **Planning keeps `Tm.WF`**, by the induction of `Tm.planAt_den`: each rewrite writes only `WF` parts. -/
 theorem Tm.planConv_den {A B : Obj} (r : Tm A B) (h : r.WF) :
     (∀ ρ, r.planConv.den ρ = (r.den ρ)°) ∧ r.planConv.WF := by
   unfold Tm.planConv; split
@@ -808,6 +681,167 @@ theorem Tm.planConv_den {A B : Obj} (r : Tm A B) (h : r.WF) :
     · next u hu => exact ⟨fun ρ => ((convTm_den ρ _ Dem.closed [] (Tm.WF.convOK ρ h)).1 u hu).1, (convTm_WF _ _ _ h).1 u hu⟩
     · exact ⟨fun _ => rfl, h⟩
 
+/-- `τ(t)`, the pair test of `t` on the pairs in demand (Elab's `test`): a division within no universe (`𝟙`) runs
+    its divisor on the pairs' sides (`divTest`), where whole it would read sides nothing bounds; through `°`. -/
+def Tm.test : {A B : Obj} → Tm A B → Tm (.prod A B) (.prod A B)
+  | _, _, .conv R => .comp swapTm (.comp R.test swapTm)
+  | _, _, .meet R S => .meet R.test S.test
+  | _, _, .join R S => .join R.test S.test
+  | _, _, .diff R S => .diff R.test S.test
+  | _, _, .rdiv R S U V => match U, V with
+    | .id, .id => divTest R.test S
+    | _, _ => pairTest (.rdiv R S U V)
+  | _, _, .ldiv R S U V => match U, V with
+    | .id, .id => .diff .id (.dom (.comp (.pair (.comp .outl R.planConv) .outr) (.diff .id S.test)))
+    | _, _ => pairTest (.ldiv R S U V)
+  | _, _, t => pairTest t
+
+/-- `t` is a division within no universe, through `°`: `Tm.test` reads it on demand. -/
+def Tm.divs : {A B : Obj} → Tm A B → Bool
+  | _, _, .conv R => R.divs
+  | _, _, .meet R S | _, _, .join R S | _, _, .diff R S => R.divs || S.divs
+  | _, _, .rdiv _ _ .id .id | _, _, .ldiv _ _ .id .id => true
+  | _, _, _ => false
+
+theorem Tm.test_Test {A B : Obj} (t : Tm A B) : Tm.Test t.test := by
+  induction t with
+  | conv R ih => exact .swap ih
+  | meet R S ih _ => exact .meetL _ ih
+  | join R S ihR ihS => exact .join ihR ihS
+  | diff R S ih _ => exact .diff _ ih
+  | rdiv R S U V => simp only [Tm.test]; split
+                    · exact .diff _ .id
+                    · exact .dom _
+  | ldiv R S U V => simp only [Tm.test]; split
+                    · exact .diff _ .id
+                    · exact .dom _
+  | _ => exact .dom _
+
+theorem Tm.test_back (ρ : Val) {A B : Obj} (t : Tm A B) (h : t.WF) :
+    (Core.Rel.graph Prod.fst)° ≫ t.test.den ρ ≫ Core.Rel.graph Prod.snd = t.den ρ := by
+  induction t with
+  | conv R ih =>
+    show _ ≫ (Tm.comp swapTm (.comp R.test swapTm)).den ρ ≫ _ = _
+    rw [Tm.swap_back ρ _ ((Tm.test_Test R).den_le ρ), ih h]; rfl
+  | meet R S ihR ihS =>
+    show _ ≫ (R.test.den ρ ⊓ S.test.den ρ) ≫ _ = _
+    rw [inf_back ((Tm.test_Test R).den_le ρ) ((Tm.test_Test S).den_le ρ), ihR h.1, ihS h.2]; rfl
+  | join R S ihR ihS =>
+    show _ ≫ (R.test.den ρ ⊔ S.test.den ρ) ≫ _ = _
+    rw [sup_back ((Tm.test_Test R).den_le ρ) ((Tm.test_Test S).den_le ρ), ihR h.1, ihS h.2]; rfl
+  | diff R S ihR ihS =>
+    show _ ≫ sdiff (R.test.den ρ) (S.test.den ρ) ≫ _ = _
+    rw [sdiff_back ((Tm.test_Test R).den_le ρ) ((Tm.test_Test S).den_le ρ), ihR h.1, ihS h.2]; rfl
+  | rdiv R S U V ihR =>
+    simp only [Tm.test]; split
+    · rw [Tm.divTest_back ρ _ _ ((Tm.test_Test R).den_le ρ), ihR h.1]
+      funext a b; apply propext; simp only [Tm.den]; rw [rdivDen_iff, Core.Rel.rdiv_apply]
+      exact ⟨fun h => ⟨h, Or.inr ⟨⟨a, rfl⟩, b, rfl⟩⟩, And.left⟩
+    · exact Tm.pairTest_back ρ _
+  | ldiv R S U V _ ihS =>
+    simp only [Tm.test]; split
+    · rw [Tm.ldivTest_back ρ _ _ ((Tm.test_Test S).den_le ρ), ihS h.2.1, (Tm.planConv_den R h.1).1 ρ]
+      funext b c; apply propext; simp only [Tm.den]; rw [ldivDen_iff, Core.Rel.ldiv_apply]
+      exact ⟨fun h => ⟨h, Or.inr ⟨⟨b, rfl⟩, c, rfl⟩⟩, And.left⟩
+    · exact Tm.pairTest_back ρ _
+  | _ => exact Tm.pairTest_back ρ _
+
+theorem Tm.test_WF {A B : Obj} (t : Tm A B) (h : t.WF) : t.test.WF := by
+  have hd : Prim.find? domRow.sym = some domRow := rfl
+  induction t with
+  | conv R ih => exact ⟨⟨trivial, trivial⟩, ih h, ⟨trivial, trivial⟩⟩
+  | meet R S ihR ihS | join R S ihR ihS | diff R S ihR ihS => exact ⟨ihR h.1, ihS h.2⟩
+  | rdiv R S U V ihR =>
+    simp only [Tm.test]; split
+    · exact ⟨trivial, ⟨hd, ⟨⟨trivial, ⟨trivial, h.2.1⟩⟩, ⟨trivial, ihR h.1⟩⟩⟩⟩
+    · exact ⟨hd, ⟨trivial, ⟨trivial, h⟩⟩⟩
+  | ldiv R S U V _ ihS =>
+    simp only [Tm.test]; split
+    · exact ⟨trivial, ⟨hd, ⟨⟨⟨trivial, (Tm.planConv_den R h.1).2⟩, trivial⟩, ⟨trivial, ihS h.2.1⟩⟩⟩⟩
+    · exact ⟨hd, ⟨trivial, ⟨trivial, h⟩⟩⟩
+  | _ => exact ⟨hd, ⟨trivial, ⟨trivial, h⟩⟩⟩
+
+/-- `R ∩ t` as `⟨𝟙, R⟩ τ(t) π₂`: `t` tested on the pairs `R` relates (`Tm.testMeet`, where `R` runs and `t`
+    divides; a meet of two divisions stays, for an enclosing meet to test both). -/
+theorem Tm.testMeet_side {A B : Obj} (R t : Tm A B) (h : t.WF) (ρ : Val) :
+    (Tm.comp (.pair .id R) (.comp t.test .outr)).den ρ = (Tm.meet R t).den ρ := by
+  have hc := (Tm.test_Test t).den_le ρ
+  funext a b; apply propext
+  simp only [Tm.den, Relation.Comp, rpair, graph, Pi.inf_apply, inf_Prop_eq]
+  constructor
+  · rintro ⟨q, ⟨⟨_, rfl⟩, hr⟩, q', hq, rfl⟩
+    obtain rfl := hc _ _ hq
+    exact ⟨hr, by rw [← Tm.test_back ρ t h]; exact (back_iff hc _ _).2 hq⟩
+  · rintro ⟨hr, ht⟩
+    exact ⟨(a, b), ⟨rfl, hr⟩, (a, b), (back_iff hc _ _).1 (by rw [Tm.test_back ρ t h]; exact ht), rfl⟩
+
+/-- `π₁t ∩ π₂` (`cor(t)`'s argument) as `τ(t) ≫ π₂` where `t` divides (`Tm.divs`): the pairs in demand run the
+    division's pair test, where the meet would run the division on its left side alone, which no universe bounds. -/
+def Tm.testMeet (side : Bool) : {A B : Obj} → (t : Tm A B) → Option ((u : Tm A B) ×' (t.WF → (∀ ρ, u.den ρ = t.den ρ) ∧ u.WF))
+  | _, _, .meet (.comp .outl t) .outr =>
+    if t.divs then some ⟨.comp t.test .outr, fun h => ⟨fun ρ => by
+      have hc := (Tm.test_Test t).den_le ρ
+      funext p b; obtain ⟨a, b'⟩ := p; apply propext
+      simp only [Tm.den, Relation.Comp, graph, Pi.inf_apply, inf_Prop_eq]
+      constructor
+      · rintro ⟨q, hq, rfl⟩; obtain rfl := hc _ _ hq
+        exact ⟨⟨a, rfl, by rw [← Tm.test_back ρ t h.1.2]; exact (back_iff hc _ _).2 hq⟩, rfl⟩
+      · rintro ⟨⟨_, rfl, ht⟩, rfl⟩
+        exact ⟨_, (back_iff hc _ _).1 (by rw [Tm.test_back ρ t h.1.2]; exact ht), rfl⟩,
+      ⟨Tm.test_WF _ h.1.2, trivial⟩⟩⟩ else none
+  | _, _, .meet R t => if side && t.divs && !R.divs then some ⟨.comp (.pair .id R) (.comp t.test .outr), fun h =>
+      ⟨Tm.testMeet_side R t h.2, ⟨trivial, h.1⟩, Tm.test_WF _ h.2, trivial⟩⟩ else none
+  | _, _, _ => none
+
+/-- `t` by `Tm.testMeet` where it applies. -/
+def Tm.testOne {A B : Obj} (side : Bool) (t : Tm A B) : Tm A B := match t.testMeet side with | some u => u.1 | none => t
+
+theorem Tm.testOne_den {A B : Obj} (side : Bool) (t : Tm A B) (h : t.WF) :
+    (∀ ρ, (t.testOne side).den ρ = t.den ρ) ∧ (t.testOne side).WF := by
+  unfold Tm.testOne; split
+  · next u _ => exact u.2 h
+  · exact ⟨fun _ => rfl, h⟩
+
+/-- `t` by `Tm.testMeet` without its side case, at `t` or at the argument `t` applies its row to (`dom` of an expanded
+    `cor`), while planning: a converse planned above it then reads the test. -/
+def Tm.cutTest {A B : Obj} : Tm A B → Tm A B
+  | .arg f x => .arg f (x.testOne false)
+  | t => t.testOne false
+
+theorem Tm.cutTest_den {A B : Obj} (t : Tm A B) (h : t.WF) : (∀ ρ, t.cutTest.den ρ = t.den ρ) ∧ t.cutTest.WF := by
+  unfold Tm.cutTest; split
+  · next f x => have hx := Tm.testOne_den false x h.2; exact ⟨fun ρ => by simp only [Tm.den, hx.1], h.1, hx.2⟩
+  · exact Tm.testOne_den false _ h
+
+/-- `plan` at a node; `sp`: the node is a spine (the function of an `arg`), whose `argDen` the run reads, so only
+    its parts are planned and a converse stays a node. -/
+def Tm.planAt : Bool → {A B : Obj} → Tm A B → Tm A B
+  -- `S` from the unit behind its one key (`Tm.closeUnit`): a converse of `R S` runs `S` first, where no left side keys it
+  | false, _, _, .comp R S => Tm.compPlanL (R.planAt false) (S.planAt false).closeUnit
+  -- `R` planned first, so its rewrites run on the term the converse is taken of, never under a converse unseen
+  | false, _, _, .conv R => (R.planAt false).planConv
+  | false, _, _, .meet R S => (Tm.meet (R.planAt false) (S.planAt false)).cutTest
+  | false, _, _, .join R S => .join (R.planAt false) (S.planAt false)
+  | false, _, _, .diff R S => .diff (R.planAt false) (S.planAt false)
+  | false, _, _, .pair R S => .pair (R.planAt false) (S.planAt false)
+  | false, _, _, .ldiv R S U V => .ldiv (R.planAt false) (S.planAt false) (U.planAt false) (V.planAt false)
+  | false, _, _, .rdiv R S U V => .rdiv (R.planAt false) (S.planAt false) (U.planAt false) (V.planAt false)
+  -- `⊤`'s target universe, at the unit its one key whatever the source writes (`Tm.closeUnit`)
+  | false, _, _, .top V => .top (V.planAt false).closeUnit
+  | false, _, _, .lam R => .lam (R.planAt false)
+  | false, _, _, .fold e S => .fold (e.planAt false) (S.planAt false)
+  | false, _, _, .foldr e S => .foldr (e.planAt false) (S.planAt false)
+  | false, _, _, .nu k S b => .nu k (S.planAt false) (b.planAt false)
+  | false, _, _, .mu k w n b => .mu k w n (b.planAt false)
+  | false, _, _, .hylo k w b => .hylo k w (b.planAt false)
+  | true, _, _, .conv R => .conv (R.planAt true)
+  | false, _, _, .arg f x => (Tm.expand (.arg (f.planAt true) (x.planAt false).closeUnit)).cutTest
+  | true, _, _, .arg f x => .arg (f.planAt true) (x.planAt false).closeUnit
+  | false, _, _, .call ks c cv os b => Tm.expand (.call ks c cv os (b.planAt false))
+  | true, _, _, .call ks c cv os b => .call ks c cv os (b.planAt false)
+  | _, _, _, t => t
+
+/-- **Planning keeps `Tm.WF`**, by the induction of `Tm.planAt_den`: each rewrite writes only `WF` parts. -/
 theorem Tm.planAt_WF {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ sp, (t.planAt sp).WF := by
   induction t with
   | comp R S ihR ihS => rintro (_ | _); exacts [Tm.compPlanL_WF _ _ (ihR h.1 false) (Tm.closeUnit_WF _ (ihS h.2 false)), h]
@@ -817,9 +851,9 @@ theorem Tm.planAt_WF {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ sp, (t.planAt sp)
     · exact ih h true
   | arg f x ihf ihx =>
     have hx := Tm.closeUnit_WF _ (ihx h.2 false)
-    rintro (_ | _); exacts [(Tm.cutTest_den default _).2 (Tm.expand_WF _ ⟨ihf h.1 true, hx⟩), ⟨ihf h.1 true, hx⟩]
+    rintro (_ | _); exacts [(Tm.cutTest_den (Tm.expand (.arg (f.planAt true) (x.planAt false).closeUnit)) (Tm.expand_WF _ ⟨ihf h.1 true, hx⟩)).2, ⟨ihf h.1 true, hx⟩]
   | call ks c cv os b ih => rintro (_ | _); exacts [Tm.expand_WF _ ⟨h.1, ih h.2 false⟩, ⟨h.1, ih h.2 false⟩]
-  | meet R S ihR ihS => rintro (_ | _); exacts [(Tm.cutTest_den default _).2 ⟨ihR h.1 false, ihS h.2 false⟩, h]
+  | meet R S ihR ihS => rintro (_ | _); exacts [(Tm.cutTest_den (Tm.meet (R.planAt false) (S.planAt false)) ⟨ihR h.1 false, ihS h.2 false⟩).2, h]
   | join R S ihR ihS | diff R S ihR ihS | pair R S ihR ihS | fold R S ihR ihS
   | foldr R S ihR ihS | nu _ R S ihR ihS => rintro (_ | _); exacts [⟨ihR h.1 false, ihS h.2 false⟩, h]
   | ldiv R S U V ihR ihS ihU ihV | rdiv R S U V ihR ihS ihU ihV =>
@@ -845,7 +879,9 @@ theorem Tm.planAt_den {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ (sp : Bool) (ρ 
         fun _ ss => by simp only [Tm.planAt, Tm.argDen, (ih h true ρ).2 rfl ss]⟩
   | arg f x ihf ihx =>
     rintro (_ | _) ρ <;> have hf := ihf h.1 true ρ <;> have hx := (Tm.closeUnit_den ρ _).trans (ihx h.2 false ρ).1
-    · exact ⟨by simp only [Tm.planAt, (Tm.cutTest_den ρ _).1, Tm.expand_den, Tm.den, hf.2 rfl, hx], nofun⟩
+    · have hc := Tm.cutTest_den (Tm.expand (.arg (f.planAt true) (x.planAt false).closeUnit))
+        (Tm.expand_WF _ ⟨f.planAt_WF h.1 true, Tm.closeUnit_WF _ (x.planAt_WF h.2 false)⟩)
+      exact ⟨by simp only [Tm.planAt, hc.1 ρ, Tm.expand_den, Tm.den, hf.2 rfl, hx], nofun⟩
     · exact ⟨by simp only [Tm.planAt, Tm.den, hf.2 rfl, hx], fun _ ss => by simp only [Tm.planAt, Tm.argDen, hf.2 rfl, hx]⟩
   | call ks c cv os b ih =>
     rintro (_ | _) ρ
@@ -854,7 +890,8 @@ theorem Tm.planAt_den {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ (sp : Bool) (ρ 
         fun _ ss => by simp only [Tm.planAt, Tm.argDen, (ih h.2 false _).1]⟩
   | meet R S ihR ihS =>
     rintro (_ | _) ρ
-    · exact ⟨by simp only [Tm.planAt, (Tm.cutTest_den ρ _).1, Tm.den, (ihR h.1 false ρ).1, (ihS h.2 false ρ).1], nofun⟩
+    · have hc := Tm.cutTest_den (Tm.meet (R.planAt false) (S.planAt false)) ⟨R.planAt_WF h.1 false, S.planAt_WF h.2 false⟩
+      exact ⟨by simp only [Tm.planAt, hc.1 ρ, Tm.den, (ihR h.1 false ρ).1, (ihS h.2 false ρ).1], nofun⟩
     · exact ⟨rfl, fun _ _ => rfl⟩
   | join R S ihR ihS | diff R S ihR ihS | pair R S ihR ihS =>
     rintro (_ | _) ρ
@@ -888,8 +925,54 @@ theorem Tm.planAt_den {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ (sp : Bool) (ρ 
     · exact ⟨rfl, fun _ _ => rfl⟩
   | _ => intro sp ρ; cases sp <;> exact ⟨rfl, fun _ _ => rfl⟩
 
+/-- Every meet of the planned term by `Tm.testOne`, after planning: a division a universe is cut into
+    (`Tm.cutComp`) is cut first, so only a division no universe bounds is read as its pair test; a converse over
+    a test is planned again (`Tm.planConv`), which a division blocked. -/
+def Tm.tests : {A B : Obj} → Tm A B → Tm A B
+  | _, _, .comp R S => .comp R.tests S.tests
+  | _, _, .conv R => R.tests.planConv
+  | _, _, .meet R S => (Tm.meet R.tests S.tests).testOne true
+  | _, _, .join R S => .join R.tests S.tests
+  | _, _, .diff R S => .diff R.tests S.tests
+  | _, _, .pair R S => .pair R.tests S.tests
+  | _, _, .ldiv R S U V => .ldiv R.tests S.tests U V
+  | _, _, .rdiv R S U V => .rdiv R.tests S.tests U V
+  | _, _, .lam R => .lam R.tests
+  | _, _, .fold e S => .fold e.tests S.tests
+  | _, _, .foldr e S => .foldr e.tests S.tests
+  | _, _, .nu k S b => .nu k S.tests b.tests
+  | _, _, .mu k w n b => .mu k w n b.tests
+  | _, _, .hylo k w b => .hylo k w b.tests
+  | _, _, .arg f x => .arg f x.tests
+  | _, _, .call ks c cv os b => .call ks c cv os b.tests
+  | _, _, t => t
+
+theorem Tm.tests_den {A B : Obj} (t : Tm A B) (h : t.WF) : (∀ ρ, t.tests.den ρ = t.den ρ) ∧ t.tests.WF := by
+  induction t with
+  | meet R S ihR ihS =>
+    have hR := ihR h.1; have hS := ihS h.2
+    have hm := Tm.testOne_den true (Tm.meet R.tests S.tests) ⟨hR.2, hS.2⟩
+    exact ⟨fun ρ => by simp only [Tm.tests, hm.1 ρ, Tm.den, hR.1, hS.1], hm.2⟩
+  | comp R S ihR ihS | join R S ihR ihS | diff R S ihR ihS | pair R S ihR ihS | fold R S ihR ihS
+  | foldr R S ihR ihS | nu _ R S ihR ihS =>
+    have hR := ihR h.1; have hS := ihS h.2
+    exact ⟨fun ρ => by simp only [Tm.tests, Tm.den, hR.1, hS.1], hR.2, hS.2⟩
+  | ldiv R S U V ihR ihS | rdiv R S U V ihR ihS =>
+    have hR := ihR h.1; have hS := ihS h.2.1
+    exact ⟨fun ρ => by simp only [Tm.tests, Tm.den, hR.1, hS.1], hR.2, hS.2, h.2.2⟩
+  | conv R ih =>
+    have hR := ih h; have hc := Tm.planConv_den _ hR.2
+    exact ⟨fun ρ => by simp only [Tm.tests, hc.1 ρ, Tm.den, hR.1], hc.2⟩
+  | lam R ih | mu _ _ _ R ih | hylo _ _ R ih =>
+    have hR := ih h; exact ⟨fun ρ => by simp only [Tm.tests, Tm.den, hR.1], hR.2⟩
+  | arg f x _ ihx => have hx := ihx h.2; exact ⟨fun ρ => by simp only [Tm.tests, Tm.den, hx.1], h.1, hx.2⟩
+  | call ks c cv os b ih => have hb := ih h.2; exact ⟨fun ρ => by simp only [Tm.tests, Tm.den, hb.1], h.1, hb.2⟩
+  | _ => exact ⟨fun _ => rfl, h⟩
+/-- The term that runs for the source term `s`. -/
+def Tm.plan {A B : Obj} (s : Tm A B) : Tm A B := (s.planAt false).tests.closeOne
+
 /-- **`Tm.plan_den`**: the term that runs means the source term, at every valuation, wherever the source is `WF`. -/
 theorem Tm.plan_den {A B : Obj} (s : Tm A B) (h : s.WF) (ρ : Val) : s.plan.den ρ = s.den ρ :=
-  (Tm.closeOne_den ρ _).trans (s.planAt_den h false ρ).1
+  ((Tm.closeOne_den ρ _).trans ((Tm.tests_den _ (s.planAt_WF h false)).1 ρ)).trans (s.planAt_den h false ρ).1
 
 end Rel.Lang

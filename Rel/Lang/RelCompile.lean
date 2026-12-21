@@ -1112,12 +1112,40 @@ where
       if let some o ← byLaw n then return o
     -- `c(ps)°` by its converse law (`convLaws`, `perm° = perm`), as the build path's `Expand.read` applies it: the
     -- right side runs where the converse of `c`'s planned body would run from the side nothing bounds
-    if h == ``flip then if let a :: List.nil := ex then if let some hc := a.getAppFn.constName? then if isRel (← getEnv) hc then
-      for n in ← convLawsOf [] (· == hc) do
-        -- a law onto a call (`perm`), never onto a row's meaning (`(<)° = fun y x => …`), which only the row reads
-        let some (_, _, r) := ((← getEnv).find? n).bind (·.type.getForallBody.consumeMData.eq?) | continue
-        unless r.getAppFn.constName?.any (isRel (← getEnv)) do continue
-        if let some o ← byLaw n then return o
+    -- a law onto a call (`perm`), never onto a row's meaning (`(<)° = fun y x => …`), which only the row reads
+    let callLaws (hc : Name) : MetaM (List Name) := do
+      unless isRel (← getEnv) hc do return []
+      (← convLawsOf [] (· == hc)).filterM fun n => do
+        let some (_, _, r) := ((← getEnv).find? n).bind (·.type.getForallBody.consumeMData.eq?) | return false
+        return r.getAppFn.constName?.any (isRel (← getEnv))
+    if h == ``flip then if let a :: List.nil := ex then
+      -- `x°° = x` (`flip (flip x)` is `x` by unfolding, also through a definition whose body is a converse),
+      -- read before an inner converse is pushed apart
+      if a.isAppOfArity ``flip 4 then return ← go c a.appArg! A B
+      if let some a' ← unfoldDefinition? a then
+        if a'.isAppOfArity ``flip 4 then return ← go c a'.appArg! A B
+      if let some hc := a.getAppFn.constName? then
+        for n in ← callLaws hc do
+          if let some o ← byLaw n then return o
+      -- `(x ≫ y)° = y° ≫ x°`, `(x ⊓ y)° = x° ⊓ y°` (by unfolding, as `⊔`) where every factor has such a law
+      -- (`(perm ≫ perm)°`, `(perm ⊓ perm)°`); one without stays whole, its converse run from the side the context knows
+      let rec hasLaw (x : Lean.Expr) : MetaM Bool := do
+        if x.isAppOfArity ``Min.min 4 || x.isAppOfArity ``Max.max 4 then
+          return (← hasLaw x.appFn!.appArg!) || (← hasLaw x.appArg!)
+        -- a factor's converse is named: a law onto a call (`perm° = perm`), a row's converse row (`uncons° = cons`),
+        -- or a converse's (`x°° = x`)
+        (compSpine x).allM fun x => do
+          let some c := x.getAppFn.constName? | return false
+          return c == ``flip || ((Prim.find? c.lastComponentAsString).bind (·.conv)).isSome || !(← callLaws c).isEmpty
+      if (a.isAppOfArity ``Min.min 4 || a.isAppOfArity ``Max.max 4) && (← hasLaw a) then
+        let (x, y) := (a.appFn!.appArg!, a.appArg!)
+        return ← go c (← mkAppM a.getAppFn.constName! #[← mkAppM ``flip #[x], ← mkAppM ``flip #[y]]) A B
+      if a.isAppOfArity ``Relation.Comp 5 then
+        if ← hasLaw a then
+          let (x, y) := (a.appFn!.appArg!, a.appArg!)
+          let o ← go c (← mkAppM ``Relation.Comp #[← mkAppM ``flip #[y], ← mkAppM ``flip #[x]]) A B
+          let law ← mkEqSymm (← mkAppOptM ``Relation.flip_comp #[none, none, none, x, y])
+          return { s := o.s, p := some (← match o.p with | none => pure law | some q => mkEqTrans q law) }
     if h == ``Relation.Comp then if let a :: b :: List.nil := ex then return ← do
       -- a row whose meaning is a composition (`setify ≫ est Q`, the list row `est`) is read whole, before the split
       if c.leaves.contains h then
