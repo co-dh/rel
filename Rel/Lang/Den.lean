@@ -2144,9 +2144,11 @@ theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.pr
   | pair R S ihR ihS =>
     refine fun ρ => ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h, fun l k hl hk => ?_⟩
     · simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
-      obtain ⟨R', hR, S', hS, rfl⟩ := h
-      funext i p; rcases p with ⟨a, b, c⟩
-      simp [Tm.den, (ihR ρ).1 _ hR, (ihS ρ).1 _ hS, Relation.Comp, rpair, graph]
+      obtain ⟨R', hR, S', hS, h⟩ := h
+      split at h <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at h <;> obtain ⟨k, hk, rfl⟩ := h <;>
+        funext i p <;> rcases p with ⟨a, b, c⟩
+      · simp [Tm.den, (ihR ρ).2.2 _ _ hR hk, (ihS ρ).1 _ hS, Relation.Comp, rpair, graph, and_comm]
+      · simp [Tm.den, (ihR ρ).1 _ hR, (ihS ρ).2.2 _ _ hS hk, Relation.Comp, rpair, graph]
     simp only [Tm.liftK] at hk; split at hk
     · cases hk; exact Tm.liftK_closed_den ρ _ ‹_›
     simp only [bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at hk

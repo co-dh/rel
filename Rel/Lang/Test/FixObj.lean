@@ -65,6 +65,9 @@ def sx : K ⟶ N.P := {(0, [0, 1])} ≫ setify
 def sy : K ⟶ N.P := {(0, [2])} ≫ setify
 def sxy : N.P ⟶ N.P := sx° ≫ sy
 def sxyE : N.P ⟶ N.P := sx° ≫ sy ⊓ egli (· ≤ ·)
+-- a division two calls down, its parameter read twice, so no call on the way is expanded
+def egli2 (S : N ⟶ N) : N.P ⟶ N.P := egli (S ⊓ S)
+def sxyG : N.P ⟶ N.P := sx° ≫ sy ⊓ egli2 (· ≤ ·)
 
 set_option rel_compile.plan true
 #guard_msgs in
@@ -79,6 +82,7 @@ set_option rel_compile.plan true
 #guard (prog.ns1.map (·.toList.isEmpty)).toOption == some true
 #guard (prog.xaN.map (·.toList.isPerm [(0, [1, 2]), (2, [2])])).toOption == some true
 #guard (do pure ((← prog.sxyE.map Tab.toList) == (← prog.sxy.map Tab.toList) && (← prog.sxy.map Tab.toList).length == 1)).toOption == some true
+#guard (do pure ((← prog.sxyG.map Tab.toList) == (← prog.sxy.map Tab.toList))).toOption == some true
 #guard (prog.zero.map (·.toList.length)).toOption == some 1
 #guard (prog.dz.map (·.toList.isEmpty)).toOption == some true
 #guard (prog.d3.map Tab.toList).toOption == some [(0, 3)]

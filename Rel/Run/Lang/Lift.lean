@@ -99,8 +99,7 @@ def Subst.unkeyed (I : Obj) (k : Nat) (A B : Obj) : Subst := fun j X Y =>
 mutual
 /-- `fam fun i => t` as one term over the index `I`, `t`'s variables read as families `I ⟶ X×Y` (`Tm.lift_den`):
     the lifting of §e (`Expr.lift`), one case per constructor, `none` where a node has no lift to a family. A leaf
-    is its constant family; `RS` pairs the two families and keeps the pairs whose middles agree, `⟨R,S⟩` those whose
-    sources agree. -/
+    is its constant family; `RS` and `⟨R,S⟩` read one operand's family and run the other keyed on its rows. -/
 def Tm.lift (I : Obj) : {A B : Obj} → Tm A B → Option (Tm I (.prod A B))
   | _, _, .var k => some (.var k)
   | _, _, .top V => return .pair (.top .id) (.comp (← V.lift I) .outr)
@@ -113,9 +112,15 @@ def Tm.lift (I : Obj) : {A B : Obj} → Tm A B → Option (Tm I (.prod A B))
   | _, _, .meet R S => return .meet (← R.lift I) (← S.lift I)
   | _, _, .join R S => return .join (← R.lift I) (← S.lift I)
   | _, _, .diff R S => return .diff (← R.lift I) (← S.lift I)
-  | _, _, .pair R S => return (.comp (.pair (← R.lift I) (← S.lift I))
-      (.comp (.meet .id (.comp (.comp .outl .outl) (.conv (.comp .outr .outl))))
-        (.pair (.comp .outl .outl) (.pair (.comp .outl .outr) (.comp .outr .outr)))))
+  -- `⟨R,S⟩`: each row of one operand joined with the other keyed at its key and source, as `RS`; `S`'s rows where
+  -- `R`'s family runs on demand (`⟨𝟙,S⟩`), since it has no rows of its own to start from
+  | _, _, .pair R S => do
+    let r ← R.lift I
+    let s ← S.lift I
+    if r.dem (Dem.empty cd) [] then
+      return .comp (.pair .id s) (.pair (.comp .outr .outl) (.pair (.comp (.pair .outl (.comp .outr .outl)) (← R.liftK I r)) (.comp .outr .outr)))
+    else
+      return .comp (.pair .id r) (.pair (.comp .outr .outl) (.pair (.comp .outr .outr) (.comp (.pair .outl (.comp .outr .outl)) (← S.liftK I s))))
   -- the divisions quantify over a fibre: their candidates less the counterexamples, per key (`Tm.ldivFam`);
   -- `R/S = (S°\R°)°`
   | _, _, .ldiv R S U V => return Tm.ldivFam (← R.lift I) (← S.lift I) (← U.lift I) (← V.lift I)
