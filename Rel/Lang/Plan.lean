@@ -246,7 +246,7 @@ theorem Tm.WF.convOK (ρ : Val) {A B : Obj} {t : Tm A B} (h : t.WF) : t.ConvOK �
   | call ks c cv os b => obtain ⟨rfl, -⟩ := h; trivial
   | comp _ _ ihR ihS | meet _ _ ihR ihS | join _ _ ihR ihS | diff _ _ ihR ihS | pair _ _ ihR ihS =>
     exact ⟨ihR h.1, ihS h.2⟩
-  | arg _ _ ihf => exact ihf h.1
+  | arg _ _ ihf ihx => exact ⟨ihf h.1, ihx h.2⟩
   | _ => trivial
 
 theorem Tm.topComp_den (ρ : Val) {A B C : Obj} (V : Tm B B) (u : Tm B C) :
@@ -505,6 +505,15 @@ theorem Proj.meet_WF {B A₁ A₂ : Obj} {x y : Proj B A₁ A₂} (hx : x.WF) (h
     Sum.elim (fun t => t.WF) Proj.WF (Proj.meet x y) := by
   cases x <;> cases y <;> first | exact ⟨hx, hy⟩ | exact ⟨hy, hx⟩
 
+/-- `convArgTm` writes `f`'s row, `x` or `x'`: `WF` where they are. -/
+theorem convArgTm_WF {A B C D : Obj} {f : Tm A B} {x : Tm C D} {x' : Except String (Tm D C)} (hf : f.WF) (hx : x.WF)
+    (hx' : ∀ u, x' = .ok u → u.WF) : (convArgTm f x x').WF := by
+  unfold convArgTm; split
+  · split
+    · exact ⟨hf, hx' _ rfl⟩
+    · exact ⟨hf, hx⟩
+  · exact ⟨hf, hx⟩
+
 /-- **`convTm` keeps `Tm.WF`**: every row it writes is a `prims` row (`Prim.find?`), every call it meets names no
     converse (`WF`), so it throws there; one case per constructor, as `convTm_den`. -/
 theorem convTm_WF : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : List Bool), t.WF →
@@ -538,7 +547,7 @@ theorem convTm_WF : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : List Bool), t.
     rw [convTm.eq_def] at hu; split at hu
     · cases hu; exact ⟨rfl, hb⟩
     · cases hu
-  | arg f x ihf _ =>
+  | arg f x ihf ihx =>
     refine ⟨fun u hu => ?_, by intro A₁ A₂ h p hp; cases h; dsimp only at hp; unfold convProj at hp; cases hp⟩
     rw [convTm.eq_def] at hu; split at hu
     · cases hu; exact ht
@@ -548,7 +557,10 @@ theorem convTm_WF : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : List Bool), t.
         | ok f' =>
           simp only [hf] at hu
           cases f' <;> (have hu := Except.ok.inj hu; subst hu) <;>
-            first | exact ht | exact ⟨(ihf δ _ ht.1).1 _ hf, ht.2⟩
+            first
+              | exact ht
+              | exact ⟨(ihf δ _ ht.1).1 _ hf, ht.2⟩
+              | exact convArgTm_WF ht.1 ht.2 fun u hu => (ihx δ [] ht.2).1 u hu
       · cases hu
   | comp R S ihR ihS =>
     refine ⟨fun u hu => ?_, fun A₁ A₂ h p hp => ?_⟩
@@ -564,10 +576,12 @@ theorem convTm_WF : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : List Bool), t.
       cases hS : convTm δ [] S with
       | error l => simp only [hS] at hp; cases hp
       | ok s =>
+        by_cases hl : s.lazyHead δ = true
+        · rw [hS] at hp; change (if s.lazyHead δ = true then _ else _) = _ at hp; rw [if_pos hl] at hp; cases hp
         cases hR : convProj δ R with
-        | error l => simp only [hS, hR] at hp; cases hp
+        | error l => rw [hS] at hp; change (if s.lazyHead δ = true then _ else _) = _ at hp; rw [if_neg hl, hR] at hp; cases hp
         | ok x =>
-          simp only [hS, hR] at hp; cases hp
+          rw [hS] at hp; change (if s.lazyHead δ = true then _ else _) = _ at hp; rw [if_neg hl, hR] at hp; cases hp
           exact Proj.pre_WF ((ihS δ [] ht.2).1 _ hS) ((ihR δ [] ht.1).2 _ _ rfl x hR)
   | join R S ihR ihS | diff R S ihR ihS =>
     refine ⟨fun u hu => ?_, by intro A₁ A₂ h p hp; cases h; dsimp only at hp; unfold convProj at hp; cases hp⟩

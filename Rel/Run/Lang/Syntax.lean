@@ -371,6 +371,9 @@ structure Prim where
   sorted : Bool := false
   /-- Its nullary relation is simple and entire at its signature (`Prim.mapAt_den`). -/
   map : Bool := false
+  /-- Its converse is itself at its first relation's converse (`star(R)° = star(R°)`, `kstar_recip`): `convTm` writes
+      `(r x)°` as `r x°`, which runs from the side its context knows. Set only beside a proof: `Prim.convArg_ok`. -/
+  convArg : Bool := false
   deriving Inhabited
 
 /-- The programs a row's prelude constant (`Prim.prelude`) lives in: the `rel_module` `Rel.Prelude` (`#rel_compile prelude`). -/
@@ -459,7 +462,7 @@ def foldIRow : Prim :=
     also on an object with no universe, where the closed `μ` cannot run). -/
 def starRow : Prim :=
   { sym := "star", sig := ([((.var {} "B", .var {} "B"), some false)], .var {} "B", .var {} "B"),
-    prelude := `Rel.Prelude.prelude.star, keyLift := true }
+    prelude := `Rel.Prelude.prelude.star, keyLift := true, convArg := true }
 /-- `dom(R) = 𝟙 ∩ R R°`, the fused form of its definition `⟨𝟙,R⟩π₁` (`prelude`), `R` run on the keys in demand
     (`GenK.dom`); `B` named by its parameter only (`Prim.objs`). -/
 def domRow : Prim :=

@@ -1711,6 +1711,38 @@ theorem Tm.ldivFam_den (ρ : Val) {I A B C : Obj} {Rl : Tm I (.prod A B)} {Sl : 
   simp [Relation.Comp, rpair, graph]
   aesop
 
+/-- A row whose converse is itself at its first relation's converse (`Prim.convArg`), at all objects and later
+    arguments: `convTm` writes `(r x)°` as `r x°`. -/
+def Prim.ConvArg (r : Prim) : Prop := ∀ (A B C D : Obj) (T : _root_.Rel (Obj.El C) (Obj.El D)) (ss : List Sem),
+  Prim.den r B A (⟨D, C, T°⟩ :: ss) = (Prim.den r A B (⟨C, D, T⟩ :: ss))°
+
+/-- `star(R)° = star(R°)` (`kstar_recip`); at any other objects or arguments both sides are `𝟘`. -/
+theorem Prim.starRow_convArg : starRow.ConvArg := by
+  intro A B C D T ss
+  have hf : rowDens.find? (·.1.sym == starRow.sym) = some ⟨RowCode.star, fun σ =>
+      Sem.one (X := σ₁ σ) (Y := σ₁ σ) fun T => Core.Rel.mu fun X => 𝟙 _ ⊔ T ≫ X⟩ := rfl
+  have ho : ∀ C D ps, starRow.objs C D ps = if D = C then some [C] else none := fun C D ps => by
+    by_cases h : D = C <;> simp [h, Prim.objs, starRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups,
+      List.eraseDupsBy, List.eraseDupsBy.loop, List.lookup]
+  unfold Prim.den; rw [hf]; simp only [ho]
+  by_cases hAB : B = A
+  · subst hAB; simp only [if_true, RowCode.star, σ₁, List.headD, and_self, dite_true]
+    match ss with
+    | _ :: _ => rfl
+    | [] =>
+      simp only [List.map_cons, List.map_nil, Sem.one]
+      by_cases h : C = B ∧ D = B
+      · obtain ⟨rfl, rfl⟩ := h; simp only [and_self, dite_true]; exact (kstar_recip T).symm
+      · rw [dif_neg (by rintro ⟨rfl, rfl⟩; exact h ⟨rfl, rfl⟩), dif_neg (by rintro ⟨rfl, rfl⟩; exact h ⟨rfl, rfl⟩)]; rfl
+  · simp only [hAB, Ne.symm hAB, if_false]; rfl
+
+/-- **Every row with `convArg` is its own converse at its relation's converse**: the obligations enumerated from
+    `prims` itself, so a row that sets `convArg` without a proof here fails `rfl`. -/
+theorem Prim.convArg_ok (r : Prim) (hr : r ∈ prims) (hk : r.convArg = true) : r.ConvArg := by
+  have e : prims.filter (·.convArg) = [starRow] := rfl
+  have h := List.mem_filter.2 ⟨hr, hk⟩
+  rw [e, List.mem_singleton] at h; subst h; exact Prim.starRow_convArg
+
 /-- A lifted term means the family of the term's meanings at the fibres, `(lift t).den ρ = fam fun i => t.den ρᵢ`
     (`Rel.Prog.fam G = fun i p => G i p.1 p.2` unfolded, `ρᵢ` = `ρ.fib I i`), by induction on `t`. -/
 theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.prod A B)} (h : t.lift I = some l) :

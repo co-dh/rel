@@ -108,6 +108,14 @@ theorem kstarCompLe {R : Rel α α} {S : Rel α β} (h : R ≫ S ≤ S) : R∗ �
     -- (S/S) S ⊑ S
     _ ≤ S := GaloisConnection.l_u_le (galois_rdiv S) S
 
+/-- `R∗° = R°∗`: the converse of a closure is the closure of the converse. `R°∗°` is above `𝟙` and closed under `R`
+    on the right (`R°∗° R = (R° R°∗)° ⊑ R°∗°`), so `kstar_le_of_mul_le_left` puts `R∗` below it; the same at `R°`. -/
+theorem kstar_recip (R : Rel α α) : (R∗)° = (R°)∗ :=
+  have h : ∀ S : Rel α α, S∗ ≤ ((S°)∗)° := fun S => kstar_le_of_mul_le_left
+    (fun a b (e : a = b) => one_le_kstar (a := S°) b a e.symm)
+    (fun a b ⟨c, hac, hcb⟩ => mul_kstar_le_kstar (a := S°) b a ⟨c, hcb, hac⟩)
+  le_antisymm (fun a b hab => h R b a hab) (fun a b hab => h R° a b hab)
+
 /-- The `≥` half of `starLinear`: `R∗ S ⊑ (μX : S ∪ R X)`, as `S ⊑ μ` and `R μ ⊑ μ` (`μ` is prefixed, its body
     monotone), so `kstarCompLe` gives `R∗ μ ⊑ μ`. -/
 theorem kstarCompLeMu (R : Rel α α) (S : Rel α β) : R∗ ≫ S ≤ mu fun X => S ⊔ R ≫ X :=

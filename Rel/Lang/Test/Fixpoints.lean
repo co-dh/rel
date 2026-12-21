@@ -1,5 +1,7 @@
 module   public import Rel.Programs.Prelude.Lean public meta import Rel.Programs.Prelude.Lean public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! Fixed points `μX : φ`, `νX : φ`: run against their rounds written out. The programs `closure`, `star`, `infPath`,
     `muArr` are one `rel_module` program (`infPath`'s object is `M`, `muArr`'s `B`); the text checks are in
     `Rel.Lang.Test.FixpointsText`. -/
