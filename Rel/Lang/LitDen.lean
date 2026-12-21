@@ -129,15 +129,21 @@ theorem uni_range {N : Nat} {ws : List Nat} {hw : QAtomicType.i64.width.isSome =
   refine uni_run lo hi (fun i => ?_) (by rw [hn]; exact hhi)
   rw [hrow i, List.getElem_map, List.getElem_range]; exact hr ⟨i.1, by have := i.2; omega⟩
 
-/-- `uni_run` for a run built as one node (`Gen.range`): its words `lo + i` read as `lo' + i`. -/
+/-- `uni_run` for a run built as one node (`Gen.range`): its words `lo + i` read as `lo' + i`, given as the bounds of
+    `lo'…lo'+N-1` in `Int64`, so that the premises are decided in constant size whatever `N`. -/
 theorem uni_range_run {N : Nat} {lo : UInt64} {hw : QAtomicType.i64.width.isSome = true} (lo' hi : Int)
-    (hN : N < 4294967296) (hr : ∀ i : Fin N, Int64.toInt (QAtomicType.i64.ofBits (lo + i.1.toUInt64)) = lo' + i)
+    (hN : N < 4294967296) (hl : (Int64.ofInt lo').toUInt64 = lo) (h1 : -2 ^ 63 ≤ lo') (h2 : lo' + N ≤ 2 ^ 63)
     (hhi : lo' + N - 1 = hi) :
     (uni (Gen.range .i64 (USize.ofNat N) lo hw).1 : Obj.long ⟶ Obj.long) = range lo' hi := by
   have hn : (USize.ofNat N).toNat = N := USize.toNat_ofNat_of_lt_32 hN
   refine uni_run lo' hi (fun i => ?_) (by rw [hn]; exact hhi)
   rw [Vals.row_atom, Gen.range_get (fun h => absurd h (by decide)) (by decide)]
-  exact hr ⟨i.1, by have := i.2; omega⟩
+  subst hl
+  have hi : i.1 < N := by have := i.2; omega
+  simp only [Array.getElem_map, Array.getElem_range, QAtomicType.ofBits]
+  rw [← Int64.toInt_toBitVec]
+  simp [BitVec.toInt_add]
+  rw [BitVec.toInt_ofNat', Int.add_bmod_bmod]; simp only [Int.bmod]; split <;> omega
 
 open Kernel Verify in
 /-- A row of a band column `Gen.opt`: null where its bitmap `nl` has the bit, else the word read at `t`. -/

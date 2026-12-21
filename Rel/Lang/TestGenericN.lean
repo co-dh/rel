@@ -135,8 +135,6 @@ def whole : M × M ⟶ M × M := 𝟙
 
 /--
 error: #rel_compile: `Rel.Lang.TestGenericN.whole`: rel_program Rel.Lang.TestGenericN.prog.try: whole: cross: 20000 values of the left object by 20000 of the right is 400000000 pairs, past the bound 268435456: a relation on two whole objects (`≤`, `<`, `⊤`) read where nothing bounds it to fewer pairs; meet it with a table (`T ∩ ≤` tests T's pairs only) or compose a smaller table on each side (`K ≤ L`)
----
-error: #rel_compile: no `Rel.Lang.TestGenericN.M.U.den`: #rel_compile reify: `Rel.Lang.TestGenericN.M.U`: the kernel refuses Rel.Lang.TestGenericN.M.U.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
 -/
 #guard_msgs in
 #rel_compile prog
