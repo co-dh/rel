@@ -1001,8 +1001,6 @@ meta partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := d
   let (f, as) := (e.getAppFn, e.getAppArgs)
   -- a meaning with no head constant (`listRelator.map T`, a projection) is a row's meaning or no term's
   let some h := f.constName? | do
-    -- a field of a structure instance (`sumRelator.map`, unfolded to the projection `sumRelator.2`) is the field's value
-    if f.isProj then if let some f' ← reduceProj? f then return ← go c (mkAppN f' as).headBeta A B
     -- `fun x y => x > y`: its body unfolds (reducibly) to the order with its arguments swapped, so it is the converse of
     -- `fun a b => a < b`, equal by `rfl`
     if let some e' ← converse? e then
@@ -1260,6 +1258,10 @@ where
         steps := steps ++ [← mkCongrArg f p]
       let p ← steps.foldrM (fun q acc => mkEqTrans q acc) law
       return { s, p := some p }
+    -- a structure projection no law reads (`R∗`, Mathlib's `kstar` at `Rel`'s `KleeneAlgebra`) is the field the
+    -- instance defines (`μX : 𝟙 ∪ R X`), equal by `rfl`
+    if e.getAppFn.isProj then
+      if let some f ← reduceProj? e.getAppFn then return ← go c (mkAppN f e.getAppArgs).headBeta A B
     fail "no row law's right side is it"
   /-- Each slot `Val.args [0, …] ss j Xⱼ Yⱼ = Tⱼ` of the arguments `ss = [⟨X₀, Y₀, T₀⟩, …]`, read through their
       binders (`readSlot`). -/

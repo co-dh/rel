@@ -43,6 +43,7 @@ abbrev Cell : Obj := Obj.long
 def Cell.U : Cell ⟶ Cell := range 0 15
 /-- Rows 0…3, columns 4…7, boxes 8…11. -/
 abbrev Unit : Obj := Obj.long
+def Unit.U : Unit ⟶ Unit := range 0 11
 abbrev D : Obj := Obj.long
 def D.U : D ⟶ D := range 1 4
 
@@ -54,8 +55,17 @@ def peer : Cell ⟶ Cell := unit ≫ unit° ⊓ ne Cell.U
 def s₀ : Cell ⟶ D := g° \ D.U
 def s : Cell ⟶ D := AC3 peer (ne D.U) s₀
 
-/-- Live points, not (a peer with the same digit, or the same cell with another digit). -/
-def K₀ : Cell × D ⟶ Cell × D := cor s₀ ≫ ((peer × 𝟙) ⊔ (𝟙 × ne D.U))ᶜ ≫ cor s₀
+/-- A cell's row, column and box. -/
+def rows : Unit ⟶ Unit := {(0,0),(1,1),(2,2),(3,3)}
+def cols : Unit ⟶ Unit := {(4,4),(5,5),(6,6),(7,7)}
+def boxes : Unit ⟶ Unit := {(8,8),(9,9),(10,10),(11,11)}
+def row : Cell ⟶ Unit := unit ≫ rows
+def col : Cell ⟶ Unit := unit ≫ cols
+def box : Cell ⟶ Unit := unit ≫ boxes
+/-- Two cells in no common unit: another row, column and box (`≠` is `<` ∪ `>`). -/
+def nonpeer : Cell ⟶ Cell := row ≫ ne Unit.U ≫ row° ⊓ col ≫ ne Unit.U ≫ col° ⊓ box ≫ ne Unit.U ≫ box°
+/-- Live points, by the two cells' case: the same cell with its digit, peers with two digits, other cells with any. -/
+def K₀ : Cell × D ⟶ Cell × D := cor s₀ ≫ (𝟙 ⊔ (peer × ne D.U) ⊔ (nonpeer × (D.U ≫ ⊤ ≫ D.U))) ≫ cor s₀
 /-- `(u,m) ↦ w`: `u X w` and `w` lies in cell `m`. -/
 def sup (X : Cell × D ⟶ Cell × D) : (Cell × D) × Cell ⟶ Cell × D := π₁ ≫ X ⊓ π₂ ≫ π₁°
 /-- `u ↦ v`: for every `m` some `w` in `m` with `u X w X v`. -/
@@ -65,21 +75,6 @@ def K : Cell × D ⟶ Cell × D := Core.Rel.nu fun X => K₀ ⊓ pc X
 /-- The digits left: the diagonal of `K`. -/
 def s' : Cell ⟶ D := π₁° ≫ (K ⊓ 𝟙) ≫ π₂
 
--- the den simp set does not close the left division, the complement or the `ν` body: these rows run, their soundness
--- unproved
-/--
-error: #rel_compile: no `Rel.Programs.sudokupc.K₀.den`: #rel_compile reify: `Rel.Programs.sudokupc.K₀`: no constructor of `Tm`, row law or definition reads it: ((peer ×
-      𝟙) ⊔
-    (𝟙 × ne D.U))ᶜ
----
-error: #rel_compile: no `Rel.Programs.sudokupc.K.den`: #rel_compile reify: `Rel.Programs.sudokupc.K`: no constructor of `Tm`, row law or definition reads it: ((peer ×
-      𝟙) ⊔
-    (𝟙 × ne D.U))ᶜ
----
-error: #rel_compile: no `Rel.Programs.sudokupc.s'.den`: #rel_compile reify: `Rel.Programs.sudokupc.s'`: no constructor of `Tm`, row law or definition reads it: ((peer ×
-      𝟙) ⊔
-    (𝟙 × ne D.U))ᶜ
--/
 #guard_msgs in
 #rel_compile prog
 
