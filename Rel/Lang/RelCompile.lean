@@ -31,6 +31,11 @@ meta initialize compiledExt : SimplePersistentEnvExtension (Name × Name) (NameM
     -- per module: an imported module's declarations are its programs', reached by `open`
     addImportedFn := fun _ => {} }
 
+/-- Per module, until every module runs the plan: `#rel_compile` runs each closed definition's `(n.d.s).plan`. -/
+meta register_option rel_compile.plan : Bool := {
+  defValue := false
+  descr := "#rel_compile runs each closed definition's plan (Tm.plan of its reified term), not the read's term" }
+
 /-- A declaration another program holds: an imported `rel_module`'s, or one an earlier `#rel_compile` of this module
     compiled (`compiledExt`); a program reads it through that program, never as its own. -/
 meta def elsewhere (env : Environment) (c : Name) : Bool :=
@@ -1526,21 +1531,48 @@ meta def homGeneric? (d : Name) : MetaM (Option Bool) := do
     (`addDen`); `srcs` holds the earlier ones, cited at their calls, and `objs` the program's objects, read once. Any
     other constant is skipped. The caller runs each definition in its own lift, so one that fails or runs out of
     heartbeats is its own gap. -/
-meta def reifyOne (n : Name) (ps : Parts) (srcs : IO.Ref (NameMap Src)) (objs : IO.Ref (Option Objs)) (d : Name) :
-    MetaM Unit := do
+meta def reifyOne (n : Name) (ps : Parts) (srcs : IO.Ref (NameMap Src)) (objs : Objs) (d : Name) : MetaM Unit := do
   let .defnInfo i ← getConstInfo d | return
   unless (← forallTelescope i.type fun _ t => pure (t.consumeMData.isAppOf ``Hom)) do return
-  let os : MetaM Objs := do
-    if let some o ← objs.get then return o
-    let r ← match ← Expand.reread n (check := false) with
-      | .ok r => pure r
-      | .error ε => throwError "#rel_compile reify: the program {n} read again for its objects: {ε.msg}"
-    let (_, _, _, _, o, _) := r
-    objs.set (some o)
-    return o
-  let src ← reifyDef (← srcs.get) (← leafLaws) ps os (n ++ d.replacePrefix n.getPrefix .anonymous) d
+  let src ← reifyDef (← srcs.get) (← leafLaws) ps (pure objs) (n ++ d.replacePrefix n.getPrefix .anonymous) d
   unless (← getEnv).contains (d ++ `den) do addDen d src
   srcs.modify (·.insert d src)
+
+/-- Each of `ds` read by `reifyOne`, in order, at the read's objects `objs`; those it fails on, each with its error.
+    Each runs on its own heartbeats and is undone when it fails, so one that fails or runs out of them is its own gap. -/
+meta def reifyAll (n : Name) (ps : Parts) (objs : Objs) (ds : List Name) : MetaM (List (Name × MessageData)) := do
+  let srcs ← IO.mkRef ({} : NameMap Src)
+  let mut gaps := []
+  for d in ds do
+    let st ← saveState
+    if let some m ← tryCatchRuntimeEx (do withCurrHeartbeats (reifyOne n ps srcs objs d); pure none)
+        fun ex => do st.restore; pure (some ex.toMessageData) then
+      gaps := gaps ++ [(d, m)]
+  return gaps
+
+/-- The terms that run (den-functor design §0, arrow (2)): each closed definition `x` reified as `n.x.s` runs
+    `(n.x.s).plan`, the term `x.den` is about, closed on its source's universe where the read closes its own
+    (`closeRes`); one reify does not read keeps the read's term. -/
+meta def planRun (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
+  let (ds, pr, cs, th, objs, os, io, ks, dens, srcs) := r
+  let o' := mkConst ``Obj
+  let ds ← ds.mapM fun (x, w) => do
+    let s := Parse.constOf n x ++ `s
+    unless (← getEnv).contains s do return (x, w)
+    let (``Tm, #[A, B]) := (← whnfR (← inferType (mkConst s))).getAppFnArgs
+      | throwError "#rel_compile: `{x}` is closed, but {s} is no closed term `Tm A B`"
+    let e := mkApp4 (mkConst ``Sigma.mk [0, 0]) o' (Expand.sigM ``Tm) A (mkApp4 (mkConst ``Sigma.mk [0, 0]) o'
+      (.lam `B o' (mkApp2 (mkConst ``Tm) A (.bvar 0)) .default) B (mkConst s))
+    let v ← unsafe evalExpr Res (mkConst ``Res) e
+    unless v.1 == w.1 && v.2.1 == w.2.1 do
+      throwError "#rel_compile: `{x}`: {s} is at {repr v.1} ⟶ {repr v.2.1}, the program reads it at {repr w.1} ⟶ {repr w.2.1}"
+    let p : Res := ⟨v.1, v.2.1, Tm.plan v.2.2⟩
+    match srcs.lookup x with
+    | some (q, a) => match closeRes objs (← getMCtx) q false Dem.empty q a noLeft p with
+      | .ok p => return (x, p)
+      | .error ε => throwError "#rel_compile: `{x}`: its plan needs keys and {ε.msg}"
+    | none => return (x, p)
+  return (ds, pr, cs, th, objs, os, io, ks, dens, srcs)
 
 end Reify
 
@@ -1619,23 +1651,24 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
     unless (← liftTermElabM (Reify.homGeneric? c)) == some false do return
     h.putStrLn s!"{stx[1].getId}\t{kind}\t{c}\t{(← why.toString).replace "\n" " "}"
   if let some h := gapLog then
+    h.putStrLn s!"{stx[1].getId}\trun\t{if rel_compile.plan.get (← getOptions) then "plan" else "build"}\t"
     h.putStrLn s!"{stx[1].getId}\town\t{(← own.filterM fun c => return (← liftTermElabM (Reify.homGeneric? c)) == some false).length}\t"
   let compile (keep : List Name) : CommandElabM Bool := do
     let n := (← get).messages.toList.length
     let prog ← liftTermElabM (program keep known)
-    Embed.define stx stx[1] prog [] (more := opened) (scope := scope) (sites := sites)
+    -- each relation definition as its term `prog.d.s` with `d.den` (`Tm.plan_den`), read before the program runs;
+    -- under `rel_compile.plan` the program runs `(prog.d.s).plan` (`planRun`), else the read's term
+    let gaps ← IO.mkRef []
+    let plan := rel_compile.plan.get (← getOptions)
+    Embed.define stx stx[1] prog [] (more := opened) (scope := scope) (sites := sites) (run := fun n r => do
+      gaps.set (← Reify.reifyAll n ps r.2.2.2.2.1 keep)
+      if plan then Reify.planRun n r else pure r)
     unless ((← get).messages.toList.drop n).all (·.severity != .error) do return false
-    -- each relation definition as its term `prog.d.s` with `d.den` (`Tm.plan_den`); one no rule reads is an error at it
-    let srcs ← IO.mkRef ({} : NameMap Reify.Src); let objs ← IO.mkRef none
-    for c in keep do
-      let s ← get
-      try liftTermElabM (Reify.reifyOne ((← getCurrNamespace) ++ stx[1].getId) ps srcs objs c)
-      catch ex =>
-        set s
-        -- only a closed definition owes `c.den` (`homGeneric?`, the test `own` counts): a generic one gets it at its instances
-        if (← liftTermElabM (Reify.homGeneric? c)) == some false then
-          logErrorAt (← declRef c) m!"#rel_compile: no `{c}.den`: {ex.toMessageData}"
-          note "gap" c ex.toMessageData
+    for (c, why) in ← gaps.get do
+      -- only a closed definition owes `c.den` (`homGeneric?`, the test `own` counts): a generic one gets it at its instances
+      if (← liftTermElabM (Reify.homGeneric? c)) == some false then
+        logErrorAt (← declRef c) m!"#rel_compile: no `{c}.den`: {why}"
+        note "gap" c why
     for c in keep do if (← getEnv).contains (c ++ `den) then note "den" c m!""
     for c in keep do modifyEnv (compiledExt.addEntry · (c, (← getCurrNamespace) ++ stx[1].getId))
     return true

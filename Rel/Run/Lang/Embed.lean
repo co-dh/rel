@@ -1597,7 +1597,7 @@ def genCore (m : DenMemo) (fold : Meta.Simp.Context) (pf relC : Name) (vars : Li
 def genRels (n : Name) (opens : List OpenDecl) (prog : Program) (r : Expand.Read) : TermElabM Unit := do
   -- a module that does not import the denotation states no `den` (a test of the elaborator alone)
   unless (← getEnv).contains `Rel.Lang.Tm.den do return
-  let (ds, _, _, _, _, os, _, ks, dens) := r
+  let (ds, _, _, _, _, os, _, ks, dens, _) := r
   -- one simp set, one `ρ` and so one cache for the program: a callee's body, inlined in each caller's run term, is
   -- simplified once
   let m ← relDenMemo
@@ -1763,7 +1763,8 @@ end LeanOut
     each a constant (`n.x : Decl`, its declaration, where it is not built once), with its scope and homes; the doc
     comment `stx[0]`, when written, is `n`'s. -/
 def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × Nat)) (more : List Name := [])
-    (scope : Option (Name × List OpenDecl) := none) (sites : List (String × Syntax) := []) : CommandElabM Unit := do
+    (scope : Option (Name × List OpenDecl) := none) (sites : List (String × Syntax) := [])
+    (run : Name → Expand.Read → MetaM Expand.Read := fun _ r => pure r) : CommandElabM Unit := do
   let n := (← getCurrNamespace) ++ id.getId
   let (ns, os) := scope.getD (← getCurrNamespace, ← getOpenDecls)
   liftTermElabM do
@@ -1787,7 +1788,8 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
   -- `nil` starts at the `1` in scope (`Env.one`) though no token names it, so its home is read too
   let one := match (resolverAt env opts reg ns os).1 "1" with | .ext e => [e.const] | _ => []
   let homes := (reg.progs.toList.map (·.1)).filter ((more ++ homesOf reg (one ++ used)).contains ·)
-  let r ← withRef stx (readAt n prog homes ns os)
+  -- `run`: the terms that run, from the read (`#rel_compile`: each definition's `(n.d.s).plan`)
+  let r ← liftTermElabM (run n (← withRef stx (readAt n prog homes ns os)))
   let thms := r.2.2.2.1
   let inScope := reg.thms.filterMap fun (c, sig) =>
     match c with
