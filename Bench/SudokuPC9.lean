@@ -51,6 +51,8 @@ def s' : Cell ⟶ D := π₁° ≫ (K ⊓ 𝟙) ≫ π₂
 #guard_msgs in
 #rel_compile prog
 
+-- two cells in no common unit: 81 cells, each with 81 - 1 - 20 others
+#guard (prog.nonpeer.map fun t => t.toList.length).toOption == some 4860
 -- PC keeps no digit AC drops
 #guard match prog.s', prog.s with | .ok a, .ok b => a.toList.all b.toList.contains | _, _ => false
 
