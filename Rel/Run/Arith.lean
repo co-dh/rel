@@ -161,13 +161,6 @@ def nulVerb (k : UInt8) : Option (Op × Op × UInt64) :=
 
 namespace Tab
 
-/-- The error `msg x i` at the first row of `X` flagged `1` in `f` (row `i` of the flagged rows `x`; `Tab.keep` keeps
-    row order), none if no row is. `msg` reads that one row by kernel (`Arr.read`), no column decoded. -/
-def failAt {A : Obj} {n : USize} (X : Vals A n) (f : Enc) (msg : {m : USize} → Vals A m → Fin m.toNat → String) :
-    Except String Unit := do
-  let T ← Tab.keep (k := A) (v := A) ⟨n, X, X⟩ f
-  if h : 0 < T.n.toNat then throw (msg T.key ⟨0, h⟩) else pure ()
-
 /-- **An `i64` value verb never wraps** (owner decision): a row `stepCols` drops with both operands non-null and a
     divisor `≠ 0` is a `+ - *` whose answer left `i64` (or is the null word), and the run fails naming the row, the
     operands and the type; a null operand and a zero divisor still have no image. A float atom has no check (`±∞`). -/

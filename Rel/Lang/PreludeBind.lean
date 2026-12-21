@@ -145,39 +145,22 @@ theorem Prim.den_loopRow_def {X Y : Obj} (T : X × Y ⟶ X) :
   (Prim.den_loopRow T).trans (loopRow T).symm
 
 /-- `length` at a universe `lo…hi` holding `0` is the row `length` cut to that universe: the count rises from `0`
-    through the universe, and `<` in its step stops it where `succ` would wrap to null, so no bound on the list is
-    needed: past `hi`, or past the largest word, neither side has an image. -/
+    through the universe, and `succ` has no successor of the largest word, so no bound on the list is needed: past
+    `hi`, or past the largest word, neither side has an image. -/
 @[rel] theorem length_range {E : Obj} (lo hi : Int) (hlo : lo ≤ 0) (hhi : 0 ≤ hi) :
     (length (range lo hi) : E.L ⟶ Obj.long) = Row.length ≫ range lo hi := by
   -- from a count `u ≥ 0` the step adds one inside the universe
-  have step : ∀ u w : Int64, 0 ≤ u.toInt → ((succ (range lo hi) ⊓ «<» (range lo hi)) u w ↔
+  have step : ∀ u w : Int64, 0 ≤ u.toInt → (succ (range lo hi) u w ↔
       lo ≤ u.toInt ∧ u.toInt + 1 ≤ hi ∧ w.toInt = u.toInt + 1) := by
     intro u w h0
     have hnul : (Alg.nul : Int64).toInt = -2 ^ 63 := rfl
-    have hn' : ¬ (u = Alg.nul ∨ (1 : Int64) = Alg.nul) := by
-      rintro (h | h)
-      · rw [h, hnul] at h0; omega
-      · exact absurd h (by decide)
-    have hu := Int64.toInt_lt u
-    have hw := Int64.toInt_lt w
-    have hw' := Int64.le_toInt w
-    have hs : (Rel.Kernel.Ew.intStep Rel.Kernel.Ew.add Alg.nul u 1).toInt =
-        if u.toInt + 1 < 2 ^ 63 then u.toInt + 1 else -2 ^ 63 := by
-      simp [Rel.Kernel.Ew.intStep, Rel.Kernel.Ew.add, hn']
-      rw [Int.bmod]; split_ifs <;> omega
-    change (succ (range lo hi) u w ∧ Lang.ltDen QAtomicType.i64 (range lo hi) u w) ↔ _
-    rw [Lang.ltDen_iff]
-    simp only [succ, Relation.Comp, range, Core.Rel.corefl, Lang.succOn, Core.Rel.graph, Lang.ltAt,
-      Int64.lt_iff_toInt_lt]
+    have hsu := Lang.succStep_toInt (u := u) (fun h => by rw [h, hnul] at h0; omega)
+    simp only [succ, Relation.Comp, range, Core.Rel.corefl]
     constructor
-    · rintro ⟨⟨u', ⟨rfl, h1, h2⟩, v, rfl, rfl, h3, h4⟩, -, -, hlt⟩
-      rw [hs] at h3 h4 hlt ⊢
-      split_ifs at h3 h4 hlt ⊢ <;> omega
+    · rintro ⟨u', ⟨rfl, h1, h2⟩, v, hs, rfl, h3, h4⟩
+      have := (hsu _).1 hs; omega
     · rintro ⟨h1, h2, h3⟩
-      have hv : Rel.Kernel.Ew.intStep Rel.Kernel.Ew.add Alg.nul u 1 = w := by
-        apply Int64.toInt_inj.1; rw [hs]; split_ifs <;> omega
-      exact ⟨⟨u, ⟨rfl, h1, by omega⟩, w, hv.symm, rfl, by omega, by omega⟩, ⟨u, rfl, h1, by omega⟩,
-        ⟨w, rfl, by omega, by omega⟩, by omega⟩
+      exact ⟨u, ⟨rfl, h1, by omega⟩, w, (hsu _).2 h3, rfl, by omega, by omega⟩
   funext xs w; apply propext
   simp only [length, foldL]
   rw [Rel.Lang.foldDen_iff]

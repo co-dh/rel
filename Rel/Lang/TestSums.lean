@@ -19,12 +19,13 @@ def one : N × N ⟶ N := {((0, 0), 3), ((0, 1), 4), ((0, 3), 5), ((0, 7), -2)}
 def grp : N × N ⟶ N := {((1, 5), 1), ((0, 0), 3), ((1, 0), 7), ((0, 2), 5), ((0, 1), 4)}
 def dup : N × N ⟶ N := {((0, 0), 3), ((0, 0), 4), ((0, 1), 1)}
 def ovf : N × N ⟶ N := {((0, 0), 9223372036854775807), ((0, 1), 1), ((0, 2), 5), ((1, 0), 2), ((1, 1), -3)}
+def ovn : N × N ⟶ N := {((0, 0), 9223372036854775807), ((0, 1), -9223372036854775808), ((0, 2), 1)}
 def grpN : N × N ⟶ N := {((1, 5), 1), ((0, 0), -3), ((1, 0), 7), ((0, 2), 5), ((0, 1), 4)}
 def nul : N × N ⟶ N := {((0, 0), 1), ((0, 1), -9223372036854775808), ((0, 2), 4), ((1, 0), -6), ((1, 4), 2)}
 def sone : N × N ⟶ N := Row.sums one
 def sgrp : N × N ⟶ N := Row.sums grpN
-def sovf : N × N ⟶ N := Row.sums ovf
 def snul : N × N ⟶ N := Row.sums nul
+def sovn : N × N ⟶ N := Row.sums ovn
 /-- the positions and the values two objects: positions in `P = 0…9`, values in `N` -/
 abbrev P : Obj := Obj.long
 def P.U : P ⟶ P := range 0 9
@@ -41,8 +42,12 @@ def s : N × P ⟶ N := Row.sums x
 #guard match (do pure (← Tab.sums (← prog.dup)).toList) with
   | .error e => e.startsWith "sums: x is not simple: two values at the position 0 "
   | .ok _ => false
--- key 0: 2^63−1, then +1 wraps, so it and every later row of key 0 are dropped; key 1: 2, −1
-#guard (do pure (← Tab.sums (← prog.ovf)).toList).toOption == some [((0,0),9223372036854775807),((1,0),2),((1,1),-1)]
+-- key 0: 2^63−1, then +1 leaves i64: the error names the running sum and the value (owner decision L)
+#guard match (do pure (← Tab.sums (← prog.ovf)).toList) with
+  | .error e => e == "sums: i64 overflow at plus(9223372036854775807, 1)"
+  | .ok _ => false
+-- a null before the step that would leave i64 drops the key's later rows instead: no error
+#guard (do pure (← Tab.sums (← prog.ovn)).toList).toOption == some [((0,0),9223372036854775807)]
 -- `10^6` rows `(0, i) ↦ 1`, one key: the row count and the last sum, both `10^6`
 #guard (show Except String (Nat × Int64) from do
   let n : USize := 1000000
@@ -51,11 +56,12 @@ def s : N × P ⟶ N := Row.sums x
     Tab (.prod .long .long) .long)
   let some s := (ValsB.rowsImpl (A := .long) t.val).back? | throw "sums: no rows"
   pure (t.n.toNat, s)).toOption == some (1000000, 1000000)
--- the row on the kernel path (`kernRows`): `sone` as `one` above; `sgrp` key 0: −3, −3+4, 1+5; key 1: 7, 8; `sovf` as
--- `ovf`; `snul` key 0: 1, then the null −2^63, so it and key 0's later rows have no image; key 1: −6, −6+2
+-- the row on the kernel path (`kernRows`): `sone` as `one` above; `sgrp` key 0: −3, −3+4, 1+5; key 1: 7, 8; `sovn` as
+-- `ovn` (`Row.sums ovf` fails `#rel_compile` with the error above); `snul` key 0: 1, then the null −2^63, so it and
+-- key 0's later rows have no image; key 1: −6, −6+2
 #guard (prog.sone.map (·.toList.isPerm [((0, 0), 3), ((0, 1), 7), ((0, 3), 12), ((0, 7), 10)])).toOption == some true
 #guard (prog.sgrp.map (·.toList.isPerm [((0, 0), -3), ((0, 1), 1), ((0, 2), 6), ((1, 0), 7), ((1, 5), 8)])).toOption == some true
-#guard (prog.sovf.map (·.toList.isPerm [((0, 0), 9223372036854775807), ((1, 0), 2), ((1, 1), -1)])).toOption == some true
+#guard (prog.sovn.map (·.toList.isPerm [((0, 0), 9223372036854775807)])).toOption == some true
 #guard (prog.snul.map (·.toList.isPerm [((0, 0), 1), ((1, 0), -6), ((1, 4), -4)])).toOption == some true
 -- key 0: 3, 3+4, 7+5; key 1: −2, −2+6, 4+9 at positions 2, 8, 9
 #guard (prog.s.map (·.toList.isPerm [((0, 0), 3), ((0, 1), 7), ((0, 3), 12), ((1, 2), -2), ((1, 8), 4), ((1, 9), 13)])).toOption == some true
