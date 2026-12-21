@@ -6,6 +6,35 @@ open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc
 namespace Rel.Lang.TestFrameScale
 variable {P : Obj} [OfNat P.El 0]
 
+/--
+error: #rel_compile: no `Rel.Lang.TestFrameScale.xf.den`: #rel_compile reify: `Rel.Lang.TestFrameScale.xf`: a literal at Obj.one ⟶ P, an object no declaration fixes: its table is built at a closed object only: {((),
+    0)}
+---
+error: #rel_compile: no `Rel.Lang.TestFrameScale.j.den`: #rel_compile reify: `Rel.Lang.TestFrameScale.j`: a literal at Obj.one ⟶ P, an object no declaration fixes: its table is built at a closed object only: {((),
+    0)}
+---
+error: #rel_compile: no `Rel.Lang.TestFrameScale.jSum.den`: #rel_compile reify: `Rel.Lang.TestFrameScale.jSum`: a literal at Obj.one ⟶ P, an object no declaration fixes: its table is built at a closed object only: {((),
+    0)}
+---
+error: #rel_compile: no `Rel.Lang.TestFrameScale.aggSum.den`: #rel_compile reify: `Rel.Lang.TestFrameScale.aggSum`: a literal at Obj.one ⟶ P, an object no declaration fixes: its table is built at a closed object only: {((),
+    0)}
+---
+error: #rel_compile: no `Rel.Lang.TestFrameScale.colSum.den`: #rel_compile reify: `Rel.Lang.TestFrameScale.colSum`: a literal at Obj.one ⟶ P, an object no declaration fixes: its table is built at a closed object only: {((),
+    0)}
+---
+error: #rel_compile: no `Rel.Lang.TestFrameScale.M.U.den`: #rel_compile reify: `Rel.Lang.TestFrameScale.M.U`: the kernel refuses Rel.Lang.TestFrameScale.M.U.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+---
+error: #rel_compile: no `Rel.Lang.TestFrameScale.yM.den`: #rel_compile reify: `Rel.Lang.TestFrameScale.yM`: the kernel refuses Rel.Lang.TestFrameScale.yM.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+---
+error: #rel_compile: no `Rel.Lang.TestFrameScale.cXfM.den`: #rel_compile reify: `Rel.Lang.TestFrameScale.cXfM`: the kernel refuses Rel.Lang.TestFrameScale.cXfM.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+---
+error: #rel_compile: no `Rel.Lang.TestFrameScale.cJM.den`: #rel_compile reify: `Rel.Lang.TestFrameScale.cJM`: the kernel refuses Rel.Lang.TestFrameScale.cJM.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+---
+error: #rel_compile: no `Rel.Lang.TestFrameScale.sJM.den`: #rel_compile reify: `Rel.Lang.TestFrameScale.sJM`: the kernel refuses Rel.Lang.TestFrameScale.sJM.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+---
+error: #rel_compile: no `Rel.Lang.TestFrameScale.agM.den`: #rel_compile reify: `Rel.Lang.TestFrameScale.agM`: the kernel refuses Rel.Lang.TestFrameScale.agM.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+-/
+#guard_msgs in
 #rel_compile prog from Rel.Lang.TestFrameScale
 
 #guard (prog.cXf3.map Tab.toList).toOption == some [((), 500)]

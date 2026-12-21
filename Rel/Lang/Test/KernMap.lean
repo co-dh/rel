@@ -41,16 +41,6 @@ def kidsE : E ⟶ E.L := {(0, [1, 2]), (1, [3]), (2, []), (3, [4, 5]), (4, []), 
 def sSE : E ⟶ N := {(0, 4), (1, 1), (2, 7)}
 def szE : E ⟶ N := {(0, 6), (1, 4), (2, 1), (3, 3), (4, 1), (5, 1), (6, 1)}
 
-/--
-warning: #rel_compile: no `Rel.Lang.Test.kernMap.kids.den`: simp leaves the run term's side with [Relation.Comp, List, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernMap.S.den`: simp leaves the run term's side with [Rel.Core.MonoRelator.map, Rel.Core.Relator.toMonoRelator, Rel.Core.listRelator, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernMap.sz.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernMap.sS.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Core.MonoRelator.map, Rel.Core.Relator.toMonoRelator, Rel.Core.listRelator, Rel.Lang.sumAt]
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard (do pure ((← prog.x.map Tab.toList).isPerm (← prog.xE.map Tab.toList))).toOption == some true

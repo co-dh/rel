@@ -52,34 +52,6 @@ def rdMix : K ⟶ N × N := fam fun k => rd (fib Rk k) S₀
 def rdMix₁ : N ⟶ N := R₁ / S₀
 
 /--
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.rd₀.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.rd₀`: no object of the term (Tm.call
-      [] `Rel.Lang.TestLiftDiv.R₀ none [] prog.R₀.s).rdiv
-  (Tm.call [] `Rel.Lang.TestLiftDiv.S₀ none [] prog.S₀.s) Tm.id Tm.id is fixed by the Lean term
----
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.rd₁.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.rd₁`: no object of the term (Tm.call
-      [] `Rel.Lang.TestLiftDiv.R₁ none [] prog.R₁.s).rdiv
-  (Tm.call [] `Rel.Lang.TestLiftDiv.S₁ none [] prog.S₁.s) Tm.id Tm.id is fixed by the Lean term
----
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.ld₀.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.ld₀`: no object of the term (Tm.call
-      [] `Rel.Lang.TestLiftDiv.R₀ none [] prog.R₀.s).ldiv
-  (Tm.call [] `Rel.Lang.TestLiftDiv.S₀ none [] prog.S₀.s) Tm.id Tm.id is fixed by the Lean term
----
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.ld₁.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.ld₁`: no object of the term (Tm.call
-      [] `Rel.Lang.TestLiftDiv.R₁ none [] prog.R₁.s).ldiv
-  (Tm.call [] `Rel.Lang.TestLiftDiv.S₁ none [] prog.S₁.s) Tm.id Tm.id is fixed by the Lean term
----
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.sd₀.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.sd₀`: no object of the term ((Tm.call
-          [] `Rel.Lang.TestLiftDiv.R₀ none [] prog.R₀.s).rdiv
-      (Tm.call [] `Rel.Lang.TestLiftDiv.S₀ none [] prog.S₀.s) Tm.id Tm.id).meet
-  ((Tm.call [] `Rel.Lang.TestLiftDiv.S₀ none [] prog.S₀.s).rdiv (Tm.call [] `Rel.Lang.TestLiftDiv.R₀ none [] prog.R₀.s)
-      Tm.id Tm.id).conv is fixed by the Lean term
----
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.sd₁.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.sd₁`: no object of the term ((Tm.call
-          [] `Rel.Lang.TestLiftDiv.R₁ none [] prog.R₁.s).rdiv
-      (Tm.call [] `Rel.Lang.TestLiftDiv.S₁ none [] prog.S₁.s) Tm.id Tm.id).meet
-  ((Tm.call [] `Rel.Lang.TestLiftDiv.S₁ none [] prog.S₁.s).rdiv (Tm.call [] `Rel.Lang.TestLiftDiv.R₁ none [] prog.R₁.s)
-      Tm.id Tm.id).conv is fixed by the Lean term
----
 error: #rel_compile: no `Rel.Lang.TestLiftDiv.rdRows₀.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.rdRows₀`: no constructor of `Tm`, row law or definition reads it: (R₀ᶜ ≫
     S₀°)ᶜ
 ---
@@ -110,15 +82,6 @@ error: #rel_compile: no `Rel.Lang.TestLiftDiv.sdRows.den`: #rel_compile reify: `
         0 N N)ᶜ ≫
     (ρ 1 N N)°)ᶜ
 ---
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.rdK.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.rdK`: no row law's right side is it: ρ
-  0 N N
----
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.ldK.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.ldK`: no row law's right side is it: ρ
-  0 N N
----
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.sdK.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.sdK`: no row law's right side is it: ρ
-  0 N N
----
 error: #rel_compile: no `Rel.Lang.TestLiftDiv.rdRowsK.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.rdRowsK`: no constructor of `Tm`, row law or definition reads it: ((ρ
         0 N N)ᶜ ≫
     (ρ 1 N N)°)ᶜ
@@ -130,16 +93,6 @@ error: #rel_compile: no `Rel.Lang.TestLiftDiv.ldRowsK.den`: #rel_compile reify: 
 error: #rel_compile: no `Rel.Lang.TestLiftDiv.sdRowsK.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.sdRowsK`: no constructor of `Tm`, row law or definition reads it: ((ρ
         0 N N)ᶜ ≫
     (ρ 1 N N)°)ᶜ
----
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.rdBody.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.rdBody`: no row law's right side is it: ρ
-  0 N N
----
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.rdMix.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.rdMix`: no row law's right side is it: ρ
-  0 N N
----
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.rdMix₁.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.rdMix₁`: no object of the term (Tm.call
-      [] `Rel.Lang.TestLiftDiv.R₁ none [] prog.R₁.s).rdiv
-  (Tm.call [] `Rel.Lang.TestLiftDiv.S₀ none [] prog.S₀.s) Tm.id Tm.id is fixed by the Lean term
 -/
 #guard_msgs in
 #rel_compile prog

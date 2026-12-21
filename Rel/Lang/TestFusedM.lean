@@ -37,6 +37,34 @@ def gn : Obj.one ⟶ M := lenG M.U w4
 def gs : Obj.one ⟶ M := sumG M.U w4
 def gz : Obj.one ⟶ M := sumG M.U zs
 
+/--
+error: #rel_compile: no `Rel.Lang.TestFusedM.M.U.den`: #rel_compile reify: `Rel.Lang.TestFusedM.M.U`: the kernel refuses Rel.Lang.TestFusedM.M.U.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+---
+error: #rel_compile: no `Rel.Lang.TestFusedM.xn.den`: #rel_compile reify: `Rel.Lang.TestFusedM.xn`: the kernel refuses Rel.Lang.TestFusedM.xn.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+---
+error: #rel_compile: no `Rel.Lang.TestFusedM.zn.den`: #rel_compile reify: `Rel.Lang.TestFusedM.zn`: the kernel refuses Rel.Lang.TestFusedM.zn.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+---
+error: #rel_compile: no `Rel.Lang.TestFusedM.zsm.den`: #rel_compile reify: `Rel.Lang.TestFusedM.zsm`: the kernel refuses Rel.Lang.TestFusedM.zsm.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+---
+error: #rel_compile: no `Rel.Lang.TestFusedM.xsm.den`: #rel_compile reify: `Rel.Lang.TestFusedM.xsm`: the kernel refuses Rel.Lang.TestFusedM.xsm.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+---
+error: #rel_compile: no `Rel.Lang.TestFusedM.yn.den`: #rel_compile reify: `Rel.Lang.TestFusedM.yn`: the kernel refuses Rel.Lang.TestFusedM.yn.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+---
+error: #rel_compile: no `Rel.Lang.TestFusedM.ysm.den`: #rel_compile reify: `Rel.Lang.TestFusedM.ysm`: the kernel refuses Rel.Lang.TestFusedM.ysm.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+---
+error: #rel_compile: no `Rel.Lang.TestFusedM.lenG.den`: #rel_compile reify: `Rel.Lang.TestFusedM.lenG`: a literal at Obj.one ⟶ B, an object no declaration fixes: its table is built at a closed object only: {((),
+    0)}
+---
+error: #rel_compile: no `Rel.Lang.TestFusedM.sumG.den`: #rel_compile reify: `Rel.Lang.TestFusedM.sumG`: a literal at Obj.one ⟶ B, an object no declaration fixes: its table is built at a closed object only: {((),
+    0)}
+---
+error: #rel_compile: no `Rel.Lang.TestFusedM.gn.den`: #rel_compile reify: `Rel.Lang.TestFusedM.gn`: the kernel refuses Rel.Lang.TestFusedM.gn.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+---
+error: #rel_compile: no `Rel.Lang.TestFusedM.gs.den`: #rel_compile reify: `Rel.Lang.TestFusedM.gs`: the kernel refuses Rel.Lang.TestFusedM.gs.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+---
+error: #rel_compile: no `Rel.Lang.TestFusedM.gz.den`: #rel_compile reify: `Rel.Lang.TestFusedM.gz`: the kernel refuses Rel.Lang.TestFusedM.gz.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+-/
+#guard_msgs in
 #rel_compile prog
 
 -- by hand: `xs` is `1 2 … 10` thirty times: 300 elements, sum 30 × 55 = 1650; `x8` is `xs` eight times: 2400

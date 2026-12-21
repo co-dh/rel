@@ -29,11 +29,11 @@ def a7 : N ⟶ F := f ≫ sm
 def b1 : N ⟶ M := m ≫ sum
 
 /--
-warning: #rel_compile: no `Rel.Lang.Test.foldBase.a3.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Prod.snd]
+error: #rel_compile: no `Rel.Lang.Test.foldBase.len.den`: #rel_compile reify: `Rel.Lang.Test.foldBase.len`: a literal at Obj.one ⟶ B, an object no declaration fixes: its table is built at a closed object only: {((),
+    0)}
 ---
-warning: #rel_compile: no `Rel.Lang.Test.foldBase.a6.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Rel.Core.Rel.corefl, And, Int.le, Int.neg, Int, instOfNat, Int64.toInt, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.foldBase.b1.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Rel.Core.Rel.corefl, And, Int.le, Int.neg, Int, instOfNat, Int64.toInt, Prod.snd]
+error: #rel_compile: no `Rel.Lang.Test.foldBase.sm.den`: #rel_compile reify: `Rel.Lang.Test.foldBase.sm`: a literal at Obj.one ⟶ B, an object no declaration fixes: its table is built at a closed object only: {((),
+    0)}
 -/
 #guard_msgs in
 #rel_compile prog

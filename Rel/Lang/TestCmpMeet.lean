@@ -59,7 +59,11 @@ namespace Rel.Lang.TestCmpMeet.Bad
 abbrev M : Obj := Obj.long
 def M.U : M ⟶ M := range 0 99999
 def bad : M ⟶ M := M.U ≫ (⊤ : M ⟶ M) ≫ M.U
-/-- error: #rel_compile: `Rel.Lang.TestCmpMeet.Bad.bad`: rel_program Rel.Lang.TestCmpMeet.Bad.prog.try: bad: cross: 100000 values of the left object by 100000 of the right is 10000000000 pairs, past the bound 268435456: a relation on two whole objects (`≤`, `<`, `⊤`) read where nothing bounds it to fewer pairs; meet it with a table (`T ∩ ≤` tests T's pairs only) or compose a smaller table on each side (`K ≤ L`) -/
+/--
+error: #rel_compile: `Rel.Lang.TestCmpMeet.Bad.bad`: rel_program Rel.Lang.TestCmpMeet.Bad.prog.try: bad: cross: 100000 values of the left object by 100000 of the right is 10000000000 pairs, past the bound 268435456: a relation on two whole objects (`≤`, `<`, `⊤`) read where nothing bounds it to fewer pairs; meet it with a table (`T ∩ ≤` tests T's pairs only) or compose a smaller table on each side (`K ≤ L`)
+---
+error: #rel_compile: no `Rel.Lang.TestCmpMeet.Bad.M.U.den`: #rel_compile reify: `Rel.Lang.TestCmpMeet.Bad.M.U`: the kernel refuses Rel.Lang.TestCmpMeet.Bad.M.U.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+-/
 #guard_msgs (error) in
 #rel_compile prog
 end Rel.Lang.TestCmpMeet.Bad

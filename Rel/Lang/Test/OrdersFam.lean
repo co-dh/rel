@@ -29,39 +29,6 @@ def tcy : St ⟶ X × X.L := Q ≫ tc⟪Y⟪mem⟫⟫
 def s₀lf : St ⟶ X × X := s₀ ≫ lf⟪Y⟪mem⟫, Of⟫
 def s₀tf : St ⟶ X × X.L := s₀ ≫ tf⟪Y⟪mem⟫, Of⟫
 
-/--
-warning: #rel_compile: no `Rel.Programs.ordersFam.Of.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.ordersFam.lc.den`: simp leaves the run term's side with [Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
----
-warning: #rel_compile: no `Rel.Programs.ordersFam.lf.den`: simp leaves the run term's side with [Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
----
-warning: #rel_compile: no `Rel.Programs.ordersFam.tc.den`: simp leaves the run term's side with [Rel.Lang.frontDen, Min.min, Prod, Pi.instMinForall_mathlib, Rel.Obj.prod, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
----
-warning: #rel_compile: no `Rel.Programs.ordersFam.tf.den`: simp leaves the run term's side with [Rel.Lang.frontDen, Min.min, Prod, Pi.instMinForall_mathlib, Rel.Obj.prod, SemilatticeInf.toMin, Lattice.toSemilatticeInf, CompleteLattice.toLattice, Prop.instCompleteLattice, Eq, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
----
-warning: #rel_compile: no `Rel.Programs.ordersFam.lcm.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Lang.estDen]
----
-warning: #rel_compile: no `Rel.Programs.ordersFam.qm.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.ordersFam.lfm.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.ordersFam.lfy.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.ordersFam.lcy.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Lang.estDen]
----
-warning: #rel_compile: no `Rel.Programs.ordersFam.tfm.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.ordersFam.tcm.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Lang.frontDen]
----
-warning: #rel_compile: no `Rel.Programs.ordersFam.tfy.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.ordersFam.tcy.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Lang.frontDen]
----
-warning: #rel_compile: no `Rel.Programs.ordersFam.s₀lf.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.ordersFam.s₀tf.den`: simp leaves the run term's side with [Rel.Lang.flatDen] -/
-#guard_msgs in
 #rel_compile prog
 
 -- at `s₀` the complement `Y(S₀)` holds two values for each block; `Of` picks the least

@@ -34,11 +34,6 @@ def d₀ : X ⟶ X := d F₀
 def d₁ : X ⟶ X := d F₁
 def d₂ : X ⟶ X := d F₂
 
-/--
-error: #rel_compile: no `Rel.Lang.Test.objVars.dF.den`: #rel_compile reify: `Rel.Lang.Test.objVars.dF`: no row law's right side is it: ρ
-  0 X X
--/
-#guard_msgs in
 #rel_compile prog
 
 -- `B` alone reaches `z`; `x` and `z` each have one source in `R₂`

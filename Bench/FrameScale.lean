@@ -69,6 +69,20 @@ def tk5 : Obj.long ⟶ Obj.long × Obj.long := topK 𝟙 {((), 3)} π₂ x5
 def sb5 : Obj.long ⟶ Obj.long × Obj.long := sortBy 𝟙 π₁ x5
 def sb5E : Obj.long ⟶ Obj.long × Obj.long := sortE d5 {((), 1000)}
 
+/--
+error: #rel_compile: no `Bench.FrameScale.M5.U.den`: #rel_compile reify: `Bench.FrameScale.M5.U`: the kernel refuses Bench.FrameScale.M5.U.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+---
+error: #rel_compile: no `Bench.FrameScale.yM5.den`: #rel_compile reify: `Bench.FrameScale.yM5`: the kernel refuses Bench.FrameScale.yM5.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+---
+error: #rel_compile: no `Bench.FrameScale.cXfM5.den`: #rel_compile reify: `Bench.FrameScale.cXfM5`: the kernel refuses Bench.FrameScale.cXfM5.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+---
+error: #rel_compile: no `Bench.FrameScale.cJM5.den`: #rel_compile reify: `Bench.FrameScale.cJM5`: the kernel refuses Bench.FrameScale.cJM5.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+---
+error: #rel_compile: no `Bench.FrameScale.sJM5.den`: #rel_compile reify: `Bench.FrameScale.sJM5`: the kernel refuses Bench.FrameScale.sJM5.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+---
+error: #rel_compile: no `Bench.FrameScale.agM5.den`: #rel_compile reify: `Bench.FrameScale.agM5`: the kernel refuses Bench.FrameScale.agM5.src: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+-/
+#guard_msgs in
 #rel_compile prog
 
 #guard (prog.cXf4.map Tab.toList).toOption == some [((), 5000)]

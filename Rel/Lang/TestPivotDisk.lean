@@ -52,10 +52,6 @@ def pw : Obj.long ⟶ K × (N × N) :=
   pivotWide (𝟙 : Obj.long ⟶ Obj.long) π₁ (π₂ ≫ π₁) sa sb (L (t3 ≫ π₂ ≫ π₂) ≫ sum) t3 ≫
     pair π₁ (pair (π₂ ≫ π₁ ≫ [zero, 𝟙]) (π₂ ≫ π₂ ≫ [zero, 𝟙]))
 
-/--
-warning: #rel_compile: no `Rel.Lang.TestPivotDisk.pw.den`: simp leaves the run term's side with [Rel.iascDen, Rel.Lang.atOn, Rel.Obj.arr, Rel.Lang.sumAt]
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard (prog.pw.map Tab.toList).toOption == some [(0, (K.A, (5, 3))), (1, (K.B, (2, 0))), (2, (K.C, (0, 5)))]

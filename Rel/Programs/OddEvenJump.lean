@@ -144,69 +144,129 @@ def spec11 : Obj.one ⟶ Cnt := spec a11
 def prog11 : Obj.one ⟶ Cnt := oej a11
 
 /--
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.cand.den`: simp leaves the run term's side with [Rel.Lang.ordRelDen, Bool.false, Eq, Bool.true, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.cand.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.cand`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 ≤ x2
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.keyLt.den`: simp leaves the run term's side with [Rel.Lang.ordRelDen, Bool.true, Eq, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.keyLt.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.keyLt`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 < x2
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.jump.den`: simp leaves the run term's side with [Rel.Lang.ordRelDen, Bool.false, Bool.true, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.jump.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.jump`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 ≤ x2
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.final.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst, Rel.Lang.ordRelDen, Bool.false]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.final.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.final`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.idx.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.good.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.good`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.good.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.spec.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.spec`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.oej.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.oej`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.oej.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.spec0.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.spec0`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec0.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.prog0.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.prog0`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog0.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.spec1.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.spec1`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec1.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.prog1.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.prog1`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog1.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.spec2.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.spec2`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec2.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.prog2.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.prog2`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog2.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.spec3.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.spec3`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec3.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.prog3.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.prog3`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog3.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.spec4.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.spec4`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec4.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.prog4.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.prog4`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog4.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.spec5.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.spec5`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec5.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.prog5.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.prog5`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog5.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.spec6.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.spec6`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec6.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.prog6.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.prog6`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog6.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.spec7.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.spec7`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec7.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.prog7.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.prog7`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog7.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.spec8.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.spec8`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec8.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.prog8.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.prog8`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog8.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.spec9.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.spec9`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec9.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.prog9.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.prog9`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog9.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.spec10.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.spec10`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec10.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.prog10.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.prog10`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog10.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.spec11.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.spec11`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec11.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
----
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog11.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Programs.OddEvenJump.prog11.den`: #rel_compile reify: `Rel.Programs.OddEvenJump.prog11`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 -/
 #guard_msgs in
 #rel_compile prog

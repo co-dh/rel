@@ -122,69 +122,115 @@ def m (on : Sq ⟶ Pc) : Sq × Sq ⟶ Pc := ran (mate on ≫ π₂) ≫ π₁ �
 def m₀ : Sq × Sq ⟶ Pc := m on
 
 /--
-warning: #rel_compile: no `Rel.Programs.chess.rt.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.r.den`: #rel_compile reify: `Rel.Programs.chess.r`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  (ρ 2 Sq Sq ≫ ρ 1 Sq Sq)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.lf.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.ρ.den`: #rel_compile reify: `Rel.Programs.chess.ρ`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  (ρ 2 Sq Sq ≫ rt)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.ul.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.q.den`: #rel_compile reify: `Rel.Programs.chess.q`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  (ρ 1 Sq Sq ≫ ρ 2 Sq Sq)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.dl.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.W.den`: #rel_compile reify: `Rel.Programs.chess.W`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  ((e (ρ 0 Sq Pc) ⊔ k (ρ 0 Sq Pc)) ≫ rt)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.K.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.B.den`: #rel_compile reify: `Rel.Programs.chess.B`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  (e (ρ 0 Sq Pc) ≫ rt)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.N.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.Pin.den`: #rel_compile reify: `Rel.Programs.chess.Pin`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  (rt ≫ e (ρ 0 Sq Pc))
 ---
-warning: #rel_compile: no `Rel.Programs.chess.X₀.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.M.den`: #rel_compile reify: `Rel.Programs.chess.M`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  (e (ρ 0 Sq Pc) ≫ rt)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.X₁.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.kb.den`: #rel_compile reify: `Rel.Programs.chess.kb`: its body (Lang.Tm.prim
+      Lang.domRow).arg
+  ((Lang.Tm.var 0).comp
+    (Lang.Tm.val
+      (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)
+          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11]
+            ⋯)).1)) has a node with no lift to a family (`Tm.lift`): fam fun i => k (fib mem i)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.ρ.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.fb.den`: #rel_compile reify: `Rel.Programs.chess.fb`: its body Lang.Tm.id.diff
+  ((Lang.Tm.prim Lang.domRow).arg
+    ((Lang.Tm.var 0).comp
+      (Lang.Tm.val
+        (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 6)
+            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 6)
+              [23495857395130010907503159660238235214921953511628539674827401896445059129434379213399860675870726] ⋯)
+            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 6)
+              [23495857395130010907503159660238235214921953511628539674827401896445059129434379213399860675870726]
+              ⋯)).1))) has a node with no lift to a family (`Tm.lift`): fam fun i => f (fib mem i)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.W.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.Bb.den`: #rel_compile reify: `Rel.Programs.chess.Bb`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  (e (ρ 0 Sq Pc) ≫ rt)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.B.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.Wb.den`: #rel_compile reify: `Rel.Programs.chess.Wb`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  ((e (ρ 0 Sq Pc) ⊔ k (ρ 0 Sq Pc)) ≫ rt)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.Pin.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.Pinb.den`: #rel_compile reify: `Rel.Programs.chess.Pinb`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  (rt ≫ e (ρ 0 Sq Pc))
 ---
-warning: #rel_compile: no `Rel.Programs.chess.M.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.Ω.den`: #rel_compile reify: `Rel.Programs.chess.Ω`: its body (Lang.Tm.var 0).comp
+  ((Lang.Tm.id.join ((Lang.Tm.call [] `Rel.Programs.chess.K none [] prog.K.s).comp (Lang.Tm.var 1))).comp
+    (Lang.Tm.id.diff
+      ((Lang.Tm.prim Lang.ranRow).arg
+        (Lang.Tm.var
+          2)))) has a node with no lift to a family (`Tm.lift`): fam fun i =>
+  a (fib kb i) (fib fb i) (fib (Wb (ρ✝ 0 Sq Pc)) i)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.a.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.c.den`: #rel_compile reify: `Rel.Programs.chess.c`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  (e (ρ 0 Sq Pc) ≫ rt)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.b.den`: simp leaves the run term's side with [Rel.Obj.set]
+error: #rel_compile: no `Rel.Programs.chess.mv.den`: #rel_compile reify: `Rel.Programs.chess.mv`: its body (((Lang.Tm.id.diff
+              ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).diff
+          ((Lang.Tm.prim Lang.ranRow).arg (Lang.Tm.var 0))).comp
+      (Lang.Tm.var 1)).join
+  ((Lang.Tm.var 0).conv.comp
+    (Lang.Tm.var 1)) has a node with no lift to a family (`Tm.lift`): fam fun i => A (fib (π₁ ≫ mem) i) (fib π₂ i)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.kb.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
+error: #rel_compile: no `Rel.Programs.chess.j.den`: #rel_compile reify: `Rel.Programs.chess.j`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  (e (ρ 0 Sq Pc) ≫ rt)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.fb.den`: simp leaves the run term's side with [Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
+error: #rel_compile: no `Rel.Programs.chess.k₁.den`: #rel_compile reify: `Rel.Programs.chess.k₁`: its body (Lang.Tm.prim
+      Lang.domRow).arg
+  ((Lang.Tm.var 0).comp
+    (Lang.Tm.val
+      (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)
+          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11]
+            ⋯)).1)) has a node with no lift to a family (`Tm.lift`): fam fun i => k (fib mv i)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.Bb.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd, Rel.Lang.flatDen]
+error: #rel_compile: no `Rel.Programs.chess.f₁.den`: #rel_compile reify: `Rel.Programs.chess.f₁`: its body Lang.Tm.id.diff
+  ((Lang.Tm.prim Lang.domRow).arg
+    ((Lang.Tm.var 0).comp
+      (Lang.Tm.val
+        (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 6)
+            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 6)
+              [23495857395130010907503159660238235214921953511628539674827401896445059129434379213399860675870726] ⋯)
+            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 6)
+              [23495857395130010907503159660238235214921953511628539674827401896445059129434379213399860675870726]
+              ⋯)).1))) has a node with no lift to a family (`Tm.lift`): fam fun i => f (fib mv i)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.Wb.den`: simp leaves the run term's side with [Rel.Core.Rel.graph, Prod.fst, Prod.snd, Rel.Lang.flatDen]
+error: #rel_compile: no `Rel.Programs.chess.B₁.den`: #rel_compile reify: `Rel.Programs.chess.B₁`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  (e (ρ 0 Sq Pc) ≫ rt)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.Pinb.den`: simp leaves the run term's side with [Rel.Core.Rel.graph, Prod.fst, Prod.snd, Rel.Lang.flatDen]
+error: #rel_compile: no `Rel.Programs.chess.W₁.den`: #rel_compile reify: `Rel.Programs.chess.W₁`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  (e (ρ 0 Sq Pc) ≫ rt)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.Ω.den`: simp leaves the run term's side with [Rel.Core.Rel.graph, Prod.fst, Prod.snd, Rel.Lang.flatDen]
+error: #rel_compile: no `Rel.Programs.chess.Pin₁.den`: #rel_compile reify: `Rel.Programs.chess.Pin₁`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  (e (ρ 0 Sq Pc) ≫ rt)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.c.den`: simp leaves the run term's side with [Rel.Core.Rel.graph, Prod.fst, Prod.snd, Rel.Lang.flatDen]
+error: #rel_compile: no `Rel.Programs.chess.mate.den`: #rel_compile reify: `Rel.Programs.chess.mate`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  (e (ρ 0 Sq Pc) ≫ rt)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.mv.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt, Rel.Lang.flatDen]
+error: #rel_compile: no `Rel.Programs.chess.m.den`: #rel_compile reify: `Rel.Programs.chess.m`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  (e (ρ 0 Sq Pc) ≫ rt)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.j.den`: simp leaves the run term's side with [Rel.Core.Rel.graph, Prod.fst, Prod.snd, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.k₁.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.f₁.den`: simp leaves the run term's side with [Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Core.Rel.rpair, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.B₁.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.W₁.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.Pin₁.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.mate.den`: simp: out of heartbeats
----
-warning: #rel_compile: no `Rel.Programs.chess.m.den`: simp: out of heartbeats
----
-warning: #rel_compile: no `Rel.Programs.chess.m₀.den`: simp: out of heartbeats -/
+error: #rel_compile: no `Rel.Programs.chess.m₀.den`: #rel_compile reify: `Rel.Programs.chess.m₀`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  (e (ρ 0 Sq Pc) ≫ rt)
+-/
 #guard_msgs in
 #rel_compile prog
 

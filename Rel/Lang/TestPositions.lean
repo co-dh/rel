@@ -23,22 +23,6 @@ def nempty : Obj.one ⟶ N := pempty ≫ length N.U
 def twelve : Obj.one ⟶ N.L := {((), [3, 4, 5, 6, 7, 8, 9, 3, 4, 5, 6, 7])}
 def ptwelve : Obj.one ⟶ N.L := twelve ≫ positions N.U big
 
-/--
-warning: #rel_compile: no `Rel.Lang.TestPositions.pdup.den`: simp leaves the run term's side with [Rel.positionsL, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable, Rel.Core.MonoRelator.map, Rel.Core.Relator.toMonoRelator, Rel.Core.listRelator]
----
-warning: #rel_compile: no `Rel.Lang.TestPositions.pall.den`: simp leaves the run term's side with [Rel.positionsL, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable, Rel.Core.MonoRelator.map, Rel.Core.Relator.toMonoRelator, Rel.Core.listRelator]
----
-warning: #rel_compile: no `Rel.Lang.TestPositions.pnone.den`: simp leaves the run term's side with [Rel.positionsL, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable, Rel.Core.MonoRelator.map, Rel.Core.Relator.toMonoRelator, Rel.Core.listRelator]
----
-warning: #rel_compile: no `Rel.Lang.TestPositions.nnone.den`: simp leaves the run term's side with [Rel.positionsL, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable, Rel.Core.MonoRelator.map, Rel.Core.Relator.toMonoRelator, Rel.Core.listRelator, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
----
-warning: #rel_compile: no `Rel.Lang.TestPositions.pempty.den`: simp leaves the run term's side with [Rel.positionsL, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable, Rel.Core.MonoRelator.map, Rel.Core.Relator.toMonoRelator, Rel.Core.listRelator]
----
-warning: #rel_compile: no `Rel.Lang.TestPositions.nempty.den`: simp leaves the run term's side with [Rel.positionsL, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable, Rel.Core.MonoRelator.map, Rel.Core.Relator.toMonoRelator, Rel.Core.listRelator, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
----
-warning: #rel_compile: no `Rel.Lang.TestPositions.ptwelve.den`: simp leaves the run term's side with [Rel.positionsL, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable, Rel.Core.MonoRelator.map, Rel.Core.Relator.toMonoRelator, Rel.Core.listRelator]
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard (prog.pdup.map Tab.toList).toOption == some [((), [0, 2, 4, 5])]

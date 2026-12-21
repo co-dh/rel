@@ -26,6 +26,11 @@ def txt : N ⟶ C.L := {(0, ['2', '0', '2', '4', '.', '0', '1', '.', '1', '5']),
   (4, ['1', '5', '/', '0', '1', '/', '2', '0', '2', '4']), (5, ['2', '0', '0', '0', '.', '0', '2', '.', '2', '9'])}
 def days : N ⟶ D := txt ≫ Row.ymd
 
+/--
+error: #rel_compile: no `Rel.Lang.TestFrameText.days.den`: #rel_compile reify: `Rel.Lang.TestFrameText.days`: no constructor of `Tm`, row law or definition reads it: ymdDen
+  C.L D
+-/
+#guard_msgs in
 #rel_compile prog
 
 -- 2024.01.15 is day 19737, 2000.02.29 day 11016

@@ -23,11 +23,6 @@ def fF : J ⟶ K × N.L.L := f⟪Fm⟫
 def f₀ : K ⟶ N.L.L := f R₀
 def f₁ : K ⟶ N.L.L := f R₁
 
-/--
-error: #rel_compile: no `Rel.Lang.Test.listsLifted.fF.den`: #rel_compile reify: `Rel.Lang.Test.listsLifted.fF`: no row law's right side is it: ρ
-  0 K N
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard (do

@@ -66,39 +66,11 @@ def qn : N × N ⟶ N × N := {((1, 2), (2, 1)), ((2, 1), (2, 1))}
 def pd : N ⟶ N.L × N.L := {(1, ([1], [2])), (2, ([2], [1])), (3, ([], [1]))}
 
 /--
-warning: #rel_compile: no `Rel.Lang.Test.kernT45.pl.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
+error: #rel_compile: no `Rel.Lang.Test.kernT45.zp.den`: #rel_compile reify: `Rel.Lang.Test.kernT45.zp`: no row law's right side is it: Core.Rel.graph
+  fun p => List.zip p.1 p.2
 ---
-warning: #rel_compile: no `Rel.Lang.Test.kernT45.lr.den`: simp leaves the run term's side with [Relation.Comp, List, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT45.lw.den`: simp leaves the run term's side with [Relation.Comp, List, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT45.nl.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT45.a1.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Eq, Top.top, Pi.instTopForall, Rel.Obj.arr, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.atOn]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT45.tu.den`: simp leaves the run term's side with [Rel.Core.Rel.graph, List.cons, List.nil]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT45.ln.den`: simp leaves the run term's side with [Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT45.sm.den`: simp leaves the run term's side with [Rel.Core.MonoRelator.map, Rel.Core.Relator.toMonoRelator, Rel.Core.listRelator, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT45.sn.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT45.ct.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT45.us.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT45.ut.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT45.es.den`: simp leaves the run term's side with [Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT45.th.den`: simp leaves the run term's side with [Rel.Lang.frontDen, Min.min, Prod, Pi.instMinForall_mathlib, Rel.Obj.prod, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT45.s.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT45.g.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT45.t.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
+error: #rel_compile: no `Rel.Lang.Test.kernT45.zm.den`: #rel_compile reify: `Rel.Lang.Test.kernT45.zm`: no row law's right side is it: Core.Rel.graph
+  fun p => List.zip p.1 p.2
 -/
 #guard_msgs in
 #rel_compile prog

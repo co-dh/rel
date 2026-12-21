@@ -103,23 +103,37 @@ def s2 : Obj.one ⟶ A.L := {((), [0, 1, 0, 2, 1])}
 def prog2 : Obj.one ⟶ A.L := s2 ≫ rdl
 
 /--
-warning: #rel_compile: no `Rel.Programs.RemoveDupLetters.cand.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Finset, Rel.Lang.elemsDen, Rel.Obj.set, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Rel.Lang.ordRelDen, Bool.true]
+error: #rel_compile: no `Rel.Programs.RemoveDupLetters.cand.den`: #rel_compile reify: `Rel.Programs.RemoveDupLetters.cand`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 < x2
 ---
-warning: #rel_compile: no `Rel.Programs.RemoveDupLetters.later.den`: simp leaves the run term's side with [List.map, Nat, List.drop, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+error: #rel_compile: no `Rel.Programs.RemoveDupLetters.above.den`: #rel_compile reify: `Rel.Programs.RemoveDupLetters.above`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 < x2
 ---
-warning: #rel_compile: no `Rel.Programs.RemoveDupLetters.above.den`: simp leaves the run term's side with [Rel.Obj.set, Rel.Lang.ordRelDen, Bool.true, Eq]
+error: #rel_compile: no `Rel.Programs.RemoveDupLetters.pop.den`: #rel_compile reify: `Rel.Programs.RemoveDupLetters.pop`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 < x2
 ---
-warning: #rel_compile: no `Rel.Programs.RemoveDupLetters.pop.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Obj.set, Rel.Lang.ordRelDen, Bool.true, List.nil]
+error: #rel_compile: no `Rel.Programs.RemoveDupLetters.step.den`: #rel_compile reify: `Rel.Programs.RemoveDupLetters.step`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 < x2
 ---
-warning: #rel_compile: no `Rel.Programs.RemoveDupLetters.step.den`: simp leaves the run term's side with [Rel.Obj.set, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.ordRelDen, Bool.true, List.nil]
+error: #rel_compile: no `Rel.Programs.RemoveDupLetters.rdl.den`: #rel_compile reify: `Rel.Programs.RemoveDupLetters.rdl`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 < x2
 ---
-warning: #rel_compile: no `Rel.Programs.RemoveDupLetters.rdl.den`: simp leaves the run term's side with [List.map, Nat, List.drop, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Lang.nilDen, Rel.Lang.ordRelDen, Bool.true]
+error: #rel_compile: no `Rel.Programs.RemoveDupLetters.prog0.den`: #rel_compile reify: `Rel.Programs.RemoveDupLetters.prog0`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 < x2
 ---
-warning: #rel_compile: no `Rel.Programs.RemoveDupLetters.prog0.den`: simp leaves the run term's side with [List.map, Nat, List.drop, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.nilDen, Rel.Lang.ordRelDen, Bool.true]
+error: #rel_compile: no `Rel.Programs.RemoveDupLetters.prog1.den`: #rel_compile reify: `Rel.Programs.RemoveDupLetters.prog1`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 < x2
 ---
-warning: #rel_compile: no `Rel.Programs.RemoveDupLetters.prog1.den`: simp leaves the run term's side with [List.map, Nat, List.drop, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.nilDen, Rel.Lang.ordRelDen, Bool.true]
----
-warning: #rel_compile: no `Rel.Programs.RemoveDupLetters.prog2.den`: simp leaves the run term's side with [List.map, Nat, List.drop, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.nilDen, Rel.Lang.ordRelDen, Bool.true]
+error: #rel_compile: no `Rel.Programs.RemoveDupLetters.prog2.den`: #rel_compile reify: `Rel.Programs.RemoveDupLetters.prog2`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 < x2
 -/
 #guard_msgs in
 #rel_compile prog

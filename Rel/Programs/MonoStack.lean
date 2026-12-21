@@ -58,17 +58,9 @@ theorem nxtSpec (R s : I ⟶ I) (hs : s° ≫ s ≤ 𝟙) (hA : R ⊓ R° ≤ �
     _ = nxt R s := by rel_step [nxt] rfl
 
 /--
-warning: #rel_compile: no `Rel.Programs.MonoStack.firstAbove.den`: simp leaves the run term's side with [Rel.Lang.ordRelDen, Bool.true, Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
----
-warning: #rel_compile: no `Rel.Programs.MonoStack.push.den`: simp leaves the run term's side with [Rel.Lang.estDen]
----
-warning: #rel_compile: no `Rel.Programs.MonoStack.nxt.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Lang.estDen]
----
-warning: #rel_compile: no `Rel.Programs.MonoStack.cand.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Rel.Lang.atOn, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat]
----
-warning: #rel_compile: no `Rel.Programs.MonoStack.firstIn.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Rel.Lang.atOn, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
----
-warning: #rel_compile: no `Rel.Programs.MonoStack.nextIn.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Rel.Lang.atOn, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
+error: #rel_compile: no `Rel.Programs.MonoStack.firstAbove.den`: #rel_compile reify: `Rel.Programs.MonoStack.firstAbove`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 < x2
 -/
 #guard_msgs in
 #rel_compile prog

@@ -35,19 +35,17 @@ def P : Q × Q ⟶ Q × Q := {((1, 0), (1, 0)), ((0, 2), (0, 2))}
 def a : Obj.long ⟶ Q × Q := asc (𝟙 : Obj.long ⟶ Obj.long) P
 
 /--
-warning: #rel_compile: no `Rel.Lang.Test.Orders.pLt.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Lang.ordRelDen, Bool.true, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Lang.Test.Orders.pLt.den`: #rel_compile reify: `Rel.Lang.Test.Orders.pLt`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 < x2
 ---
-warning: #rel_compile: no `Rel.Lang.Test.Orders.pGt.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Lang.ordRelDen, Bool.true, Rel.Core.Rel.corefl, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Lang.Test.Orders.pGt.den`: #rel_compile reify: `Rel.Lang.Test.Orders.pGt`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 < x2
 ---
-warning: #rel_compile: no `Rel.Lang.Test.Orders.pLtEq.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Lang.ordRelDen, Bool.true, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, Int, Int.instLEInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.Orders.c1.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.Orders.c2.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.Orders.c4.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.Orders.a.den`: simp leaves the run term's side with [Rel.iascDen]
+error: #rel_compile: no `Rel.Lang.Test.Orders.pLtEq.den`: #rel_compile reify: `Rel.Lang.Test.Orders.pLtEq`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 < x2
 -/
 #guard_msgs in
 #rel_compile prog

@@ -57,11 +57,6 @@ def w3E : N ⟶ N.L.L := {(1, []), (2, []), (3, [[4]]), (4, [[], []])}
 def FmE : K ⟶ N × N := {(0, (2, 2)), (0, (4, 4)), (1, (3, 3)), (2, (1, 1)), (2, (2, 2))}
 def hFE : K ⟶ N × N.L.L := {(0, (2, [[]])), (0, (4, [[2, 2], [2], []])), (1, (3, [[2, 2], [2], []])), (2, (1, [[3, 1, 2], [1, 2], [2], []])), (2, (2, [[]]))}
 
-/--
-error: #rel_compile: no `Rel.Lang.Test.kernRows5.hF.den`: #rel_compile reify: `Rel.Lang.Test.kernRows5.hF`: no row law's right side is it: ρ
-  0 N N
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard (do pure ((← prog.x.map Tab.toList).isPerm (← prog.xE.map Tab.toList))).toOption == some true

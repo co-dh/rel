@@ -66,6 +66,38 @@ def sy : K ⟶ N.P := {(0, [2])} ≫ setify
 def sxy : N.P ⟶ N.P := sx° ≫ sy
 def sxyE : N.P ⟶ N.P := sx° ≫ sy ⊓ egli (· ≤ ·)
 
+/--
+error: #rel_compile: no `Rel.Lang.Test.fixFold.zero.den`: #rel_compile reify: `Rel.Lang.Test.fixFold.zero`: no row law's right side is it: Core.Rel.graph
+  natF.initial.alpha
+---
+error: #rel_compile: no `Rel.Lang.Test.fixFold.succ.den`: #rel_compile reify: `Rel.Lang.Test.fixFold.succ`: no row law's right side is it: Core.Rel.graph
+  natF.initial.alpha
+---
+error: #rel_compile: no `Rel.Lang.Test.fixFold.three.den`: #rel_compile reify: `Rel.Lang.Test.fixFold.three`: a literal at K ⟶ ?_, an object no declaration fixes: its table is built at a closed object only: {(0,
+    ())}
+---
+error: #rel_compile: no `Rel.Lang.Test.fixFold.depth.den`: #rel_compile reify: `Rel.Lang.Test.fixFold.depth`: no row law's right side is it: Core.Rel.graph
+  natF.initial.alpha
+---
+error: #rel_compile: no `Rel.Lang.Test.fixFold.dz.den`: #rel_compile reify: `Rel.Lang.Test.fixFold.dz`: no row law's right side is it: Core.Rel.graph
+  natF.initial.alpha
+---
+error: #rel_compile: no `Rel.Lang.Test.fixFold.d3.den`: #rel_compile reify: `Rel.Lang.Test.fixFold.d3`: a literal at K ⟶ ?_, an object no declaration fixes: its table is built at a closed object only: {(0,
+    ())}
+---
+error: #rel_compile: no `Rel.Lang.Test.fixFold.sx.den`: #rel_compile reify: `Rel.Lang.Test.fixFold.sx`: a literal at K ⟶ ?_, an object no declaration fixes: its table is built at a closed object only: {(0,
+    [0, 1])}
+---
+error: #rel_compile: no `Rel.Lang.Test.fixFold.sy.den`: #rel_compile reify: `Rel.Lang.Test.fixFold.sy`: a literal at K ⟶ ?_, an object no declaration fixes: its table is built at a closed object only: {(0,
+    [2])}
+---
+error: #rel_compile: no `Rel.Lang.Test.fixFold.sxy.den`: #rel_compile reify: `Rel.Lang.Test.fixFold.sxy`: a literal at K ⟶ ?_, an object no declaration fixes: its table is built at a closed object only: {(0,
+    [0, 1])}
+---
+error: #rel_compile: no `Rel.Lang.Test.fixFold.sxyE.den`: #rel_compile reify: `Rel.Lang.Test.fixFold.sxyE`: a literal at K ⟶ ?_, an object no declaration fixes: its table is built at a closed object only: {(0,
+    [0, 1])}
+-/
+#guard_msgs in
 #rel_compile prog
 
 #guard (prog.xR.map (·.toList.isPerm [(0, 1)])).toOption == some true

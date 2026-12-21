@@ -41,41 +41,17 @@ def s' : Cell ⟶ D := π₁° ≫ (K ⊓ 𝟙) ≫ π₂
 -- the den simp set closes no literal this large, nor the left division, the complement or the `ν` body: these rows
 -- run, their soundness unproved
 /--
-warning: #rel_compile: no `Rel.Programs.sudokupc9.unit.den`: simp: Tactic `simp` failed with a nested error:
-maximum recursion depth has been reached
-use `set_option maxRecDepth <num>` to increase limit
-use `set_option diagnostics true` to get diagnostic information
+error: #rel_compile: no `Rel.Programs.sudokupc9.K₀.den`: #rel_compile reify: `Rel.Programs.sudokupc9.K₀`: no constructor of `Tm`, row law or definition reads it: ((peer ×
+      𝟙) ⊔
+    (𝟙 × ne D.U))ᶜ
 ---
-warning: #rel_compile: no `Rel.Programs.sudokupc9.peer.den`: simp: Tactic `simp` failed with a nested error:
-maximum recursion depth has been reached
-use `set_option maxRecDepth <num>` to increase limit
-use `set_option diagnostics true` to get diagnostic information
+error: #rel_compile: no `Rel.Programs.sudokupc9.K.den`: #rel_compile reify: `Rel.Programs.sudokupc9.K`: no constructor of `Tm`, row law or definition reads it: ((peer ×
+      𝟙) ⊔
+    (𝟙 × ne D.U))ᶜ
 ---
-warning: #rel_compile: no `Rel.Programs.sudokupc9.s₀.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Obj.atom]
----
-warning: #rel_compile: no `Rel.Programs.sudokupc9.s.den`: simp: Tactic `simp` failed with a nested error:
-maximum recursion depth has been reached
-use `set_option maxRecDepth <num>` to increase limit
-use `set_option diagnostics true` to get diagnostic information
----
-warning: #rel_compile: no `Rel.Programs.sudokupc9.K₀.den`: simp: Tactic `simp` failed with a nested error:
-maximum recursion depth has been reached
-use `set_option maxRecDepth <num>` to increase limit
-use `set_option diagnostics true` to get diagnostic information
----
-warning: #rel_compile: no `Rel.Programs.sudokupc9.sup.den`: simp leaves the run term's side with [Eq, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Programs.sudokupc9.pc.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Eq, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Programs.sudokupc9.K.den`: simp: Tactic `simp` failed with a nested error:
-maximum recursion depth has been reached
-use `set_option maxRecDepth <num>` to increase limit
-use `set_option diagnostics true` to get diagnostic information
----
-warning: #rel_compile: no `Rel.Programs.sudokupc9.s'.den`: simp: Tactic `simp` failed with a nested error:
-maximum recursion depth has been reached
-use `set_option maxRecDepth <num>` to increase limit
-use `set_option diagnostics true` to get diagnostic information
+error: #rel_compile: no `Rel.Programs.sudokupc9.s'.den`: #rel_compile reify: `Rel.Programs.sudokupc9.s'`: no constructor of `Tm`, row law or definition reads it: ((peer ×
+      𝟙) ⊔
+    (𝟙 × ne D.U))ᶜ
 -/
 #guard_msgs in
 #rel_compile prog

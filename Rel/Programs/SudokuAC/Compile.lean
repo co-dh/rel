@@ -9,23 +9,6 @@ open Rel Rel.Prog Rel.Prelude Rel.Programs.csp
 -- the den simp set closes no literal this large (`unit`, `sol`, `peer`), nor the left division (`s₀`) or AC-3's `ν`
 -- body (`s`): all run, their soundness unproved
 /--
-error: #rel_compile: no `Rel.Programs.sudokuac.s₀.den`: #rel_compile reify: `Rel.Programs.sudokuac.s₀`: no object of the term (Lang.Tm.call
-        [] `Rel.Programs.sudokuac.g none [] prog.g.s).conv.ldiv
-  (Lang.Tm.call [] `Rel.Programs.sudokuac.D.U none [] prog.D.U.s) Lang.Tm.id Lang.Tm.id is fixed by the Lean term
----
-error: #rel_compile: no `Rel.Programs.sudokuac.s.den`: #rel_compile reify: `Rel.Programs.sudokuac.s`: no object of the term Lang.Tm.nu
-  0
-  ((Lang.Tm.call [] `Rel.Programs.sudokuac.g none [] prog.g.s).conv.ldiv
-    (Lang.Tm.call [] `Rel.Programs.sudokuac.D.U none [] prog.D.U.s) Lang.Tm.id Lang.Tm.id)
-  (((Lang.Tm.call [] `Rel.Programs.sudokuac.g none [] prog.g.s).conv.ldiv
-        (Lang.Tm.call [] `Rel.Programs.sudokuac.D.U none [] prog.D.U.s) Lang.Tm.id Lang.Tm.id).meet
-    ((Lang.Tm.call [] `Rel.Programs.sudokuac.peer none [] prog.peer.s).ldiv
-      ((Lang.Tm.var 0).comp
-        (((Lang.Tm.prim (Lang.cmpRelRow true)).arg (Lang.Tm.call [] `Rel.Programs.sudokuac.D.U none [] prog.D.U.s)).join
-          ((Lang.Tm.prim (Lang.cmpRelRow true)).arg
-              (Lang.Tm.call [] `Rel.Programs.sudokuac.D.U none [] prog.D.U.s)).conv))
-      Lang.Tm.id Lang.Tm.id)) is fixed by the Lean term
----
 error: #rel_compile: no `Rel.Programs.sudokuac.sol.den`: #rel_compile reify: `Rel.Programs.sudokuac.sol`: its columns are no literal words `rowsOf` reads: insert
   (0, 5)
   (insert (1, 3)

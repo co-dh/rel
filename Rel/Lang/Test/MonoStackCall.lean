@@ -31,25 +31,45 @@ def progLt1 : I ⟶ I := nxt (· < ·) t1
 def progLe1 : I ⟶ I := nxt (· ≤ ·) t1
 
 /--
-warning: #rel_compile: no `Rel.Lang.Test.MonoStackCall.st.den`: simp leaves the run term's side with [Rel.Lang.ordRelDen, Bool.true, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt, Rel.Lang.estDen]
+error: #rel_compile: no `Rel.Lang.Test.MonoStackCall.st.den`: #rel_compile reify: `Rel.Lang.Test.MonoStackCall.st`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 < x2
 ---
-warning: #rel_compile: no `Rel.Lang.Test.MonoStackCall.nx.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Lang.ordRelDen, Bool.true, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen]
+error: #rel_compile: no `Rel.Lang.Test.MonoStackCall.nx.den`: #rel_compile reify: `Rel.Lang.Test.MonoStackCall.nx`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 < x2
 ---
-warning: #rel_compile: no `Rel.Lang.Test.MonoStackCall.specLt.den`: simp leaves the run term's side with [Rel.Lang.ordRelDen, Bool.true, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
+error: #rel_compile: no `Rel.Lang.Test.MonoStackCall.specLt.den`: #rel_compile reify: `Rel.Lang.Test.MonoStackCall.specLt`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 < x2
 ---
-warning: #rel_compile: no `Rel.Lang.Test.MonoStackCall.progLt.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.flatDen, Rel.Lang.ordRelDen, Bool.true, Rel.Lang.estDen]
+error: #rel_compile: no `Rel.Lang.Test.MonoStackCall.progLt.den`: #rel_compile reify: `Rel.Lang.Test.MonoStackCall.progLt`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 < x2
 ---
-warning: #rel_compile: no `Rel.Lang.Test.MonoStackCall.specLe.den`: simp leaves the run term's side with [Rel.Lang.ordRelDen, Bool.true, Bool.false, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
+error: #rel_compile: no `Rel.Lang.Test.MonoStackCall.specLe.den`: #rel_compile reify: `Rel.Lang.Test.MonoStackCall.specLe`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 < x2
 ---
-warning: #rel_compile: no `Rel.Lang.Test.MonoStackCall.progLe.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.flatDen, Rel.Lang.ordRelDen, Bool.false, Rel.Lang.estDen]
+error: #rel_compile: no `Rel.Lang.Test.MonoStackCall.progLe.den`: #rel_compile reify: `Rel.Lang.Test.MonoStackCall.progLe`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 ≤ x2
 ---
-warning: #rel_compile: no `Rel.Lang.Test.MonoStackCall.specGt.den`: simp leaves the run term's side with [Rel.Lang.ordRelDen, Bool.true, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
+error: #rel_compile: no `Rel.Lang.Test.MonoStackCall.specGt.den`: #rel_compile reify: `Rel.Lang.Test.MonoStackCall.specGt`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 < x2
 ---
-warning: #rel_compile: no `Rel.Lang.Test.MonoStackCall.progGt.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.flatDen, Rel.Lang.ordRelDen, Bool.true, Rel.Lang.estDen]
+error: #rel_compile: no `Rel.Lang.Test.MonoStackCall.progGt.den`: #rel_compile reify: `Rel.Lang.Test.MonoStackCall.progGt`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 < x1
 ---
-warning: #rel_compile: no `Rel.Lang.Test.MonoStackCall.progLt1.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.flatDen, Rel.Lang.ordRelDen, Bool.true, Rel.Lang.estDen]
+error: #rel_compile: no `Rel.Lang.Test.MonoStackCall.progLt1.den`: #rel_compile reify: `Rel.Lang.Test.MonoStackCall.progLt1`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 < x2
 ---
-warning: #rel_compile: no `Rel.Lang.Test.MonoStackCall.progLe1.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.flatDen, Rel.Lang.ordRelDen, Bool.false, Rel.Lang.estDen]
+error: #rel_compile: no `Rel.Lang.Test.MonoStackCall.progLe1.den`: #rel_compile reify: `Rel.Lang.Test.MonoStackCall.progLe1`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 ≤ x2
 -/
 #guard_msgs in
 #rel_compile prog

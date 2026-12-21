@@ -62,57 +62,13 @@ def zr : Obj.one ⟶ N := {((), 0)}
 def l4 : Obj.one ⟶ Ch.L × N := x ≫ ⟨⟨nil, ⊤ ≫ zr⟩, 𝟙⟩ ≫ loop ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂ ≫ succ N.U⟩
 
 /--
-warning: #rel_compile: no `Rel.Lang.Test.chs.ok.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Core.Rel.rpair, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra]
+error: #rel_compile: no `Rel.Lang.Test.chs.d6.den`: #rel_compile reify: `Rel.Lang.Test.chs.d6`: no constructor of `Tm`, row law or definition reads it: (leq
+      N.U /
+    ∋)ᶜ
 ---
-warning: #rel_compile: no `Rel.Lang.Test.chs.cv1.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.cv2.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.v3.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.v4.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Obj.arr]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.v5.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Obj.arr]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.join.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.j1.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.j2.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.cj4.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.d1.den`: simp leaves the run term's side with [Rel.Obj.arr, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.d2.den`: simp leaves the run term's side with [Rel.Obj.arr, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.d3.den`: simp leaves the run term's side with [Rel.Obj.arr, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.d4.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Eq, SDiff.sdiff, Rel, Pi.instSDiff, Rel.Obj.prod, Rel.Obj.arr, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.d5.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.d6.den`: simp leaves the run term's side with [Eq, Rel, Rel.Obj.arr, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, flip]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.d7.den`: simp leaves the run term's side with [Eq, Rel, Rel.Obj.arr, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, flip]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.d8.den`: simp leaves the run term's side with [Eq, Rel.Obj.arr, Min.min, Pi.instMinForall_mathlib, SemilatticeInf.toMin, Lattice.toSemilatticeInf, CompleteLattice.toLattice, Prop.instCompleteLattice, flip]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.p1.den`: simp leaves the run term's side with [Prod.snd, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.p2.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.p3.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.p4.den`: simp leaves the run term's side with [Relation.Comp, Prod, Min.min, Rel, Pi.instMinForall_mathlib, Rel.Obj.El, Rel.Obj.prod, Rel.Obj.atom, SemilatticeInf.toMin, Lattice.toSemilatticeInf, CompleteLattice.toLattice, Prop.instCompleteLattice, Eq, flip, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.l1.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Rel.Lang.loopDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.l2.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Rel.Lang.loopDen]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.l3.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Rel.Lang.loopDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.chs.l4.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Rel.Lang.loopDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+error: #rel_compile: no `Rel.Lang.Test.chs.d7.den`: #rel_compile reify: `Rel.Lang.Test.chs.d7`: no constructor of `Tm`, row law or definition reads it: (leq
+      N.U /
+    ∋)ᶜ
 -/
 #guard_msgs in
 #rel_compile prog

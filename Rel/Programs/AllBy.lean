@@ -38,16 +38,6 @@ theorem divLaw : outDiv = out := calc
   _      = out                          := by rel_step [out, all] rfl
 
 -- the den simp set does not close the left division (`f \ (P ≫ f)`, as Test/AC's `z`): `outDiv` runs, its den is `divLaw`
-/--
-error: #rel_compile: no `Rel.Programs.allBy.outDiv.den`: #rel_compile reify: `Rel.Programs.allBy.outDiv`: no object of the term ((Lang.Tm.prim
-          Lang.ranRow).arg
-      (Lang.Tm.call [] `Rel.Programs.allBy.f none [] prog.f.s)).meet
-  ((Lang.Tm.call [] `Rel.Programs.allBy.f none [] prog.f.s).ldiv
-    ((Lang.Tm.call [] `Rel.Programs.allBy.P none [] prog.P.s).comp
-      (Lang.Tm.call [] `Rel.Programs.allBy.f none [] prog.f.s))
-    Lang.Tm.id Lang.Tm.id) is fixed by the Lean term
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard match prog.out with

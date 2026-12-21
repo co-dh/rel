@@ -16,20 +16,6 @@ def S : N ⟶ N := {(2, 1), (2, 2), (3, 1)}
 def byDef : N ⟶ N := R / S ⊓ (S / R)°
 def sd : N ⟶ N := symDiv R S
 
-/--
-error: #rel_compile: no `Rel.Lang.TestSymDiv.byDef.den`: #rel_compile reify: `Rel.Lang.TestSymDiv.byDef`: no object of the term ((Tm.call
-          [] `Rel.Lang.TestSymDiv.R none [] prog.R.s).rdiv
-      (Tm.call [] `Rel.Lang.TestSymDiv.S none [] prog.S.s) Tm.id Tm.id).meet
-  ((Tm.call [] `Rel.Lang.TestSymDiv.S none [] prog.S.s).rdiv (Tm.call [] `Rel.Lang.TestSymDiv.R none [] prog.R.s) Tm.id
-      Tm.id).conv is fixed by the Lean term
----
-error: #rel_compile: no `Rel.Lang.TestSymDiv.sd.den`: #rel_compile reify: `Rel.Lang.TestSymDiv.sd`: no object of the term ((Tm.call
-          [] `Rel.Lang.TestSymDiv.R none [] prog.R.s).rdiv
-      (Tm.call [] `Rel.Lang.TestSymDiv.S none [] prog.S.s) Tm.id Tm.id).meet
-  ((Tm.call [] `Rel.Lang.TestSymDiv.S none [] prog.S.s).rdiv (Tm.call [] `Rel.Lang.TestSymDiv.R none [] prog.R.s) Tm.id
-      Tm.id).conv is fixed by the Lean term
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard (prog.byDef.map Tab.toList).toOption == some [(0, 2), (1, 3), (2, 0), (2, 1), (3, 0), (3, 1)]

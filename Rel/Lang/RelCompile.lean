@@ -912,7 +912,7 @@ meta def lit (d : Name) (ps : Parts) (objs : Objs) (e A B : Lean.Expr) (pairs : 
   -- a declared alias (`abbrev N : Obj := Obj.long`, `obj N = long`) is read at the object it stands for, as the
   -- elaborator's `oty` reads it
   -- an object an opened `rel_module` declares is kept under its program's name `m.prog.X` (the registry's `Ext.const`,
-  -- as `reifyAll` names a program's definitions), not the written `m.X`
+  -- as `reifyOne` names a program's definitions), not the written `m.X`
   let reg := Expand.relRegistry.getState (← getEnv)
   let qual := (A.getUsedConstants ++ B.getUsedConstants).toList.filterMap fun k => reg.progs.toList.findSome? fun (p, _) =>
     let q := p ++ k.replacePrefix p.getPrefix .anonymous
@@ -1441,31 +1441,25 @@ meta def homGeneric? (d : Name) : MetaM (Option Bool) := do
     unless t.consumeMData.isAppOf ``Hom do return none
     return some (← xs.anyM fun x => return (← whnfR (← inferType x)).isConstOf ``Obj)
 
-/-- Each relation definition of `ds`, in order, read by `reifyDef` for the program `n` (`n.d.s` beside `n.d`) and given
-    its `d.den` (`addDen`); an earlier one is cited at its calls. The definitions no rule reads, each with the error. -/
-meta def reifyAll (n : Name) (ps : Parts) (ds : List Name) : MetaM (List (Name × MessageData)) := do
-  let leaves ← leafLaws
-  let cache ← IO.mkRef (none : Option Objs)
-  let objs : MetaM Objs := do
-    if let some o ← cache.get then return o
+/-- The relation definition `d` read by `reifyDef` for the program `n` (`n.d.s` beside `n.d`) and given its `d.den`
+    (`addDen`); `srcs` holds the earlier ones, cited at their calls, and `objs` the program's objects, read once. Any
+    other constant is skipped. The caller runs each definition in its own lift, so one that fails or runs out of
+    heartbeats is its own gap. -/
+meta def reifyOne (n : Name) (ps : Parts) (srcs : IO.Ref (NameMap Src)) (objs : IO.Ref (Option Objs)) (d : Name) :
+    MetaM Unit := do
+  let .defnInfo i ← getConstInfo d | return
+  unless (← forallTelescope i.type fun _ t => pure (t.consumeMData.isAppOf ``Hom)) do return
+  let os : MetaM Objs := do
+    if let some o ← objs.get then return o
     let r ← match ← Expand.reread n (check := false) with
       | .ok r => pure r
       | .error ε => throwError "#rel_compile reify: the program {n} read again for its objects: {ε.msg}"
     let (_, _, _, _, o, _) := r
-    cache.set (some o)
+    objs.set (some o)
     return o
-  let mut srcs : NameMap Src := {}
-  let mut gaps := []
-  for d in ds do
-    let .defnInfo i ← getConstInfo d | continue
-    unless (← forallTelescope i.type fun _ t => pure (t.consumeMData.isAppOf ``Hom)) do continue
-    let st ← saveState
-    try
-      let src ← reifyDef srcs leaves ps objs (n ++ d.replacePrefix n.getPrefix .anonymous) d
-      srcs := srcs.insert d src
-      unless (← getEnv).contains (d ++ `den) do addDen d src
-    catch ex => st.restore; gaps := gaps ++ [(d, ex.toMessageData)]
-  return gaps
+  let src ← reifyDef (← srcs.get) (← leafLaws) ps os (n ++ d.replacePrefix n.getPrefix .anonymous) d
+  unless (← getEnv).contains (d ++ `den) do addDen d src
+  srcs.modify (·.insert d src)
 
 /-- Measurement (`REL_PLAN_DIFF=1`, temporary): each reified definition's `(n.d.s).plan` against the body
     `build` gave it (a statement's term, or a `Once` at its placeholders), the first differing node appended to
@@ -1557,8 +1551,14 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
     return some (short c, Embed.identSpan (fm.ofPosition r.selectionRange.pos) (fm.ofPosition r.selectionRange.endPos) c)
   -- `REL_DEN_GAPS=<dir>` (measurement): `<dir>/<module>.tsv` gets `program⇥kind⇥name⇥why` for each definition owing
   -- an `X.den` (`homGeneric?`): `own` their number, then one `den`, `gap` (reify read none) or `left` (left out) each
+  -- the file's first line names the process that wrote it: a second elaboration of the module (a rebuild) starts it over
   let gapLog ← match ← IO.getEnv "REL_DEN_GAPS" with
-    | some d => some <$> IO.FS.Handle.mk s!"{d}/{env.mainModule}.tsv" .append
+    | some d => do
+      let p : System.FilePath := s!"{d}/{env.mainModule}.tsv"; let tag := s!"# pid {← IO.Process.getPID}"
+      let ours ← do if ← p.pathExists then pure ((← IO.FS.lines p)[0]? == some tag) else pure false
+      let h ← IO.FS.Handle.mk p (if ours then .append else .write)
+      unless ours do h.putStrLn tag
+      pure (some h)
     | none => pure none
   let note (kind : String) (c : Name) (why : MessageData) : CommandElabM Unit := do
     let some h := gapLog | return
@@ -1572,9 +1572,14 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
     Embed.define stx stx[1] prog [] (more := opened) (scope := scope) (sites := sites)
     unless ((← get).messages.toList.drop n).all (·.severity != .error) do return false
     -- each relation definition as its term `prog.d.s` with `d.den` (`Tm.plan_den`); one no rule reads is an error at it
-    for (c, why) in ← liftTermElabM (Reify.reifyAll ((← getCurrNamespace) ++ stx[1].getId) ps keep) do
-      logErrorAt (← declRef c) m!"#rel_compile: no `{c}.den`: {why}"
-      note "gap" c why
+    let srcs ← IO.mkRef ({} : NameMap Reify.Src); let objs ← IO.mkRef none
+    for c in keep do
+      let s ← get
+      try liftTermElabM (Reify.reifyOne ((← getCurrNamespace) ++ stx[1].getId) ps srcs objs c)
+      catch ex =>
+        set s
+        logErrorAt (← declRef c) m!"#rel_compile: no `{c}.den`: {ex.toMessageData}"
+        note "gap" c ex.toMessageData
     for c in keep do if (← getEnv).contains (c ++ `den) then note "den" c m!""
     if (← IO.getEnv "REL_PLAN_DIFF").isSome then liftTermElabM (Reify.planDiff ((← getCurrNamespace) ++ stx[1].getId))
     return true

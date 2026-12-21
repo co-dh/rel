@@ -102,47 +102,29 @@ def s0c : Obj.one ⟶ F := s 𝟙 s0 sc
 /--
 error: #rel_compile: `Rel.Lang.TestGenericNum.avgK`: `avg` at this call, where H is long: divide on Rel.Prelude.prelude.long: Rel.Prelude.prelude.long is an object of i64, and divide runs on objects of f32, f64 only; cast first, `x $ F` with `F` an object of f32, f64
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericNum.avg.den`: no run term's den Rel.Lang.TestGenericNum.prog.avg.den: no term: a pair test, or a body expanded at each use
+error: #rel_compile: no `Rel.Lang.TestGenericNum.half.den`: #rel_compile reify: `Rel.Lang.TestGenericNum.half`: a literal at Obj.one ⟶ H, an object no declaration fixes: its table is built at a closed object only: {((),
+    2)}
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericNum.half.den`: no run term's den Rel.Lang.TestGenericNum.prog.half.den: no term: a pair test, or a body expanded at each use
+error: #rel_compile: no `Rel.Lang.TestGenericNum.sumT.den`: #rel_compile reify: `Rel.Lang.TestGenericNum.sumT`: a literal at Obj.one ⟶ H, an object no declaration fixes: its table is built at a closed object only: {((),
+    0)}
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericNum.root.den`: no run term's den Rel.Lang.TestGenericNum.prog.root.den: no term: a pair test, or a body expanded at each use
+error: #rel_compile: no `Rel.Lang.TestGenericNum.sumN.den`: #rel_compile reify: `Rel.Lang.TestGenericNum.sumN`: a literal at Obj.one ⟶ Y, an object no declaration fixes: its table is built at a closed object only: {((),
+    0)}
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericNum.lenN.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Lang.TestGenericNum.avgS.den`: #rel_compile reify: `Rel.Lang.TestGenericNum.avgS`: a literal at Obj.one ⟶ H, an object no declaration fixes: its table is built at a closed object only: {((),
+    0)}
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericNum.lenF.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Lang.TestGenericNum.inc.den`: #rel_compile reify: `Rel.Lang.TestGenericNum.inc`: a literal at Obj.one ⟶ H, an object no declaration fixes: its table is built at a closed object only: {((),
+    0.5)}
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericNum.xkl.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+error: #rel_compile: no `Rel.Lang.TestGenericNum.sh.den`: #rel_compile reify: `Rel.Lang.TestGenericNum.sh`: a literal at Obj.one ⟶ H, an object no declaration fixes: its table is built at a closed object only: {((),
+    0)}
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericNum.wsum.den`: simp leaves the run term's side with [Rel.positionsL, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable, Rel.Lang.sumAt]
+error: #rel_compile: no `Rel.Lang.TestGenericNum.sq.den`: #rel_compile reify: `Rel.Lang.TestGenericNum.sq`: a literal at Obj.one ⟶ H, an object no declaration fixes: its table is built at a closed object only: {((),
+    0)}
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericNum.w.den`: simp leaves the run term's side with [Rel.positionsL, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.TestGenericNum.avgG.den`: no run term's den Rel.Lang.TestGenericNum.prog.avgG.den: no term: a pair test, or a body expanded at each use
----
-warning: #rel_compile: no `Rel.Lang.TestGenericNum.m.den`: simp leaves the run term's side with [Rel.Lang.sumAt, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
----
-warning: #rel_compile: no `Rel.Lang.TestGenericNum.g.den`: simp leaves the run term's side with [Rel.Lang.sumAt, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
----
-warning: #rel_compile: no `Rel.Lang.TestGenericNum.avgS.den`: no run term's den Rel.Lang.TestGenericNum.prog.avgS.den: no term: a pair test, or a body expanded at each use
----
-warning: #rel_compile: no `Rel.Lang.TestGenericNum.sTx.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.TestGenericNum.sNx.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.TestGenericNum.aSx.den`: simp leaves the run term's side with [Rel.Lang.sumAt, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
----
-warning: #rel_compile: no `Rel.Lang.TestGenericNum.sTy.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.TestGenericNum.sNy.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.TestGenericNum.sNz.den`: simp leaves the run term's side with [Rel.Core.MonoRelator.map, Rel.Core.Relator.toMonoRelator, Rel.Core.listRelator, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.TestGenericNum.inc.den`: no run term's den Rel.Lang.TestGenericNum.prog.inc.den: no term: a pair test, or a body expanded at each use
----
-warning: #rel_compile: no `Rel.Lang.TestGenericNum.spc.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.TestGenericNum.s0c.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
+error: #rel_compile: no `Rel.Lang.TestGenericNum.s.den`: #rel_compile reify: `Rel.Lang.TestGenericNum.s`: a literal at Obj.one ⟶ H, an object no declaration fixes: its table is built at a closed object only: {((),
+    0)}
 -/
 #guard_msgs in
 #rel_compile prog
