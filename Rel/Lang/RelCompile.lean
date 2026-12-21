@@ -23,8 +23,23 @@ meta def short : Name → String
   | .str _ s => s
   | n => n.toString
 
-/-- The program's own declarations: those of this `rel_module` before `stx`, in source order, without what Lean adds
-    (`declsIn`), instances and the programs an earlier `#rel_compile` made (their registry entry). -/
+/-- The declarations an earlier `#rel_compile` of this module compiled, each with its program: a later command reads
+    each from its program, as an opened one, and never compiles it or proves its `den` again. -/
+meta initialize compiledExt : SimplePersistentEnvExtension (Name × Name) (NameMap Name) ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := fun m (c, n) => m.insert c n
+    -- per module: an imported module's declarations are its programs', reached by `open`
+    addImportedFn := fun _ => {} }
+
+/-- A declaration another program holds: an imported `rel_module`'s, or one an earlier `#rel_compile` of this module
+    compiled (`compiledExt`); a program reads it through that program, never as its own. -/
+meta def elsewhere (env : Environment) (c : Name) : Bool :=
+  (compiledExt.getState env).contains c ||
+    (env.getModuleIdxFor? c).any fun i => (env.header.moduleNames[i.toNat]?).any (relModExt.getState env).contains
+
+/-- The program's own declarations: those of this `rel_module` before `stx` that no earlier `#rel_compile` compiled
+    (`compiledExt`), in source order, without what Lean adds (`declsIn`), instances and the programs an earlier
+    `#rel_compile` made (their registry entry). -/
 meta def own (stx : Syntax) (M : Name) : CommandElabM (List Name) := do
   let env ← getEnv
   unless (relModExt.getState env).contains M do
@@ -35,7 +50,7 @@ meta def own (stx : Syntax) (M : Name) : CommandElabM (List Name) := do
   let fm ← getFileMap
   let keep := if M == env.mainModule then some (before fm ⟨0, stx.getPos?.getD 0⟩) else none
   return ((← declsIn M keep).toList.map (·.1)).filter fun c =>
-    !isInstanceCore env c && !progs.any (·.1 == c) && !isNoncomputable env c
+    !isInstanceCore env c && !progs.any (·.1 == c) && !isNoncomputable env c && !(compiledExt.getState env).contains c
 
 /-- What the own declarations say of the objects beyond their `Obj` value: `uni` each universe `lo…hi`
     (object, the def `U : X ⟶ X := range lo hi`, `lo`, `hi`), `elems` each element (object, the def `a : X.El`, its value). -/
@@ -68,8 +83,7 @@ meta def parts (own : List Name) : MetaM Parts := do
   let env ← getEnv
   let mut ps : Parts := { own, words := ← IO.mkRef {} }
   let used ← own.flatMapM fun c => return ((← getConstInfo c).getUsedConstantsAsSet.toList)
-  let imported := used.eraseDups.filter fun c => !own.contains c &&
-    (env.getModuleIdxFor? c).any fun i => (env.header.moduleNames[i.toNat]?).any (relModExt.getState env).contains
+  let imported := used.eraseDups.filter fun c => !own.contains c && elsewhere env c
   for c in own ++ imported do
     let .defnInfo i ← getConstInfo c | continue
     match i.type.consumeMData.getAppFnArgs with
@@ -94,6 +108,9 @@ meta def parts (own : List Name) : MetaM Parts := do
     `def total : Obj.long.L ⟶ Obj.long := ⦇{((), 0)}, plus⦈` declares `obj 1 = {∗}` and `obj long`; those named in `known`
     (an opened program's) are not declared again. A universe def `X.U` (`ps.uni`) names `1`: it reads as `ran(⊤(1,X))`. -/
 meta def bases (ps : Parts) (own : List Name) (known : List String) : MetaM (List Decl) := do
+  -- a base two opened programs declare is declared again: their names are ambiguous, and a base is its atom's number
+  -- object in every program
+  let known := known.filter fun n => known.count n == 1
   let mut out : List (String × ObjDef) := []
   for c in own do
     let i ← getConstInfo c
@@ -700,8 +717,7 @@ meta partial def laws (pt : Parts) (known : List String) (ds : Program) (cs : Ar
     let n := short c
     if known.contains n || !((← paramObj c) || (← pt.words.get).contains c) || !isRel env c || (Parse.builtin n).isSome then continue
     -- a `rel_module`'s declaration is its program's, reached by `open`
-    if (env.getModuleIdxFor? c).any fun i => (env.header.moduleNames[i.toNat]?).any (relModExt.getState env).contains then
-      continue
+    if elsewhere env c then continue
     let .defnInfo i ← getConstInfo c | continue
     let some d ← decl pt c | continue
     known := n :: known
@@ -720,6 +736,8 @@ meta def convLaws (pt : Parts) (own : List Name) (cs : Array Name) : MetaM Progr
   let rels := (relModExt.getState env)
   let mods := (env.header.moduleNames.zip env.header.moduleData).toList.filter (rels.contains ·.1)
   let ths := (relExt.getState env).foldl (fun a n law => if law then a.push n else a) #[] ++ mods.toArray.flatMap (·.2.constNames)
+    -- with an earlier command's (`compiledExt`), as an imported module's: `own` no longer holds them
+    ++ (compiledExt.getState env).foldl (fun a c _ => a.push c) #[]
   ths.toList.eraseDups.filterMapM fun c => do
     if own.contains c then return none
     let some i := env.find? c | return none
@@ -1526,8 +1544,9 @@ meta def reifyOne (n : Name) (ps : Parts) (srcs : IO.Ref (NameMap Src)) (objs : 
 
 end Reify
 
-/-- `#rel_compile n`: the program `n` of this `rel_module`'s declarations before it, run as `rel_program n` runs, in the
-    current namespace and `open`s, the programs they open read. `#rel_compile n from X` reads the declarations of the
+/-- `#rel_compile n`: the program `n` of this `rel_module`'s declarations before it that no earlier `#rel_compile`
+    compiled, run as `rel_program n` runs, in the current namespace and `open`s, the programs they open read, and the
+    earlier programs holding what they name. `#rel_compile n from X` reads the declarations of the
     imported `rel_module` `X` the same way, so a module that holds declarations need not import the compiler. -/
 syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
 
@@ -1535,22 +1554,34 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
 -- `#guard_msgs` pin of an error stays put
 @[command_elab relCompile] meta def elabRelCompile : CommandElab := fun stx => withScope (fun sc => { sc with opts := sc.opts.setBool `pp.mvars false }) do
   let reg := Expand.relRegistry.getState (← getEnv)
+  let env ← getEnv
+  let src := if stx[2].isNone then env.mainModule else stx[2][1].getId
+  let own ← own stx src
+  -- each declaration is compiled and its `den` proved once: a later command opens the earlier program holding what
+  -- its declarations name (`compiledExt`), as an import's, so a file of k sections does not compile its first k times
+  let held := compiledExt.getState env
+  let earlier ← own.flatMapM fun c => do
+    let i ← getConstInfo c
+    return (i.type.getUsedConstants ++ (i.value?.map (·.getUsedConstants)).getD #[]).toList.filterMap held.find?
   -- `open p` opens the program `p` and the programs compiled in the namespace `p` (`#rel_compile prelude` in
   -- `Rel.Prelude`), each read as `open` of its own name, so the resolver finds their names
   let opened := (← getOpenDecls).flatMap fun
     | .simple p _ => (reg.progs.filter fun (n, ns, _) => n == p || ns == p).toList.map (·.1)
     | _ => []
+  let opened := opened ++ earlier
   -- with the programs an opened one reads (its homes): `FrameCalc.filterBy`'s `long` is the prelude's
   let opened := (reg.progs.toList.map (·.1)).filter fun h => opened.any fun o => o == h || ((reg.chains.lookup o).getD []).contains h
-  let scope := some (← getCurrNamespace, (← getOpenDecls) ++ opened.map (.simple · []))
+  -- an earlier program's name that Lean reads, from here, as another declaration is hidden from its `open`: `Num` in
+  -- `Opened` is `Opened.Num`, as Lean resolves it, never the outer section's
+  let (opts, ns, ods) := (← getOptions, ← getCurrNamespace, ← getOpenDecls)
+  let hid (p : Name) : List Name := held.toList.filterMap fun (c, q) =>
+    if q == p && !(ResolveName.resolveGlobalName env opts ns ods (.mkSimple (short c))).any (·.1 == c) then some (.mkSimple (short c)) else none
+  let scope := some (ns, ods ++ opened.map fun p => .simple p (hid p))
   -- an opened program's base objects (`bases`) are the ones this program reads, not declared again
   let known := reg.exts.toList.filterMap fun (c, e, h) => if e.obj && opened.contains h then some (short c) else none
   -- an obligation per recorded `@[rel_fuse]` theorem, whichever module declared it
   for n in (fuseExt.getState (← getEnv)).reverse.eraseDups do
     try liftTermElabM (checkFuse n) catch e => logErrorAt stx e.toMessageData
-  let env ← getEnv
-  let src := if stx[2].isNone then env.mainModule else stx[2][1].getId
-  let own ← own stx src
   let ps ← liftTermElabM (parts own)
   -- an error of the declaration `c` is shown at `c`, where it is fixed; `#guard_msgs` on `#rel_compile` still pins it
   let declRef (c : Name) : CommandElabM Syntax := do
@@ -1606,6 +1637,7 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
           logErrorAt (← declRef c) m!"#rel_compile: no `{c}.den`: {ex.toMessageData}"
           note "gap" c ex.toMessageData
     for c in keep do if (← getEnv).contains (c ++ `den) then note "den" c m!""
+    for c in keep do modifyEnv (compiledExt.addEntry · (c, (← getCurrNamespace) ++ stx[1].getId))
     return true
   let s ← get
   if ← try compile own catch _ => pure false then return
