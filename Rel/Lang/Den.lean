@@ -286,8 +286,22 @@ abbrev fstepDen (t : QAtomicType) (k : UInt8) : _root_.Rel (Obj.El (.prod (.atom
 /-- `max` `min` (`Ew.greater`, `Ew.lesser`) at the atom `t` read off its order (`leAt`, `ltAt`): the operand the order
     picks, `τ(≤)π₂ ∪ τ(>)π₁` (`min` the projections swapped); none at another verb or at an atom with no order. -/
 def pickAt (t : QAtomicType) (k : UInt8) : _root_.Rel (Obj.El (.prod (.atom t) (.atom t))) (Obj.El (.atom t)) :=
-  fun p w => (k = Ew.greater ∨ k = Ew.lesser) ∧
-    (leAt t p.1 p.2 ∧ w = (if k = Ew.greater then p.2 else p.1) ∨ ltAt t p.2 p.1 ∧ w = (if k = Ew.greater then p.1 else p.2))
+  if k = Ew.greater then ((graph Prod.fst ≫ leAt t) ⊓ graph Prod.snd) ⊔ ((graph Prod.snd ≫ ltAt t) ⊓ graph Prod.fst)
+  else if k = Ew.lesser then ((graph Prod.snd ≫ (leAt t)°) ⊓ graph Prod.fst) ⊔ ((graph Prod.fst ≫ (ltAt t)°) ⊓ graph Prod.snd)
+  else ⊥
+
+/-- `pickAt` pointwise: the operand the order picks, where the verb is `max` or `min`. -/
+theorem pickAt_apply (t : QAtomicType) (k : UInt8) (p : Obj.El (.prod (.atom t) (.atom t))) (w : Obj.El (.atom t)) :
+    pickAt t k p w ↔ (k = Ew.greater ∨ k = Ew.lesser) ∧
+      (leAt t p.1 p.2 ∧ w = (if k = Ew.greater then p.2 else p.1) ∨ ltAt t p.2 p.1 ∧ w = (if k = Ew.greater then p.1 else p.2)) := by
+  rcases p with ⟨a, b⟩
+  have hgl : Ew.lesser ≠ Ew.greater := by decide
+  unfold pickAt; split_ifs with h1 h2
+  · subst h1; simp only [graph, Relation.Comp, flip, Pi.sup_apply, Pi.inf_apply, sup_Prop_eq, inf_Prop_eq, true_or, true_and, exists_eq_left]
+    constructor <;> rintro (⟨h, rfl⟩ | ⟨h, rfl⟩) <;> first | exact Or.inl ⟨h, rfl⟩ | exact Or.inr ⟨h, rfl⟩
+  · subst h2; simp only [graph, Relation.Comp, flip, Pi.sup_apply, Pi.inf_apply, sup_Prop_eq, inf_Prop_eq, or_true, true_and, hgl, if_false, exists_eq_left]
+    constructor <;> rintro (⟨h, rfl⟩ | ⟨h, rfl⟩) <;> first | exact Or.inl ⟨h, rfl⟩ | exact Or.inr ⟨h, rfl⟩
+  · simp [h1, h2]
 
 /-- The value verb `k` at the atom `t`: `stepDen k` at `i64`; at a float atom `fstep` on the operands' `f64` words
     (`fval`), the word of `t` it answers, no row where that is `2^63` (the IEEE answer is NaN); at every other atom the

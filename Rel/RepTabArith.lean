@@ -535,7 +535,7 @@ theorem pickCols_spec {t r : QAtomicType} {k : UInt8} {n : USize} {x y w : Arr t
   have pick : ∀ (a b : UInt64) (c : Prop) [Decidable c], (b - a) * Op.w (decide c) + a = if c then b else a := by
     intro a b c _; by_cases h : c <;> simp [h, Op.w]
   rw [← hDi] at hMi; rw [← hMi, pick] at ho
-  unfold Lang.pickAt
+  rw [Lang.pickAt_apply]
   rw [hLe.trans (not_congr hLt).symm]
   clear hD hM hO hK hDi hMi hqi hq hFw hLe hle hlt hxw hyw pick hwi
   have hgl : Ew.lesser ≠ Ew.greater := by decide
