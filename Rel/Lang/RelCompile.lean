@@ -1478,7 +1478,7 @@ where
         let o ← go { c' with ρ := ρb, base := ρb, binds := [], next := (← ps.get).size, memo := ← IO.mkRef {} } φ X Y
         let t ← instantiateMVars o.s
         -- the body planned before it is lifted (`Tm.plan_den`): a rewrite reading neighbours (a division cut to its
-        -- universes, `Tm.cutComp`) sees them unlifted; the body itself where `whnf` stops in the plan (`convTm`)
+        -- universes, `Tm.cutComp`) sees them unlifted; the body itself where the plan's rewrite has no lift
         for u in [← normTm (tm ``Tm.plan #[X, Y, t]), t] do
           if let (``Option.some, #[_, l]) := (← evalWhnf (tm ``Tm.lift #[I, X, Y, u])).getAppFnArgs then return (o, t, some (u, l))
         return (o, t, none)
