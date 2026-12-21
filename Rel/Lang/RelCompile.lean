@@ -885,6 +885,8 @@ meta structure Ctx where
   /-- what `go` read in this definition at `(e, ρ)`, with its objects: a word's body that repeats a parameter (`x`
       of `topK`, `x ≫ a` and `x` of `sortByDesc`) reads the argument once, not once per occurrence of each unfolding -/
   memo : IO.Ref (Std.HashMap (Lean.Expr × Lean.Expr) (Lean.Expr × Lean.Expr × Out))
+  /-- the index `I` of the family whose body is read (`fam`): a row read there lifts to a family or is no row -/
+  fam : Option Lean.Expr := none
 
 /-- The row laws of the imported modules, by file (`leafLaws`): a file's imports never change while it elaborates. -/
 meta initialize leafCache : IO.Ref (Name × NameMap (List Name)) ← IO.mkRef (.anonymous, {})
@@ -1348,7 +1350,16 @@ where
     if c.leaves.contains h then
       let st ← saveState
       let miss ← IO.mkRef false
-      try return ← leaf c e A B (fun m => do miss.set true; fail m) catch ex =>
+      -- in a family's body a row with no lift (`Tm.liftRow`: it does not commute with keying, `pull`) is no row there:
+      -- a word is read by its definition, which runs keyed
+      try
+        let o ← leaf c e A B (fun m => do miss.set true; fail m)
+        if let some I := c.fam then
+          unless ← decideTrue (mkApp2 (mkConst ``Option.isSome [0]) (mkApp2 (mkConst ``Tm) I (mkApp2 (mkConst ``Obj.prod) A B))
+              (mkAppN (mkConst ``Tm.lift) #[I, A, B, ← instantiateMVars o.s])) do
+            miss.set true; fail m!"its row has no lift to a family over {I}"
+        return o
+      catch ex =>
         unless ← miss.get do throw ex
         st.restore
         let env ← getEnv
@@ -1530,7 +1541,7 @@ where
       if φ.containsFVar i.fvarId! then fail m!"the key {x} is used other than in a fibre `fib F {x}` or an own definition"
       -- `φ` reads its parts at `ρb` alone: each a slot of `ρb` (`base`), no binder around, new binders past the parts
       let read (c' : Ctx) : MetaM (Out × Lean.Expr × Option (Lean.Expr × Lean.Expr × Lean.Expr)) := do
-        let o ← go { c' with ρ := ρb, base := ρb, binds := [], next := (← ps.get).size, memo := ← IO.mkRef {} } φ X Y
+        let o ← go { c' with ρ := ρb, base := ρb, binds := [], next := (← ps.get).size, memo := ← IO.mkRef {}, fam := some I } φ X Y
         let t ← instantiateMVars o.s
         -- the body planned before it is lifted (`Tm.plan_den`): a rewrite reading neighbours (a division cut to its
         -- universes, `Tm.cutComp`) sees them unlifted; the body itself where the plan's rewrite has no lift
@@ -1562,25 +1573,7 @@ where
               fail m!"the kernel does not reduce `isSome` of this family's lift ({u.getAppFn}), which the compiled planner computes                 `true`: it stops at `{cur.getAppFn}`, which it cannot unfold (`partial`, well-founded or opaque); make it structural"
             return (o, t, some (u, get (mkConst nm), mkConst nm))
         return (o, t, none)
-      let st ← saveState
-      -- a word read as its row that does not commute with keying (`pull`) has no lift: read the words by their definitions
-      let (o, t, l?) ← match ← read c with
-        | r@(_, _, some _) => pure r
-        | _ => do
-          st.restore
-          let env ← getEnv
-          let word (h : Name) : Bool := !h.isAnonymous && (isRel env h ||
-            (relModExt.getState env).contains (((env.getModuleIdxFor? h).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule))
-          -- a row that commutes with keying (`Prim.keyLift`: `star`, `dom`, `ran`) keeps its law: lifted, it runs keyed
-          -- as one row (`Tm.liftRow`), where its definition (`R∗`'s `μ`) would run whole
-          let keyLaw (t : Name) : MetaM Bool := do
-            let some (_, l, _) := (← forallMetaTelescope (← inferType (← mkConstWithFreshMVarLevels t))).2.2.eq? | return false
-            unless l.isAppOfArity ``Prim.den 4 do return false
-            return (← evalWhnf (mkApp (mkConst ``Prim.keyLift) l.getAppArgs[0]!)).isConstOf ``Bool.true
-          let leaves ← c.leaves.toList.foldlM (init := {}) fun m (h, ls) => do
-            if word h then do let ks ← ls.filterM keyLaw; return if ks.isEmpty then m else m.insert h ks
-            else return m.insert h ls
-          read { c with leaves }
+      let (o, t, l?) ← read c
       let some (tl, l, h) := l? | fail m!"its body {t} has a node with no lift to a family (`Tm.lift`)"
       let hl ← mkEqSymm (← mkAppM ``Option.some_get #[h])
       -- each part as a family at the outer valuation, and `(fun a b => T i (a, b)) = part`, its fibre at `i`
