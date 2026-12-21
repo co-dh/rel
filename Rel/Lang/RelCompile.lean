@@ -2077,7 +2077,8 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
   -- under `rel_compile.plan` the program runs `(prog.d.s).plan` (`planRun`), else the read's term
   let run (keep : List Name) (gaps : IO.Ref (List (Name × MessageData))) (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
     gaps.set (← Reify.reifyAll n ps r.2.2.2.2.1 keep)
-    if plan then Reify.planRun n r fun x => keep.find? (short · == x) else pure r
+    -- on its own heartbeats, as each read is: the reads' sum is no cost of the plan
+    if plan then withCurrHeartbeats (Reify.planRun n r fun x => keep.find? (short · == x)) else pure r
   let compile (keep : List Name) : CommandElabM Bool := do
     let n := (← get).messages.toList.length
     let prog ← liftTermElabM (program keep known)
