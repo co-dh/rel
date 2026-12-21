@@ -1677,16 +1677,24 @@ theorem Tm.liftRanDom_den {I : Obj} (ρ : Val) {A B C D : Obj} (f : Tm A B) (x :
       · cases h
   · cases h
 
-/-- A node `t` whose keyed form is its family read at the key (`Tm.liftK`'s last case): the keyed form means `t` at
-    the key's fibre, given the family does; one case of `Tm.lift_den`'s third part. -/
+/-- A closed `t` keyed, `π₂t`, means `t` at every key's fibre (`Tm.liftK`'s first case). -/
+theorem Tm.liftK_closed_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) (hc : t.fv.isEmpty = true) :
+    (Tm.comp .outr t : Tm (.prod I A) B).den ρ = fun p c => t.den (ρ.fib I p.1) p.2 c := by
+  funext p c; rcases p with ⟨i, a⟩
+  simp [Tm.den, Relation.Comp, graph, (Tm.den_congr t ρ (ρ.fib I i) fun j hj => by simp_all).1]
+
+/-- A node `t` whose keyed form is `π₂t` closed, else its family read at the key (`Tm.liftK`'s last case): the keyed
+    form means `t` at the key's fibre, given the family does; one case of `Tm.lift_den`'s third part. -/
 theorem Tm.liftK_and {I : Obj} (ρ : Val) {A B : Obj} {t : Tm A B} {P : Prop}
-    (hk : ∀ l, t.liftK I l = some (.comp l.key .outr))
+    (hk : ∀ l, t.liftK I l = if t.fv.isEmpty then some (.comp .outr t) else some (.comp l.key .outr))
     (h1 : ∀ l : Tm I (.prod A B), t.lift I = some l → l.den ρ = fun i p => t.den (ρ.fib I i) p.1 p.2) (h2 : P) :
     (∀ l : Tm I (.prod A B), t.lift I = some l → l.den ρ = fun i p => t.den (ρ.fib I i) p.1 p.2) ∧ P ∧
       ∀ (l : Tm I (.prod A B)) (k : Tm (.prod I A) B), t.lift I = some l → t.liftK I l = some k →
         k.den ρ = fun p c => t.den (ρ.fib I p.1) p.2 c := by
   refine ⟨h1, h2, fun l k hl hkl => ?_⟩
-  rw [hk, Option.some.injEq] at hkl; subst hkl
+  rw [hk] at hkl; split at hkl
+  · cases hkl; exact Tm.liftK_closed_den ρ t ‹_›
+  rw [Option.some.injEq] at hkl; subst hkl
   funext p c; rcases p with ⟨i, a⟩
   simp [Tm.den, Tm.key_den, h1 l hl, Relation.Comp, rpair, graph]
 
@@ -1713,11 +1721,17 @@ theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.pr
     funext i p; rcases p with ⟨a, b⟩
     simp [Tm.den, (ih ρ).1 _ hV, Relation.Comp, rpair, graph]
   | comp R S ihR ihS =>
-    refine fun ρ => Tm.liftK_and ρ (fun _ => rfl) (fun l h => ?_) (fun _ _ h => by simp [Tm.liftRow] at h)
-    simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
-    obtain ⟨S', hS, k, hk, R', hR, rfl⟩ := h
-    funext i p; rcases p with ⟨a, c⟩
-    simp [Tm.den, (ihR ρ).1 _ hR, (ihS ρ).2.2 _ _ hS hk, Relation.Comp, rpair, graph]
+    refine fun ρ => ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h, fun l k hl hk => ?_⟩
+    · simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
+      obtain ⟨S', hS, k, hk, R', hR, rfl⟩ := h
+      funext i p; rcases p with ⟨a, c⟩
+      simp [Tm.den, (ihR ρ).1 _ hR, (ihS ρ).2.2 _ _ hS hk, Relation.Comp, rpair, graph]
+    simp only [Tm.liftK] at hk; split at hk
+    · cases hk; exact Tm.liftK_closed_den ρ _ ‹_›
+    simp only [bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at hk
+    obtain ⟨R', hR, kR, hkR, S', hS, kS, hkS, rfl⟩ := hk
+    funext p c; rcases p with ⟨i, a⟩
+    simp [Tm.den, (ihR ρ).2.2 _ _ hR hkR, (ihS ρ).2.2 _ _ hS hkS, Relation.Comp, rpair, graph]
   | conv R ih =>
     refine fun ρ => Tm.liftK_and ρ (fun _ => rfl) (fun l h => ?_) (fun _ _ h => by simp [Tm.liftRow] at h)
     simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
@@ -1725,17 +1739,30 @@ theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.pr
     funext i p; rcases p with ⟨a, b⟩
     simp [Tm.den, (ih ρ).1 _ hR, Relation.Comp, rpair, graph]
   | meet R S ihR ihS | join R S ihR ihS | diff R S ihR ihS =>
-    refine fun ρ => Tm.liftK_and ρ (fun _ => rfl) (fun l h => ?_) (fun _ _ h => by simp [Tm.liftRow] at h)
-    simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
-    obtain ⟨R', hR, S', hS, rfl⟩ := h
-    funext i p; rcases p with ⟨a, b⟩
-    simp [Tm.den, (ihR ρ).1 _ hR, (ihS ρ).1 _ hS]
+    refine fun ρ => ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h, fun l k hl hk => ?_⟩
+    · simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
+      obtain ⟨R', hR, S', hS, rfl⟩ := h
+      funext i p; rcases p with ⟨a, b⟩
+      simp [Tm.den, (ihR ρ).1 _ hR, (ihS ρ).1 _ hS]
+    simp only [Tm.liftK] at hk; split at hk
+    · cases hk; exact Tm.liftK_closed_den ρ _ ‹_›
+    simp only [bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at hk
+    obtain ⟨R', hR, kR, hkR, S', hS, kS, hkS, rfl⟩ := hk
+    funext p c; rcases p with ⟨i, a⟩
+    simp [Tm.den, (ihR ρ).2.2 _ _ hR hkR, (ihS ρ).2.2 _ _ hS hkS]
   | pair R S ihR ihS =>
-    refine fun ρ => Tm.liftK_and ρ (fun _ => rfl) (fun l h => ?_) (fun _ _ h => by simp [Tm.liftRow] at h)
-    simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
-    obtain ⟨R', hR, S', hS, rfl⟩ := h
-    funext i p; rcases p with ⟨a, b, c⟩
-    simp [Tm.den, (ihR ρ).1 _ hR, (ihS ρ).1 _ hS, Relation.Comp, rpair, graph]
+    refine fun ρ => ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h, fun l k hl hk => ?_⟩
+    · simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
+      obtain ⟨R', hR, S', hS, rfl⟩ := h
+      funext i p; rcases p with ⟨a, b, c⟩
+      simp [Tm.den, (ihR ρ).1 _ hR, (ihS ρ).1 _ hS, Relation.Comp, rpair, graph]
+    simp only [Tm.liftK] at hk; split at hk
+    · cases hk; exact Tm.liftK_closed_den ρ _ ‹_›
+    simp only [bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at hk
+    obtain ⟨R', hR, kR, hkR, S', hS, kS, hkS, rfl⟩ := hk
+    funext p c; rcases p with ⟨i, a⟩
+    rcases c with ⟨b, d⟩
+    simp [Tm.den, (ihR ρ).2.2 _ _ hR hkR, (ihS ρ).2.2 _ _ hS hkS, rpair, graph, Relation.Comp]
   | ldiv R S U V ihR ihS ihU ihV | rdiv R S U V ihR ihS ihU ihV =>
     refine fun ρ => Tm.liftK_and ρ (fun _ => rfl) (fun l h => ?_) (fun _ _ h => by simp [Tm.liftRow] at h)
     simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
@@ -1767,12 +1794,14 @@ theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.pr
       rw [hS', (ihe ρ).1 _ he]
       simpa [Relation.Comp, graph] using foldDen_key (fun j => e.den (ρ.fib I j)) (fun j => S.den (ρ.fib I j)) xs i w
     -- keyed, the row `foldI`: at the key `i`, the fold of `e`'s and `S`'s fibres (`foldIDen_iff`)
-    · simp only [Tm.liftK, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at hk
-      obtain ⟨e', he, S', hS, rfl⟩ := hk
-      have hS' : (Tm.comp (.pair (.comp .outl .outl) (.pair (.comp .outl .outr) .outr)) S'.key).den ρ =
+    · simp only [Tm.liftK] at hk; split at hk
+      · cases hk; exact Tm.liftK_closed_den ρ _ ‹_›
+      simp only [bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at hk
+      obtain ⟨e', he, S', hS, kS, hkS, rfl⟩ := hk
+      have hS' : (Tm.comp (.pair (.comp .outl .outl) (.pair (.comp .outl .outr) .outr)) (.pair .outl kS)).den ρ =
           fun p q => p.1.1 = q.1 ∧ S.den (ρ.fib I p.1.1) (p.1.2, p.2) q.2 := by
-        funext p q; simp [Tm.den, Tm.key_den, (ihS ρ).1 _ hS, Relation.Comp, rpair, graph]
-      generalize Tm.comp (.pair (.comp .outl .outl) (.pair (.comp .outl .outr) .outr)) S'.key = T at hS' ⊢
+        funext p q; rcases q with ⟨j, b⟩; simp [Tm.den, (ihS ρ).2.2 _ _ hS hkS, Relation.Comp, rpair, graph, eq_comm]
+      generalize Tm.comp (.pair (.comp .outl .outl) (.pair (.comp .outl .outr) .outr)) (.pair .outl kS) = T at hS' ⊢
       funext p w; rcases p with ⟨i, xs⟩
       simp only [Tm.den, Tm.argDen, (ihe ρ).1 _ he, Prim.den_foldIRow]
       apply propext; rw [foldIDen_iff, hS']
