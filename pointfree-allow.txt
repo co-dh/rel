@@ -58,3 +58,4 @@ Rel.Programs.knapsack.Qz
 Rel.Programs.knapsack.Rz
 Rel.Programs.knapsack.U
 Rel.Programs.knapsack.Wz
+Rel.Lang.keyIso
