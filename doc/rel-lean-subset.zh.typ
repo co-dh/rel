@@ -124,7 +124,7 @@ attribute：定义查词汇，定理查陈述与证明的写法（§6）。别�
 
 #tbl(c-run, (auto, 1fr), ([步], [做什么]),
   [1], [Lean elaborate 定义体，得到 `Expr`。],
-  [2], [`#rel_compile` 把各定义的 `Expr` 读成 `Lang.Expr`。读哪些常量：本 `rel_module` 在它之前的声明，按源码顺序，去掉实例与前一条 `#rel_compile` 生成的程序（`Compile.own`）；Rel 名字是常量名的最后一段（`O.N`、`M.N` 都是 `N`，`Compile.short`）。不另记表。],
+  [2], [`#rel_compile` 把各定义的 `Expr` 读成 `Lang.Expr`。读哪些常量：本 `rel_module` 在它之前、前面的 `#rel_compile` 没有编译过的声明，按源码顺序，去掉实例与前一条 `#rel_compile` 生成的程序（`Compile.own`）；Rel 名字是常量名的最后一段（`O.N`、`M.N` 都是 `N`，`Compile.short`）。前面一条编译过的声明记在 `compiledExt`，当作 import 进来的程序读，不重编，`den` 不再证。],
   [3], [`Expand` 驱动其余步骤，与今天相同：调 `Elab` 得 `Tm`，调 `Tm.gen` 得代码（编号、`GenK`、`GenSound` 检查），登记 `n.d` 等常量。],
   [4], [`d.den : ∀ ρ, ⟦t⟧ρ = d …`：生成的项 `t` 的含义就是 Lean 的 `def d`（`Compile.proveDens`，`simp` 用 `rel_den`、`rel_hom` 两组引理）。证不出的定义报一条 warning，写出定义名与原因，每模块一次，由 `#guard_msgs` 钉住；读 universe 槽的定义带前提「槽里是该对象的 universe」（架构第 268 行的调用处绑定）。],
 )
@@ -172,7 +172,8 @@ attribute：定义查词汇，定理查陈述与证明的写法（§6）。别�
   - 读回规则：universe `M.X := range lo hi` 与元素 `K.a : K.El` 不单独成声明，随对象读：`Obj.long` 带 universe 是 `obj X = lo…hi`，
     `Obj.one` 带一个元素是 `obj K = {a}`，别的组合报错；`leq U` 读成 `≤(A,A)`，`U` 必须是 `A` 的 universe（数对象上是 `𝟙`）；
     Lean 的 `{(a, v), …}`（`Singleton`/`Insert`）按书写顺序读成字面量的行，元素常量读成它的名字，`()` 读成 `∗`。
-  - 程序常量 `n` 记进 `Expand.relRegistry` 的 `progs`：下一条 `#rel_compile` 不会把它当本程序的定义读回。
+  - 程序常量 `n` 记进 `Expand.relRegistry` 的 `progs`，它编译的声明记进 `compiledExt`：下一条 `#rel_compile` 不把它们当本程序的定义读回，
+    而把程序 `n` 当作 import 进来的程序读。
   - `CylinderListLean` 的 `run.x`、`y`、`row`、`c`、`w` 用 `#guard` 与 `cylinderList` 的同名表比较（`Tab.toList` 是 `@[csimp]`），都无错且相等；
     集合对象的元素没有 `BEq`，按 `reprStr` 比（集合的列表升序唯一）。`run.R.rel`、`run.cost.rel` 与 `cylinderList` 的 `rfl` 相等
     （把 universe 改成 `0…39` 两者都不再相等，所以它检查了 universe 与 `≤` 的读回）；`Q.rel` 不 `rfl` 相等，原因未查。

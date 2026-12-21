@@ -1337,7 +1337,10 @@ def read (calls : Lean.Name → Option Once) (homes : List (Lean.Name × Program
   let mut rt : Rt := []
   let mut io : List Io := []
   for (h, hp) in homes do
-    let env : Env := { res := res h, ext, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i), pfs := pfx, home := true }
+    -- an earlier program of this module (`#rel_compile`'s `compiledExt`) is read at its own objects: only an import's
+    -- aliases are the importer's (`seedAliases`)
+    let imp := ((← Lean.getEnv).getModuleIdxFor? h).isSome
+    let env : Env := { res := res h, ext, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i), pfs := pfx, home := imp }
     let (e, _, _, _, _, sp, rt', io', _, _) ←
       (walk hp env (fun k => useDef (Parse.constOf h k) true) h calls false own specs true rt (check := check)).adapt (Err.inProg h.toString)
     specs := sp
