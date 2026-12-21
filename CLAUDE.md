@@ -87,6 +87,7 @@
 - **A task that writes or proves a `rel_program` row (calc, `by` row, prelude row) goes to opus from the start, never
   sonnet first** — because lean-beam cannot elaborate a `rel_program`, so the agent sees no goal and must reason on
   paper, which sonnet does not finish (9.9e, 9.9g stopped with no code, one claim false).
+- **A generated or written proof rewrites by a function's equation lemmas (`Tm.den.eq_N`, `f.eq_def`, `simp only [f]`), never by kernel defeq through a structurally recursive or well-founded function (`rfl`, `decide`, `show` on an unreduced argument)** — because the kernel matches a recursor-compiled clause only after reducing the argument to constructor form, so a proof about `Tm.den (plan t)` re-runs the whole planner in the kernel: `Bench.Chess` `Bb` srcDecl 20.9M → 0.86M raw heartbeats when the generated proof cited `Tm.den.eq_N` instead (ff6c806).
 
 ## Build and gates
 - Build under the cap, naming targets: `CAP_MEM_MB=20000 /home/dh/.local/bin/cap lake build RelCore RelKernel RelRun
