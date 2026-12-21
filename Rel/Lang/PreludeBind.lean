@@ -119,6 +119,18 @@ theorem Prim.den_flatRow_def {I A B : Obj} (R : I ⟶ A × B) : Prim.den flatRow
   rw [Prim.den_flatRow]; funext x b; apply propext
   rw [flatDen_iff]; simp [flat, cor, Relation.Comp, Prog.pair, Prog.π₁, Prog.π₂, Core.Rel.rpair, Prog.dom, Core.Rel.graph]
 
+/-- `star R ≜ μX. 𝟙 ⊔ R ≫ X` is the row `star` (Mathlib's Kleene star, `Prim.den_starRow`). -/
+theorem Prim.den_starRow_def {A : Obj} (R : A ⟶ A) : Prim.den starRow A A [⟨A, A, R⟩] = star R := by
+  rw [Prim.den_starRow]; rfl
+
+/-- `sum ≜ ⦇0, plus⦈` at `long` is the row `sum` (`sumAt_long`); at a float atom the row rounds once, no fold. -/
+theorem Prim.den_sumRow_def : Prim.den sumRow (.arr .long) .long [] = (sum : Obj.long.L ⟶ Obj.long) := by
+  have ho : ∀ ps, sumRow.objs (.arr .long) .long ps = some [.long] := by
+    simp [Prim.objs, Option.orElse, sumRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup]
+  have hf : rowDens.find? (·.1.sym == sumRow.sym) = some ⟨RowCode.sum, fun σ _ => sumAt (σ₁ σ)⟩ := rfl
+  unfold Prim.den; rw [hf, ho]; exact (dif_pos ⟨rfl, rfl⟩).trans sumAt_long
+
 /-- `loop` is the row `loop` (`loopRow`). -/
 theorem Prim.den_loopRow_def {X Y : Obj} (T : X × Y ⟶ X) :
     Prim.den (rowOf "loop") (.prod X (.arr Y)) X [⟨.prod X Y, X, T⟩] = (loop T : X × Y.L ⟶ X) :=

@@ -39,7 +39,6 @@ takewhile: no `Prim.den … = [Rel.Prelude.takewhile] …`
 thinL: no `Prim.den … = [Rel.Prelude.thinL] …`
 merge: no `Prim.den … = [Rel.Prelude.merge] …`
 length: no `Prim.den … = [Rel.Prelude.length] …`
-sum: no `Prim.den … = [Rel.Prelude.sum] …`
 inits: no `Prim.den … = [Rel.Prelude.inits] …`
 positions: no `Prim.den … = [Rel.Prelude.positions] …`
 iasc: no `Prim.den … = [Rel.Prelude.iasc] …`
@@ -48,7 +47,6 @@ lastBy: no definition in scope the compiler reads as it (Rel.Programs.FrameGroup
 sumBy: no definition in scope the compiler reads as it (Rel.Programs.FrameGroupCalc.prog.sumBy)
 groups: no definition in scope the compiler reads as it (Rel.Programs.FrameGroupCalc.prog.groups)
 foldI: no `Prim.den … = [Rel.Prelude.foldI] …`
-star: no `Prim.den … = [Rel.Prelude.star] …`
 front: no `Prim.den … = [Rel.Prelude.front] …`
 lt: no definition in scope the compiler reads as it (Rel.Prelude.prelude.lt)
 le: no definition in scope the compiler reads as it (Rel.Prelude.prelude.le)

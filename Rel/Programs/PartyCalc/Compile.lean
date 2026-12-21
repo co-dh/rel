@@ -2,6 +2,8 @@ module
 public import Rel.Programs.PartyCalc
 public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Programs.PartyCalc public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 namespace Rel.Programs.companyParty
 open Rel Rel.Prog Rel.Prelude
 
