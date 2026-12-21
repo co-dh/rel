@@ -143,36 +143,40 @@ theorem Prim.den_loopRow_def {X Y : Obj} (T : X × Y ⟶ X) :
     Prim.den (rowOf "loop") (.prod X (.arr Y)) X [⟨.prod X Y, X, T⟩] = (loop T : X × Y.L ⟶ X) :=
   (Prim.den_loopRow T).trans (loopRow T).symm
 
-/-- `length` at a universe `lo…hi` holding `0` and not the null word is the row `length` cut to that universe: the count
-    rises from `0` through the universe, so it leaves `lo…hi` before `succ` can wrap to null (`2^63 − 1 + 1`). No
-    bound on the list: past `hi` both sides have no image. -/
-@[rel] theorem length_range {E : Obj} (lo hi : Int) (hn : -9223372036854775808 < lo) (hlo : lo ≤ 0) (hhi : 0 ≤ hi) :
+/-- `length` at a universe `lo…hi` holding `0` is the row `length` cut to that universe: the count rises from `0`
+    through the universe, and `<` in its step stops it where `succ` would wrap to null, so no bound on the list is
+    needed: past `hi`, or past the largest word, neither side has an image. -/
+@[rel] theorem length_range {E : Obj} (lo hi : Int) (hlo : lo ≤ 0) (hhi : 0 ≤ hi) :
     (length (range lo hi) : E.L ⟶ Obj.long) = Row.length ≫ range lo hi := by
-  have hnul : (Alg.nul : Int64).toInt = -2 ^ 63 := rfl
-  -- `succ` inside the universe adds one: it would wrap only at `2^63 − 1`, to null, which `lo` excludes
-  have hstep : ∀ u : Int64, lo ≤ u.toInt →
-      (Rel.Kernel.Ew.intStep Rel.Kernel.Ew.add Alg.nul u 1).toInt = if u.toInt + 1 < 2 ^ 63 then u.toInt + 1 else -2 ^ 63 := by
-    intro u h1
+  -- from a count `u ≥ 0` the step adds one inside the universe
+  have step : ∀ u w : Int64, 0 ≤ u.toInt → ((succ (range lo hi) ⊓ «<» (range lo hi)) u w ↔
+      lo ≤ u.toInt ∧ u.toInt + 1 ≤ hi ∧ w.toInt = u.toInt + 1) := by
+    intro u w h0
+    have hnul : (Alg.nul : Int64).toInt = -2 ^ 63 := rfl
     have hn' : ¬ (u = Alg.nul ∨ (1 : Int64) = Alg.nul) := by
       rintro (h | h)
-      · rw [h, hnul] at h1; omega
+      · rw [h, hnul] at h0; omega
       · exact absurd h (by decide)
     have hu := Int64.toInt_lt u
-    have hu' := Int64.le_toInt u
-    simp [Rel.Kernel.Ew.intStep, Rel.Kernel.Ew.add, hn']
-    rw [Int.bmod]; split_ifs <;> omega
-  have step : ∀ u w : Int64, succ (range lo hi) u w ↔ lo ≤ u.toInt ∧ u.toInt + 1 ≤ hi ∧ w.toInt = u.toInt + 1 := by
-    intro u w
     have hw := Int64.toInt_lt w
-    simp only [succ, Relation.Comp, range, Core.Rel.corefl, Lang.succOn, Core.Rel.graph]
+    have hw' := Int64.le_toInt w
+    have hs : (Rel.Kernel.Ew.intStep Rel.Kernel.Ew.add Alg.nul u 1).toInt =
+        if u.toInt + 1 < 2 ^ 63 then u.toInt + 1 else -2 ^ 63 := by
+      simp [Rel.Kernel.Ew.intStep, Rel.Kernel.Ew.add, hn']
+      rw [Int.bmod]; split_ifs <;> omega
+    change (succ (range lo hi) u w ∧ Lang.ltDen QAtomicType.i64 (range lo hi) u w) ↔ _
+    rw [Lang.ltDen_iff]
+    simp only [succ, Relation.Comp, range, Core.Rel.corefl, Lang.succOn, Core.Rel.graph, Lang.ltAt,
+      Int64.lt_iff_toInt_lt]
     constructor
-    · rintro ⟨u', ⟨rfl, h1, h2⟩, v, rfl, rfl, h3, h4⟩
-      rw [hstep u h1] at h3 h4 ⊢
-      split_ifs at h3 h4 ⊢ <;> omega
+    · rintro ⟨⟨u', ⟨rfl, h1, h2⟩, v, rfl, rfl, h3, h4⟩, -, -, hlt⟩
+      rw [hs] at h3 h4 hlt ⊢
+      split_ifs at h3 h4 hlt ⊢ <;> omega
     · rintro ⟨h1, h2, h3⟩
       have hv : Rel.Kernel.Ew.intStep Rel.Kernel.Ew.add Alg.nul u 1 = w := by
-        apply Int64.toInt_inj.1; rw [hstep u h1]; split_ifs <;> omega
-      exact ⟨u, ⟨rfl, h1, by omega⟩, w, hv.symm, rfl, by omega, by omega⟩
+        apply Int64.toInt_inj.1; rw [hs]; split_ifs <;> omega
+      exact ⟨⟨u, ⟨rfl, h1, by omega⟩, w, hv.symm, rfl, by omega, by omega⟩, ⟨u, rfl, h1, by omega⟩,
+        ⟨w, rfl, by omega, by omega⟩, by omega⟩
   funext xs w; apply propext
   simp only [length, foldL]
   rw [Rel.Lang.foldDen_iff]
@@ -200,7 +204,7 @@ theorem Prim.den_loopRow_def {X Y : Obj} (T : X × Y ⟶ X) :
         obtain ⟨p, hp, hsucc⟩ := hs t (by omega)
         simp only [π₁, Core.Rel.graph] at hp
         subst hp
-        obtain ⟨-, h2, h3⟩ := (step _ _).1 hsucc
+        obtain ⟨-, h2, h3⟩ := (step _ _ (by rw [(ih (by omega)).1]; omega)).1 hsucc
         rw [(ih (by omega)).1] at h2 h3
         exact ⟨by rw [h3]; push_cast; rfl, fun _ => by omega⟩
     obtain ⟨k1, k2⟩ := key _ le_rfl
@@ -218,7 +222,19 @@ theorem Prim.den_loopRow_def {X Y : Obj} (T : X × Y ⟶ X) :
     · simp only [List.getElem_map, List.getElem_range]
       have ht0 : (Int64.ofNat t).toInt = t := Int64.toInt_ofNat_of_lt (by omega)
       have ht1 : (Int64.ofNat (t + 1)).toInt = t + 1 := Int64.toInt_ofNat_of_lt (by omega)
-      exact ⟨Int64.ofNat t, rfl, (step _ _).2 ⟨by omega, by omega, by rw [ht0, ht1]; push_cast; rfl⟩⟩
+      exact ⟨Int64.ofNat t, rfl, (step _ _ (by omega)).2 ⟨by omega, by omega, by rw [ht0, ht1]; push_cast; rfl⟩⟩
+
+/-- `length 𝟙` is the row `length`: `length_range` at the universe of every word. -/
+@[rel] theorem length_id {E : Obj} : (length 𝟙 : E.L ⟶ Obj.long) = Row.length := by
+  have h : (range (-9223372036854775808) 9223372036854775807 : Obj.long ⟶ Obj.long) = 𝟙 := by
+    funext a b; apply propext
+    have := Int64.toInt_lt a; have := Int64.le_toInt a
+    simp only [range, Core.Rel.corefl]
+    constructor
+    · rintro ⟨rfl, -⟩; rfl
+    · rintro rfl; exact ⟨rfl, by omega, by omega⟩
+  have e := length_range (E := E) (-9223372036854775808) 9223372036854775807 (by decide) (by decide)
+  rwa [h, Relation.comp_eq] at e
 
 
 /-- `τ ≜ Λ(𝟙)` of an element is its singleton set, the row's `[a]` read as a set: the definition is on `P(A)`, the row

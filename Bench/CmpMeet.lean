@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameCalc.Compile public meta import Rel.Programs.FrameCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! `Rel.Lang.TestCmpMeet`'s `R0` at 10⁵ rows: `P` the positions 0…99999, `R0` each position to its successor
