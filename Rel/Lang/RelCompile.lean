@@ -892,6 +892,8 @@ meta structure Ctx where
   srcs : NameMap Src
   /-- the laws `Prim.den r A B ss = D …` of the environment, keyed by the head constant of `D …` -/
   leaves : NameMap (List Name)
+  /-- inside a family's body, which is lifted over its index (`Tm.famBody`) -/
+  fam : Bool := false
   /-- the program's literal readers: its declared elements (`tup`) and objects (`litCol`) -/
   ps : Parts
   /-- the program's objects as its elaborator reads them, read again at the first literal (`Expand.reread`) -/
@@ -913,6 +915,22 @@ meta def Ctx.prem (c : Ctx) (n : Name) (fixed : Array Lean.Expr) (e sub : Lean.E
   | some j => c.calls.set (a.modify j fun r => { r with ms := r.ms.push m.mvarId! })
   | none => c.calls.set (a.push ⟨n, fixed, e, sub, #[m.mvarId!]⟩)
   return m
+
+/-- The row laws that read `e`, a word `h` at its arguments. In a family's body a word whose arguments read the family's
+    parts or a binder keeps its row only where the row commutes with keying (`Prim.keyLift`: `star`, `dom`, `ran`), as it
+    then runs keyed as one row (`Tm.liftRow`); any other is read by its definition, whose nodes lift where its row
+    (`pull`) has none. A closed use is the constant family of its row (`Tm.const`), a head that is no word its laws. -/
+meta def Ctx.laws (c : Ctx) (h : Name) (e : Lean.Expr) : MetaM (List Name) := do
+  let ls := (c.leaves.find? h).getD []
+  let env ← getEnv
+  let word := isRel env h ||
+    (relModExt.getState env).contains (((env.getModuleIdxFor? h).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule)
+  let opens := c.binds.map (·.2.2.2.2)
+  unless c.fam && word && e.hasAnyFVar (fun x => c.base.containsFVar x && !c.δ.containsFVar x || opens.contains (.fvar x)) do return ls
+  ls.filterM fun t => do
+    let some (_, l, _) := (← forallMetaTelescope (← inferType (← mkConstWithFreshMVarLevels t))).2.2.eq? | return false
+    let (``Prim.den, #[r, _, _, _]) := l.getAppFnArgs | return false
+    return (← evalWhnf (mkApp (mkConst ``Prim.keyLift) r)).isConstOf ``Bool.true
 
 /-- The table `T` of the calls `t` reads, each entry followed by its callee's own table and a family's by the calls its
     body reads, and `Tab δ T` from their premises. -/
@@ -1239,7 +1257,7 @@ where
           return { s := o.s, p := some (← match o.p with | none => pure law | some q => mkEqTrans q law) }
     if h == ``Relation.Comp then if let a :: b :: List.nil := ex then return ← do
       -- a row whose meaning is a composition (`setify ≫ est Q`, the list row `est`) is read whole, before the split
-      if c.leaves.contains h then
+      unless (← c.laws h e).isEmpty do
         let st ← saveState
         -- only a miss falls through: a law that matched and failed below fails here too, else each level reads twice
         let miss ← IO.mkRef false
@@ -1384,7 +1402,7 @@ where
     if h == ``Rel.Prog.fam then if let some G := as.back? then return ← fam c e G A B fail
     -- a row law before a compiled definition's body (`est` by `estSet`): the row is the word's kernel; a word no law reads
     -- at these objects is read by its definition below
-    if c.leaves.contains h then
+    unless (← c.laws h e).isEmpty do
       let st ← saveState
       let miss ← IO.mkRef false
       try return ← leaf c e A B (fun m => do miss.set true; fail m) catch ex =>
@@ -1452,7 +1470,8 @@ where
   /-- A row: the law `Prim.den r A B ss = D …` whose right side is `e`, its arguments `ss` read as `arg` nodes. -/
   leaf (c : Ctx) (e A B : Lean.Expr) (fail : ∀ {α : Type}, MessageData → MetaM α) (keyed := false) : MetaM Out := do
     let h := e.getAppFn.constName?.getD .anonymous
-    for t in (if h.isAnonymous then [] else (c.leaves.find? h).getD []) ++ (if keyed then [] else (c.leaves.find? .anonymous).getD []) do
+    let own ← if h.isAnonymous then pure [] else c.laws h e
+    for t in own ++ (if keyed then [] else (c.leaves.find? .anonymous).getD []) do
       let st ← saveState
       let k ← mkConstWithFreshMVarLevels t
       let (ms, _, ty) ← forallMetaTelescope (← inferType k)
@@ -1572,17 +1591,16 @@ where
       let φ ← parts c i ρb ps (b.instantiate1 i)
       if φ.containsFVar i.fvarId! then fail m!"the key {x} is used other than in a fibre `fib F {x}` or an own definition"
       -- `φ` reads its parts at `ρb` alone: each a slot of `ρb` (`base`), no binder around, new binders past the parts
-      let read (c' : Ctx) : MetaM (Out × Lean.Expr × Option (Lean.Expr × Lean.Expr × Lean.Expr)) := do
-        let o ← go { c' with ρ := ρb, base := ρb, binds := [], next := (← ps.get).size, memo := ← IO.mkRef {} } φ X Y
-        let t ← instantiateMVars o.s
-        -- planned, then lifted (`Tm.famBody`), against the table of the calls it reads: whether it has a lift decided by
-        -- compiled code (over free objects by the kernel), then once by the kernel, on `t` itself wherever `t` lifts
-        let (T, hT) ← c.table t
-        let some? := mkApp2 (mkConst ``Bool.or) (tm ``Tm.lifts #[I, X, Y, t]) (tm ``Tm.lifts #[I, X, Y, tm ``Tm.famPlan #[T, X, Y, t]])
-        unless ← decideTrue some? do return (o, t, none)
-        let (ty, pv) := (← mkEq some? (mkConst ``Bool.true), mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true))
-        -- over free objects the kernel decided it (`decideTrue`): the proof in place
-        if some?.hasFVar then return (o, t, some (T, hT, ← mkExpectedTypeHint pv ty))
+      let o ← go { c with fam := true, ρ := ρb, base := ρb, binds := [], next := (← ps.get).size, memo := ← IO.mkRef {} } φ X Y
+      let t ← instantiateMVars o.s
+      -- planned, then lifted (`Tm.famBody`), against the table of the calls it reads: whether it has a lift decided by
+      -- compiled code (over free objects by the kernel), then once by the kernel, on `t` itself wherever `t` lifts
+      let (T, hT) ← c.table t
+      let some? := mkApp2 (mkConst ``Bool.or) (tm ``Tm.lifts #[I, X, Y, t]) (tm ``Tm.lifts #[I, X, Y, tm ``Tm.famPlan #[T, X, Y, t]])
+      unless ← decideTrue some? do fail m!"its body {t} has a node with no lift to a family (`Tm.lifts`)"
+      let (ty, pv) := (← mkEq some? (mkConst ``Bool.true), mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true))
+      -- over free objects the kernel decided it (`decideTrue`): the proof in place
+      let h ← if some?.hasFVar then mkExpectedTypeHint pv ty else do
         -- closed, its own theorem, checked once; the kernel's refusal where the compiled code computes `true` is no
         -- verdict on the candidate but a function on its path it cannot run (`partial`, well-founded): named
         let nm ← mkAuxDeclName (kind := `_lifts)
@@ -1599,29 +1617,7 @@ where
             | _, _ => cur := w; break
           fail m!"the kernel does not reduce `Tm.lifts` of this family's body, which the compiled code computes `true`: \
             it stops at `{cur.getAppFn}`, which it cannot unfold (`partial`, well-founded or opaque); make it structural"
-        return (o, t, some (T, hT, mkConst nm))
-      let st ← saveState
-      let n0 := (← c.calls.get).size
-      -- a word read as its row that does not commute with keying (`pull`) has no lift: read the words by their definitions
-      let (o, t, l?) ← match ← read c with
-        | r@(_, _, some _) => pure r
-        | _ => do
-          st.restore
-          c.calls.modify (·.extract 0 n0)
-          let env ← getEnv
-          let word (h : Name) : Bool := !h.isAnonymous && (isRel env h ||
-            (relModExt.getState env).contains (((env.getModuleIdxFor? h).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule))
-          -- a row that commutes with keying (`Prim.keyLift`: `star`, `dom`, `ran`) keeps its law: lifted, it runs keyed
-          -- as one row (`Tm.liftRow`), where its definition (`R∗`'s `μ`) would run whole
-          let keyLaw (t : Name) : MetaM Bool := do
-            let some (_, l, _) := (← forallMetaTelescope (← inferType (← mkConstWithFreshMVarLevels t))).2.2.eq? | return false
-            unless l.isAppOfArity ``Prim.den 4 do return false
-            return (← evalWhnf (mkApp (mkConst ``Prim.keyLift) l.getAppArgs[0]!)).isConstOf ``Bool.true
-          let leaves ← c.leaves.toList.foldlM (init := {}) fun m (h, ls) => do
-            if word h then do let ks ← ls.filterM keyLaw; return if ks.isEmpty then m else m.insert h ks
-            else return m.insert h ls
-          read { c with leaves }
-      let some (T, hT, h) := l? | fail m!"its body {t} has a node with no lift to a family (`Tm.lifts`)"
+        pure (mkConst nm)
       let l := tm ``Tm.famBody #[T, I, X, Y, t, h]
       -- each part as a family at the outer valuation, and `(fun a b => T i (a, b)) = part`, its fibre at `i`
       let at_ (U V : Lean.Expr) : MetaM Lean.Expr := do
