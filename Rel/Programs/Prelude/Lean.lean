@@ -269,9 +269,10 @@ def subseq : A.L ⟶ A.L := ⦇nil, snoc ⊔ π₁⦈
 def tails : A.L ⟶ A.L.L := ⦇nil ≫ Λ 𝟙 ≫ elems, ⟨⟨π₁, π₂ ≫ «at» 0⟩ ≫ cons, π₂⟩ ≫ cons⦈ʳ
 /-- B&dM p.66 ⦇[nil, p outl → cons, outr]⦈ -/
 def filter (p : A ⟶ A) : A.L ⟶ A.L := ⦇nil, dom (π₂ ≫ p) ≫ snoc ⊔ (𝟙 - dom (π₂ ≫ p)) ≫ π₁⦈
-/-- q's `catMaybes` (owner decision O, an aggregate skips the null): the elements `plus` keeps beside 0, so the null
-    is dropped and every value kept, with no null constant named -/
-def catMaybes [OfNat B.El 0] : B.L ⟶ B.L := filter (dom (⟨𝟙, (⊤ : B ⟶ Obj.one) ≫ ({((), 0)} : Obj.one ⟶ B)⟩ ≫ plus))
+/-- the values no null (owner decision O): those `plus` keeps beside 0, so no null constant is named -/
+def nonNull [OfNat B.El 0] : B ⟶ B := dom (⟨𝟙, (⊤ : B ⟶ Obj.one) ≫ ({((), 0)} : Obj.one ⟶ B)⟩ ≫ plus)
+/-- q's `catMaybes` (an aggregate skips the null): the elements `nonNull` keeps -/
+def catMaybes [OfNat B.El 0] : B.L ⟶ B.L := filter nonNull
 /-- the sum of a list: the fold from 0 adding each element, the null skipped -/
 def sum [OfNat B.El 0] : B.L ⟶ B := catMaybes ≫ ⦇{((), 0)}, plus⦈
 /-- B&dM p.174 (7.39) ⦇[nil, p outl → cons, nil]⦈ -/

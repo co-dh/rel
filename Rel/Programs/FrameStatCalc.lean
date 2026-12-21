@@ -22,26 +22,28 @@ abbrev F : Obj := .atom .f64
 variable {B C D : Obj}
 
 /-- The mean, on the array of a column's values (`summarize(L(c) ≫ avg, c)`, `aggregate(a, L(x ≫ c) ≫ avg, x)`). -/
-def avg (U : Obj.long ⟶ Obj.long) : C.L ⟶ F := L (Row.«$» : C ⟶ F) ≫ ⟨sum, length U ≫ (Row.«$» : Obj.long ⟶ F)⟩ ≫ Row.divide
-/-- The population covariance: mean of the products less the product of the means. -/
-def cov (U : Obj.long ⟶ Obj.long) : (C × C).L ⟶ F :=
-  L ⟨π₁ ≫ (Row.«$» : C ⟶ F), π₂ ≫ (Row.«$» : C ⟶ F)⟩ ≫
+def avg [OfNat C.El 0] (U : Obj.long ⟶ Obj.long) : C.L ⟶ F := catMaybes ≫ L (Row.«$» : C ⟶ F) ≫ ⟨sum, length U ≫ (Row.«$» : Obj.long ⟶ F)⟩ ≫ Row.divide
+/-- The pairs neither side of which is null. -/
+def nonNullPair [OfNat C.El 0] : C × C ⟶ C × C := dom (π₁ ≫ nonNull) ≫ dom (π₂ ≫ nonNull)
+/-- The population covariance: mean of the products less the product of the means, a pair holding a null dropped. -/
+def cov [OfNat C.El 0] (U : Obj.long ⟶ Obj.long) : (C × C).L ⟶ F :=
+  filter nonNullPair ≫ L ⟨π₁ ≫ (Row.«$» : C ⟶ F), π₂ ≫ (Row.«$» : C ⟶ F)⟩ ≫
     ⟨L Row.times ≫ (avg U : F.L ⟶ F), ⟨L π₁ ≫ (avg U : F.L ⟶ F), L π₂ ≫ (avg U : F.L ⟶ F)⟩ ≫ Row.times⟩ ≫ minus
 /-- The sample covariance, scaled by `n/(n−1)`; none at one row (`n/0` times `0` is NaN, no row). -/
-def scov (U : Obj.long ⟶ Obj.long) : (C × C).L ⟶ F :=
-  ⟨cov U, ⟨length U ≫ (Row.«$» : Obj.long ⟶ F),
+def scov [OfNat C.El 0] (U : Obj.long ⟶ Obj.long) : (C × C).L ⟶ F :=
+  filter nonNullPair ≫ ⟨cov U, ⟨length U ≫ (Row.«$» : Obj.long ⟶ F),
     ⟨length U, (⊤ : (C × C).L ⟶ Obj.one) ≫ {((), 1)}⟩ ≫ minus ≫ (Row.«$» : Obj.long ⟶ F)⟩ ≫ Row.divide⟩ ≫
     Row.times
-def var (U : Obj.long ⟶ Obj.long) : C.L ⟶ F := L ⟨𝟙, 𝟙⟩ ≫ cov U
-def svar (U : Obj.long ⟶ Obj.long) : C.L ⟶ F := L ⟨𝟙, 𝟙⟩ ≫ scov U
-def dev (U : Obj.long ⟶ Obj.long) : C.L ⟶ F := (var U : C.L ⟶ F) ≫ (Row.sqrt : F ⟶ F)
-def sdev (U : Obj.long ⟶ Obj.long) : C.L ⟶ F := (svar U : C.L ⟶ F) ≫ (Row.sqrt : F ⟶ F)
+def var [OfNat C.El 0] (U : Obj.long ⟶ Obj.long) : C.L ⟶ F := L ⟨𝟙, 𝟙⟩ ≫ cov U
+def svar [OfNat C.El 0] (U : Obj.long ⟶ Obj.long) : C.L ⟶ F := L ⟨𝟙, 𝟙⟩ ≫ scov U
+def dev [OfNat C.El 0] (U : Obj.long ⟶ Obj.long) : C.L ⟶ F := (var U : C.L ⟶ F) ≫ (Row.sqrt : F ⟶ F)
+def sdev [OfNat C.El 0] (U : Obj.long ⟶ Obj.long) : C.L ⟶ F := (svar U : C.L ⟶ F) ≫ (Row.sqrt : F ⟶ F)
 /-- q's `cor` (the prelude's `cor` is the coreflexive of a relation's pairs). -/
-def corr (U : Obj.long ⟶ Obj.long) : (C × C).L ⟶ F :=
+def corr [OfNat C.El 0] (U : Obj.long ⟶ Obj.long) : (C × C).L ⟶ F :=
   ⟨cov U, ⟨L π₁ ≫ dev U, L π₂ ≫ dev U⟩ ≫ Row.times⟩ ≫ Row.divide
 /-- Population skewness (DataHaskell's `skewness'`, m3/m2^1.5): m3 = E[x³] − μ(3σ² + μ²), each value cast before it
     is cubed. -/
-def skewness (U : Obj.long ⟶ Obj.long) : C.L ⟶ F :=
+def skewness [OfNat C.El 0] (U : Obj.long ⟶ Obj.long) : C.L ⟶ F :=
   ⟨⟨L ((Row.«$» : C ⟶ F) ≫ ⟨⟨𝟙, 𝟙⟩ ≫ Row.times, 𝟙⟩ ≫ Row.times) ≫ (avg U : F.L ⟶ F),
       ⟨avg U, ⟨⟨var U, ⟨var U, var U⟩ ≫ plus⟩ ≫ plus, ⟨avg U, avg U⟩ ≫ Row.times⟩ ≫ plus⟩ ≫ Row.times⟩ ≫ minus,
     ⟨var U, dev U⟩ ≫ Row.times⟩ ≫ Row.divide
@@ -63,17 +65,17 @@ def quantile (U : Obj.long ⟶ Obj.long) (p : Obj.one ⟶ F) (c : Obj.long ⟶ C
 def genericPercentile (U : Obj.long ⟶ Obj.long) (p : Obj.one ⟶ F) (c : Obj.long ⟶ C) : Obj.one ⟶ C :=
   quantilePos U p c ≫ (Row.floor : F ⟶ Obj.long) ≫ Row.dom c ≫ sortBy U 𝟙 c
 /-- Per row `(x − mean)/std`, the sample std (n − 1); none at one row. -/
-def zScore (U : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ C) : Obj.long ⟶ F :=
+def zScore [OfNat C.El 0] (U : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ C) : Obj.long ⟶ F :=
   ⟨⟨c ≫ (Row.«$» : C ⟶ F), (⊤ : Obj.long ⟶ Obj.one) ≫ summarize (L c ≫ avg U) c⟩ ≫ minus,
     (⊤ : Obj.long ⟶ Obj.one) ≫ summarize (L c ≫ sdev U) c⟩ ≫ Row.divide
 def valueProportions (U : Obj.long ⟶ Obj.long) (a : B ⟶ C) (x : Obj.long ⟶ B) : Obj.long ⟶ C × F :=
   valueCounts U a x ≫
     ⟨π₁, ⟨π₂ ≫ (Row.«$» : Obj.long ⟶ F), (⊤ : C × Obj.long ⟶ Obj.one) ≫ count U x ≫ (Row.«$» : Obj.long ⟶ F)⟩ ≫ Row.divide⟩
-/-- count, mean, std (pandas: the sample one, null at one row), min, max of a column. -/
-def describe (U : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ C) :
+/-- count, mean, std (pandas: the sample one, null at one row), min, max of a column, each but count skipping the null. -/
+def describe [OfNat C.El 0] (U : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ C) :
     Obj.one ⟶ Obj.long × (F × ((Obj.one + F) × (C × C))) :=
-  ⟨count U c, ⟨summarize (L c ≫ avg U) c, ⟨tot (summarize (L c ≫ sdev U) c),
-    ⟨summarize (L c ≫ Λ «∋» ≫ elems ≫ «at» 0) c, summarize (L c ≫ Λ «∋» ≫ elems ≫ last) c⟩⟩⟩⟩
+  ⟨summarize (L c ≫ catMaybes ≫ length U) c, ⟨summarize (L c ≫ avg U) c, ⟨tot (summarize (L c ≫ sdev U) c),
+    ⟨summarize (L c ≫ catMaybes ≫ Λ «∋» ≫ elems ≫ «at» 0) c, summarize (L c ≫ catMaybes ≫ Λ «∋» ≫ elems ≫ last) c⟩⟩⟩⟩
 /-- The days from `b` to `a`, at any date object `D`: each date read as its day count. -/
 def daysBetween (a b : Obj.long ⟶ D) : Obj.long ⟶ Obj.long := ⟨a ≫ (Row.«$» : D ⟶ Obj.long), b ≫ (Row.«$» : D ⟶ Obj.long)⟩ ≫ minus
 

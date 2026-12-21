@@ -252,8 +252,24 @@ theorem sumDen_fold {t : QAtomicType} (hf : t ∉ sumRow.native) :
     sumDen t = catDen t ≫ foldDen (E := .atom t) (V := .atom t) (fun _ b => b = QAtomicType.ofBits t 0) (stepAt t Ew.add) := by
   cases t <;> first | rfl | exact absurd (by decide) hf
 
-/-- `catDen` at `i64` drops exactly the null: `plus` beside `0` answers every other word. -/
+/-- `catDen` at `i64` drops exactly the null word `-2^63`. -/
 theorem catDen_long (xs ys : List Int64) : catDen .i64 xs ys ↔ ys = xs.filter (· ≠ Alg.nul) := by
+  have e : ∀ x : Int64, nulAt .i64 x = decide (x = Alg.nul) := fun x => by
+    have hx1 := Int64.le_toInt x; have hnul : Alg.nul.toInt = -2 ^ 63 := by decide
+    have hc : x = Alg.nul ↔ x.toInt = -2 ^ 63 := ⟨fun h => h ▸ hnul, fun h => Int64.toInt_inj.1 (h.trans hnul.symm)⟩
+    simp only [nulAt, QAtomicType.value, show QAtomicType.i64.storeFmt? = some (.int true 64) from rfl]
+    by_cases h : x = Alg.nul
+    · simp [h, QAtomicType.NumFmt.lo]; decide
+    · have := hc.not.1 h
+      have hl : (QAtomicType.NumFmt.int true 64).lo ≤ QAtomicType.i64.num x := by
+        simp [QAtomicType.NumFmt.lo, QAtomicType.num]; omega
+      rw [if_pos hl]; simp [h]
+  simp only [catDen, Core.Rel.graph, e]; simp
+
+/-- **`catDen` at `i64` is `filter(dom(⟨𝟙, ⊤ 0⟩ plus))`**, the prelude's `catMaybes`: `plus` beside `0` answers every
+    word but the null. -/
+theorem catDen_plus : catDen .i64 = graph fun xs => xs.filter fun x =>
+    @decide (inDom (rpair (𝟙 _) (graph fun _ => QAtomicType.ofBits .i64 0) ≫ stepAt .i64 Ew.add) x) (Classical.propDecidable _) := by
   have e : ∀ x : Int64, (∃ w, stepAt .i64 Ew.add (x, QAtomicType.ofBits .i64 0) w) ↔ x ≠ Alg.nul := fun x => by
     have h0 : QAtomicType.ofBits .i64 0 = (0 : Int64) := rfl
     have hx1 := Int64.le_toInt x; have hnul : Alg.nul.toInt = -2 ^ 63 := by decide
@@ -267,7 +283,7 @@ theorem catDen_long (xs ys : List Int64) : catDen .i64 xs ys ↔ ys = xs.filter 
     ⟨fun ⟨w, ⟨a, b⟩, ⟨ha, hb⟩, h⟩ => by
       obtain rfl : x = a := ha; simp only [Core.Rel.graph] at hb; subst hb; exact (e x).1 ⟨w, h⟩,
      fun h => let ⟨w, hw⟩ := (e x).2 h; ⟨w, (x, QAtomicType.ofBits .i64 0), ⟨rfl, rfl⟩, hw⟩⟩
-  simp only [catDen, Core.Rel.graph, e']
+  funext xs ys; apply propext; rw [catDen_long]; simp only [Core.Rel.graph, e']
 
 /-- `sum` at `i64` is the fold of `stepDen add` from `0` over the values, the null skipped (owner decision O). -/
 theorem sumDen_long_iff (xs : List Int64) (w : Int64) : sumDen .i64 xs w ↔

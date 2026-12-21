@@ -73,4 +73,22 @@ error: #rel_compile: `Rel.Lang.TestSums.sovn`: rel_program Rel.Lang.TestSums.pro
 -- key 0: 3, 3+4, 7+5; key 1: −2, −2+6, 4+9 at positions 2, 8, 9
 #guard (prog.s.map (·.toList.isPerm [((0, 0), 3), ((0, 1), 7), ((0, 3), 12), ((1, 2), -2), ((1, 8), 4), ((1, 9), 13)])).toOption == some true
 
+-- f64 and f32 (owner decision O): a NaN (q's `0n`) is skipped and `±∞` kept. Key 0: 1, 1 (the NaN skipped), 1+2; key 1
+-- a NaN first: 0, then +∞; key 2: +∞, then +∞ + −∞ has no image, so its row drops
+
+-- f64 and f32 (owner decision O): a NaN (q's `0n`) is skipped and `±∞` kept. Key 0: 1, 1 (the NaN skipped), 1+2; key 1
+-- a NaN first: 0, then +∞; key 2: +∞, then +∞ + −∞ has no image, so its row drops
+#guard (show Except String (List ((Int64 × Int64) × UInt64)) from do
+  let x := Arr.ofFn .f64 7 ([0x3ff0000000000000, 0x7ff8000000000000, 0x4000000000000000, 0xfff8000000000000,
+    0x7ff0000000000000, 0x7ff0000000000000, 0xfff0000000000000].getD · 0) ⟨by decide, by decide⟩
+  let T : Tab (.prod .long .long) (.atom .f64) := ⟨7, (Alg.col [0, 0, 0, 1, 1, 2, 2], Alg.col [0, 1, 2, 0, 1, 0, 1]), x⟩
+  pure (← Tab.sums T).toList).toOption == some [((0, 0), 0x3ff0000000000000), ((0, 1), 0x3ff0000000000000),
+    ((0, 2), 0x4008000000000000), ((1, 0), 0), ((1, 1), 0x7ff0000000000000), ((2, 0), 0x7ff0000000000000)]
+#guard (show Except String (List ((Int64 × Int64) × UInt32)) from do
+  let x := Arr.ofFn .f32 7 ([0x3f800000, 0x7fc00000, 0x40000000, 0xffc00000, 0x7f800000, 0x7f800000, 0xff800000].getD · 0)
+    ⟨by decide, by decide⟩
+  let T : Tab (.prod .long .long) (.atom .f32) := ⟨7, (Alg.col [0, 0, 0, 1, 1, 2, 2], Alg.col [0, 1, 2, 0, 1, 0, 1]), x⟩
+  pure (← Tab.sums T).toList).toOption == some [((0, 0), 0x3f800000), ((0, 1), 0x3f800000), ((0, 2), 0x40400000),
+    ((1, 0), 0), ((1, 1), 0x7f800000), ((2, 0), 0x7f800000)]
+
 end Rel.Lang.TestSums

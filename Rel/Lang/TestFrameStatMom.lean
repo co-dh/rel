@@ -53,6 +53,16 @@ def ds : Obj.one ⟶ Obj.long × (F × ((Obj.one + F) × (Obj.long × Obj.long))
 -- A at 0 2 3, B at 1: 3/4, 1/4
 def k : Obj.long ⟶ K := {(0, K.A), (1, K.B), (2, K.A), (3, K.A)}
 def vp : Obj.long ⟶ K × F := valueProportions (𝟙 : Obj.long ⟶ Obj.long) 𝟙 k
+-- a null skipped (owner decision O): 1 0N 3 has count 2, mean 2, var 1, sample std √2, min 1, max 3; a pair holding it dropped from cov
+def tn : Obj.long ⟶ Obj.long := {(0, 1), (1, -9223372036854775808), (2, 3)}
+def bn : Obj.long ⟶ Obj.long := {(0, 3), (1, 5), (2, 7)}
+def avn : Obj.one ⟶ F := summarize (L tn ≫ avg (𝟙 : Obj.long ⟶ Obj.long)) tn
+def vrn : Obj.one ⟶ F := summarize (L tn ≫ var (𝟙 : Obj.long ⟶ Obj.long)) tn
+def cvn : Obj.one ⟶ F := summarize (L ⟨tn, bn⟩ ≫ cov (𝟙 : Obj.long ⟶ Obj.long)) tn
+def dsn : Obj.one ⟶ Obj.long × (F × ((Obj.one + F) × (Obj.long × Obj.long))) := describe (𝟙 : Obj.long ⟶ Obj.long) tn
+-- all null: no mean (0/0), no min
+def an : Obj.long ⟶ Obj.long := {(0, -9223372036854775808)}
+def avA : Obj.one ⟶ F := summarize (L an ≫ avg (𝟙 : Obj.long ⟶ Obj.long)) an
 
 #rel_compile prog
 
@@ -78,6 +88,11 @@ def vp : Obj.long ⟶ K × F := valueProportions (𝟙 : Obj.long ⟶ Obj.long) 
 #guard (prog.z0.map Tab.toList).toOption == some []
 #guard (prog.ds.map Tab.toList).toOption == some [((), (3, (4.0, (.inr 3.0, (1, 7)))))]
 #guard (prog.vp.map Tab.toList).toOption == some [(0, (K.A, 0.75)), (1, (K.B, 0.25))]
+#guard (prog.avn.map Tab.toList).toOption == some [((), 2.0)]
+#guard (prog.vrn.map Tab.toList).toOption == some [((), 1.0)]
+#guard (prog.cvn.map Tab.toList).toOption == some [((), 2.0)]
+#guard (prog.dsn.map Tab.toList).toOption == some [((), (2, (2.0, (.inr 1.4142135623730951, (1, 3)))))]
+#guard (prog.avA.map Tab.toList).toOption == some []
 
 end Mom
 

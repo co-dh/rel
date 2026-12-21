@@ -556,7 +556,7 @@ theorem filter_row (p : A ⟶ A) : (filter p : A.L ⟶ A.L) = Row.filter p := by
 
 /-- `catMaybes` at `long` is `catDen`: `plus` beside `0` is defined off the null alone. -/
 theorem catMaybes_long : (catMaybes : Obj.long.L ⟶ Obj.long.L) = Lang.catDen .i64 := by
-  unfold catMaybes Lang.catDen; rw [filter_row]; simp only [rel_den, rel_hom]
+  rw [Lang.catDen_plus]; unfold catMaybes nonNull; rw [filter_row]; simp only [rel_den, rel_hom]
   congr; funext _; congr; funext x; refine decide_eq_decide.2 ?_
   constructor
   · rintro ⟨b, -, c, ⟨⟨u, v⟩, ⟨rfl, _, _, hv⟩, hs⟩, -⟩; cases hv; exact ⟨c, (_, (0 : Int64)), ⟨rfl, rfl⟩, hs⟩

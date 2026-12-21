@@ -116,12 +116,18 @@ def diag (q : Tab k k → Except String (Tab k k)) (D : Tab k k) : Except String
 /-- **`R ⊑ S`**: `R − S` has no row. -/
 def le (R S : Tab k v) : Except String Bool := (fun D => D.n == 0) <$> diff R S
 
-/-- **The float sum within segments** (`Lang.sumDen` at the float atom `u`): one segmented `kscan .fadd` from the
-seed `z` (`+0`), each word of `v` widened to `f64` on load (`widen u`) and each answer rounded to `u` on store
-(`Op.fto u`), so the carry is the unrounded `f64` prefix sum and each row holds it rounded once; a row is bad (`1`)
+/-- **The float sum within segments** (`Lang.sumDen` at the float atom `u`): each word of `v` widened to `f64` (`widen u`),
+a NaN (the null) read as `-0`; one segmented `kscan .fadd` of those words from the seed `z` (`+0`), each answer rounded
+to `u` on store (`Op.fto u`), so the carry is the unrounded `f64` prefix sum and each row holds it rounded once; a row is bad (`1`)
 where that rounding is `2^63` (a NaN). -/
 def sumTailF (u : QAtomicType) (n : USize) (seg z v : Enc) : Except String (Arr u n × Enc) := do
-  let W ← scanArr .fadd false u u n seg [(n, z), (n, v)] (widen u) [(.fto u, 0)]
+  -- each NaN (q's `0n`, `Lang.nulAt`) of the widened words `x` read as `-0`, `fadd`'s identity (owner decision O):
+  -- `x·(m xor 1) | m·2^63`, `m` `1` exactly at a NaN; the seed `z` is the `f64` word `+0`, read as stored
+  let x ← colMap .last n v v .i64 u (widen u)
+  let m ← colMap .first n x x .i64 .i64 [] [(.and, 0x7fffffffffffffff), (.lt, 0x7ff0000000000000)]
+  let y ← colMap .or n (← colMap .mul n x (← colMap .first n m m .i64 .i64 [] [(.not, 0)]))
+    (← colMap .first n m m .i64 .i64 [] [(.mul, 0x8000000000000000)])
+  let W ← scanArr .fadd false .i64 u n seg [(n, z), (n, y)] [] [(.fto u, 0)]
   pure (W, ← colMap .first n W.enc W.enc .i64 .i64 [] [(.eq, 0x8000000000000000)])
 
 /-- The error `msg x i` at the first row of `X` flagged `1` in `f` (row `i` of the flagged rows `x`; `Tab.keep` keeps
