@@ -65,25 +65,23 @@ def leafV : K ⟶ N + (N.tipTree × N.tipTree) := {(0, 3)} ≫ inl
 #guard (do pure ((← prog.leaf.map Tab.toList) == (← prog.leafV.map Tab.toList))).toOption == some true
 
 -- `cmapOf?` refuses a map that is not `𝟙` at an `X` place
-#guard (Tm.cmapOf? .long (.X 0) (.X 0) Tm.zero).isNone
+#guard (Tm.cmapOf? .long [] rfl (.X 0) (.X 0) Tm.zero).isNone
 
--- R4: the run path, read off the re-read terms `Tm.gen` runs (`Tm.peel` through the calls of the own defs): `⦇h⦈` is
--- the call of `Laws/Tree`'s `foldTip` given `h` (`arg`), its body a hylo that `Tm.cataOf?` matches at 2 `X` places,
--- so `s2` runs `GenK.cata` (`treeMapOf?` needs `h` in the body, so a `⦇h⦈` type functor never runs `GenK.treeMap`)
+-- R4: the run path, read off the re-read terms `Tm.gen` runs: `⦇h⦈` is `Laws/Tree`'s `foldTip` given `h`, built as
+-- its expansion (the re-read makes no call), a hylo that `Tm.cataOf?` matches at 2 `X` places, so `s2` runs
+-- `GenK.cata` (`treeMapOf?` needs `h` in the body, so a `⦇h⦈` type functor never runs `GenK.treeMap`)
 run_meta do
   match ← Expand.reread `Rel.Lang.Test.fixTree.prog (check := false) with
   | .error e => throwError "re-reading prog: {e}"
-  | .ok (ds, _, _, _, _, _, _) => match ds.lookup "s2" with
-    | some ⟨_, _, t⟩ => match Tm.peel t with
-      | PSigma.mk (Lang.Tm.comp _ y) _ => match Tm.peel y with
-        | PSigma.mk (Lang.Tm.arg f _) _ => match Tm.peel f with
-          | PSigma.mk (Lang.Tm.call _ `foldTip _ _ b) _ => match Tm.peel b with
-            | PSigma.mk (Lang.Tm.hylo k _ b) _ => match Tm.cataOf? k _ _ b with
-              | some ⟨F, _, _⟩ => unless F.places = 2 do throwError "s2: {F.places} X places, not 2"
-              | none => throwError "s2: Tm.cataOf? is none"
-            | PSigma.mk b _ => throwError "s2: foldTip's body is no hylo (Tm constructor {b.ctorIdx})"
-          | PSigma.mk f _ => throwError "s2: no call of foldTip (Tm constructor {f.ctorIdx})"
-        | PSigma.mk y _ => throwError "s2: its right factor is no `arg` (Tm constructor {y.ctorIdx})"
+  | .ok (ds, _, _, _, _, _, _, _, _, _, D) => match hw : D.wf with
+  | false => throwError "re-reading prog: {Defs.wfErr D}"
+  | true => match ds.lookup "s2" with
+    | some ⟨_, _, t⟩ => match Tm.peel D hw t with
+      | PSigma.mk (Lang.Tm.comp _ y) _ => match Tm.peel D hw y with
+        | PSigma.mk (Lang.Tm.hylo k _ b) _ => match Tm.cataOf? D hw k _ _ b with
+          | some ⟨F, _, _⟩ => unless F.places = 2 do throwError "s2: {F.places} X places, not 2"
+          | none => throwError "s2: Tm.cataOf? is none"
+        | PSigma.mk y _ => throwError "s2: its right factor is no hylo (Tm constructor {y.ctorIdx})"
       | PSigma.mk t _ => throwError "s2 is no composite (Tm constructor {t.ctorIdx})"
     | none => throwError "s2 is missing"
 
@@ -92,10 +90,12 @@ run_meta do
 run_meta do
   match ← Expand.reread `Rel.Lang.Test.fixTree.prog (check := false) with
   | .error e => throwError "re-reading prog: {e}"
-  | .ok (ds, _, _, _, _, _, _) => match ds.lookup "yb" with
-    | some ⟨_, _, t⟩ => match Tm.peel t with
-      | PSigma.mk (Lang.Tm.comp _ y) _ => match Tm.peel y with
-        | PSigma.mk (Lang.Tm.hylo k _ b) _ => unless (Tm.treeMapOf? k b).isSome do throwError "yb: Tm.treeMapOf? is none"
+  | .ok (ds, _, _, _, _, _, _, _, _, _, D) => match hw : D.wf with
+  | false => throwError "re-reading prog: {Defs.wfErr D}"
+  | true => match ds.lookup "yb" with
+    | some ⟨_, _, t⟩ => match Tm.peel D hw t with
+      | PSigma.mk (Lang.Tm.comp _ y) _ => match Tm.peel D hw y with
+        | PSigma.mk (Lang.Tm.hylo k _ b) _ => unless (Tm.treeMapOf? D hw k b).isSome do throwError "yb: Tm.treeMapOf? is none"
         | PSigma.mk y _ => throwError "yb: its right factor is no hylo (Tm constructor {y.ctorIdx})"
       | PSigma.mk t _ => throwError "yb is no composite (Tm constructor {t.ctorIdx})"
     | none => throwError "yb is missing"

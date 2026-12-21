@@ -947,7 +947,7 @@ meta structure Ctx where
   objs : MetaM Objs
   /-- what `go` read in this definition at `(e, ρ)`, with its objects: a word's body that repeats a parameter (`x`
       of `topK`, `x ≫ a` and `x` of `sortByDesc`) reads the argument once, not once per occurrence of each unfolding -/
-  memo : IO.Ref (Std.HashMap (Lean.Expr × Lean.Expr) (Lean.Expr × Lean.Expr × Out))
+  memo : IO.Ref (Std.HashMap (Lean.Expr × Lean.Expr) (Lean.Expr × Lean.Expr × Out × Array CallRec))
 
 /-- A definition read before (`srcOf?`), first among this program's (`srcs`). -/
 meta def Ctx.src? (c : Ctx) (h : Name) : MetaM (Option Src) := do
@@ -1205,15 +1205,21 @@ meta def converse? (e : Lean.Expr) : MetaM (Option Lean.Expr) :=
 meta partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := do
   let e := e.consumeMData.headBeta
   let key := (e, c.ρ)
-  if let some (X, Y, o) := (← c.memo.get)[key]? then
+  if let some (X, Y, o, rs) := (← c.memo.get)[key]? then
     let st ← saveState
-    if (← isDefEq A X) && (← isDefEq B Y) then return o
+    -- its calls' premises made again: one made at the first read is undone when a law around that read failed
+    if (← isDefEq A X) && (← isDefEq B Y) then return { o with p := o.p.map (·.instantiateRev (← rs.mapM fun r => c.prem r.c r.fixed r.e r.sub)) }
     st.restore
   let o ← read c e A B
   let inst (x : Lean.Expr) : MetaM Lean.Expr := if x.hasMVar then instantiateMVars x else pure x
   let (X, Y, s) := (← inst A, ← inst B, ← inst o.s)
   let p ← o.p.mapM inst
-  unless X.hasMVar || Y.hasMVar || s.hasMVar || p.any (·.hasMVar) do c.memo.modify (·.insert key (X, Y, { s, p }))
+  -- kept with its calls' premises abstracted (`Ctx.prem`), the metavariables `reifyDef` gives once the table is known
+  let ms ← match p with | some p => getMVars p | none => pure #[]
+  let calls ← c.calls.get
+  if let some rs := ms.mapM fun m => calls.find? (·.ms.contains m) then
+    unless X.hasMVar || Y.hasMVar || s.hasMVar do
+      c.memo.modify (·.insert key (X, Y, { s, p := p.map (·.abstract (ms.map .mvar)) }, rs))
   return { s, p }
 where
   /-- `e` at `A ⟶ B` read once: `go` keeps what it read at `(e, ρ)`. -/
