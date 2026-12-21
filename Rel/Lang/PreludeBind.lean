@@ -143,4 +143,81 @@ theorem Prim.den_loopRow_def {X Y : Obj} (T : X × Y ⟶ X) :
     Prim.den (rowOf "loop") (.prod X (.arr Y)) X [⟨.prod X Y, X, T⟩] = (loop T : X × Y.L ⟶ X) :=
   (Prim.den_loopRow T).trans (loopRow T).symm
 
+/-- `length` at a universe `lo…hi` holding `0` and not the null word is the row `length` cut to that universe: the count
+    rises from `0` through the universe, so it leaves `lo…hi` before `succ` can wrap to null (`2^63 − 1 + 1`). No
+    bound on the list: past `hi` both sides have no image. -/
+@[rel] theorem length_range {E : Obj} (lo hi : Int) (hn : -9223372036854775808 < lo) (hlo : lo ≤ 0) (hhi : 0 ≤ hi) :
+    (length (range lo hi) : E.L ⟶ Obj.long) = Row.length ≫ range lo hi := by
+  have hnul : (Alg.nul : Int64).toInt = -2 ^ 63 := rfl
+  -- `succ` inside the universe adds one: it would wrap only at `2^63 − 1`, to null, which `lo` excludes
+  have hstep : ∀ u : Int64, lo ≤ u.toInt →
+      (Rel.Kernel.Ew.intStep Rel.Kernel.Ew.add Alg.nul u 1).toInt = if u.toInt + 1 < 2 ^ 63 then u.toInt + 1 else -2 ^ 63 := by
+    intro u h1
+    have hn' : ¬ (u = Alg.nul ∨ (1 : Int64) = Alg.nul) := by
+      rintro (h | h)
+      · rw [h, hnul] at h1; omega
+      · exact absurd h (by decide)
+    have hu := Int64.toInt_lt u
+    have hu' := Int64.le_toInt u
+    simp [Rel.Kernel.Ew.intStep, Rel.Kernel.Ew.add, hn']
+    rw [Int.bmod]; split_ifs <;> omega
+  have step : ∀ u w : Int64, succ (range lo hi) u w ↔ lo ≤ u.toInt ∧ u.toInt + 1 ≤ hi ∧ w.toInt = u.toInt + 1 := by
+    intro u w
+    have hw := Int64.toInt_lt w
+    simp only [succ, Relation.Comp, range, Core.Rel.corefl, Lang.succOn, Core.Rel.graph]
+    constructor
+    · rintro ⟨u', ⟨rfl, h1, h2⟩, v, rfl, rfl, h3, h4⟩
+      rw [hstep u h1] at h3 h4 ⊢
+      split_ifs at h3 h4 ⊢ <;> omega
+    · rintro ⟨h1, h2, h3⟩
+      have hv : Rel.Kernel.Ew.intStep Rel.Kernel.Ew.add Alg.nul u 1 = w := by
+        apply Int64.toInt_inj.1; rw [hstep u h1]; split_ifs <;> omega
+      exact ⟨u, ⟨rfl, h1, by omega⟩, w, hv.symm, rfl, by omega, by omega⟩
+  funext xs w; apply propext
+  simp only [length, foldL]
+  rw [Rel.Lang.foldDen_iff]
+  have hR : ∀ b : Int64, (Row.length ≫ range lo hi : E.L ⟶ Obj.long) xs b ↔
+      b = Int64.ofNat xs.length ∧ xs.length < 2 ^ 63 ∧ lo ≤ b.toInt ∧ b.toInt ≤ hi := by
+    intro b; simp only [Relation.Comp, Row.length, Lang.lengthDen_iff, range, Core.Rel.corefl]
+    constructor
+    · rintro ⟨c, ⟨rfl, h⟩, rfl, h2⟩; exact ⟨rfl, h, h2⟩
+    · rintro ⟨rfl, h, h2⟩; exact ⟨_, ⟨rfl, h⟩, rfl, h2⟩
+  rw [hR]
+  constructor
+  · rintro ⟨ys, hy, ⟨a, h0⟩, hs, rfl⟩
+    have h0' : (ys[0]'(by omega)).toInt = 0 := by
+      simp only [ran, Relation.Comp, flip, Pi.inf_apply, inf_Prop_eq] at h0
+      obtain ⟨-, b, -, hb⟩ := h0
+      simp [Singleton.singleton, lit] at hb
+      rw [hb]; rfl
+    -- the counts are `0…n`, each past `0` inside the universe
+    have key : ∀ t (ht : t ≤ xs.length), (ys[t]'(by omega)).toInt = t ∧ (0 < t → (t : Int) ≤ hi) := by
+      intro t
+      induction t with
+      | zero => intro _; exact ⟨h0', by omega⟩
+      | succ t ih =>
+        intro ht
+        obtain ⟨p, hp, hsucc⟩ := hs t (by omega)
+        simp only [π₁, Core.Rel.graph] at hp
+        subst hp
+        obtain ⟨-, h2, h3⟩ := (step _ _).1 hsucc
+        rw [(ih (by omega)).1] at h2 h3
+        exact ⟨by rw [h3]; push_cast; rfl, fun _ => by omega⟩
+    obtain ⟨k1, k2⟩ := key _ le_rfl
+    have hl : (xs.length : Int) ≤ hi := by
+      rcases Nat.eq_zero_or_pos xs.length with h | h
+      · omega
+      · exact k2 h
+    have h63 : xs.length < 2 ^ 63 := by have := Int64.toInt_lt (ys[xs.length]'(by omega)); omega
+    refine ⟨Int64.toInt_inj.1 ?_, h63, by omega, by omega⟩
+    rw [k1, Int64.toInt_ofNat_of_lt (by omega)]
+  · rintro ⟨rfl, h63, h1, h2⟩
+    have hw : (Int64.ofNat xs.length).toInt = xs.length := Int64.toInt_ofNat_of_lt (by omega)
+    refine ⟨(List.range (xs.length + 1)).map Int64.ofNat, by simp, ⟨0, ?_⟩, fun t ht => ?_, by simp⟩
+    · simp [List.getElem_map, List.getElem_range, ran, Relation.Comp, flip, Singleton.singleton, lit]
+    · simp only [List.getElem_map, List.getElem_range]
+      have ht0 : (Int64.ofNat t).toInt = t := Int64.toInt_ofNat_of_lt (by omega)
+      have ht1 : (Int64.ofNat (t + 1)).toInt = t + 1 := Int64.toInt_ofNat_of_lt (by omega)
+      exact ⟨Int64.ofNat t, rfl, (step _ _).2 ⟨by omega, by omega, by rw [ht0, ht1]; push_cast; rfl⟩⟩
+
 end Rel.Lang

@@ -1313,9 +1313,14 @@ where
       -- a run law reads its right side for its left (`leafAdd`): the sides swap, the law is used reversed
       let run := !prim && !r.isLambda && l.getAppFn.constName? == some h
       let (l, r) := if run then (r, l) else (l, r)
-      -- a run law with premises (`iasc_asc`'s `range 0 k ≤ N`) is a fact about some data, never decided here: `decide` on a
-      -- relation over a whole number object does not end
-      if run && (← ms.anyM fun m => do isProp (← inferType m)) then st.restore; continue
+      -- a run law's premise on a relation argument (`iasc_asc`'s `range 0 k ≤ N`) is a fact about some data, never decided
+      -- here: `decide` on a relation over a whole number object does not end; one on its numbers only (`length_range`'s
+      -- `lo ≤ 0`) is decided below with the side conditions
+      let onRel (m : Lean.Expr) : MetaM Bool := do
+        let t ← inferType m
+        unless ← isProp t do return false
+        (← getMVars t).anyM fun g => return (← instantiateMVars (← g.getType)).consumeMData.isAppOf ``Rel.Prog.Hom
+      if run && (← ms.anyM onRel) then st.restore; continue
       let as := l.getAppArgs
       -- the objects first: `Obj.El ?B` against a carrier is no unification problem, `?B` against `B` is
       let tyOk ← if prim then pure ((← isDefEq as[1]! A) && (← isDefEq as[2]! B)) else isDefEq (← inferType l) (← inferType e)
