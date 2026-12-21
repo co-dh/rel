@@ -10,12 +10,6 @@ rel_module
 The rows of the former `rel_program frame` (`agg` … `matchAll`), ported; `pos` (the identity cast) has no Lean reading
 apart from `𝟙`. `splitOn`'s `take(-1) at(0)` and `drop(-1)` are the prelude's `last` and `snoc° ≫ π₁`.
 
-`#rel_compile` proves no `.den` for (the warnings below), by cause:
-- the prelude's `asc` (`(· > ·)` against `ordRelDen true`): `filterBy` `filterJust` `filterNothing` `nulls`;
-- `«at»` (`atOn` under `rpair`): `firstOrNothing`, and with `length` (`List.length`) `rows` `Take` `Drop` `RTake` `RDrop`
-  `range`;
-- the fold `⦇q, T⦈` (`graph`, `Prod.fst`, `Prod.snd`): `match`.
-
 A frame's positions are an object `P` with a `0` (`[OfNat P.El 0]`, as `asc` and `length` take it): `Obj.long`, or a
 declared object with a universe (`TestFrameScale`'s `M`), which bounds what `⊤` and `<` read. Counts are at `P`;
 `take`'s `n` and the value tests `below` … `atLeast` stay at `Obj.long`.
