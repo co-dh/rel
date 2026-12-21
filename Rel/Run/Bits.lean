@@ -194,15 +194,18 @@ def keepBits (T : Tab A C) {n m : USize} (g w : USize) (o : Enc) (x : Vals A n) 
 
 /-- **`R ≫ M`, `M` as in `keepBits`, on its matrix**: `R`'s rows whose value is a row of `M` (`index`), grouped by key
 (`csr`), each group the `∨` of its rows of `M` (`kbitrows false`): `ka` rows of `w` bits, with `R.key`'s values at
-`ra'`. -/
+`ra'`. `none` where the matrix passes `bitsMax`, before `kbitrows` (which stops at `2^32` bits) builds it.
+
+Its law is `Tab.compTabMat_law` (`Rel/Lang/GenKBits.lean`). -/
 def compTabMat (R : Tab A B) {n : USize} (g w : USize) (o : Enc) (x : Vals B n) (ra : Enc) :
-    Except String (USize × Enc × ((M : USize) × Vals A M) × Enc) := do
+    Except String (Option (USize × Enc × ((M : USize) × Vals A M) × Enc)) := do
   let ix ← index (← ValsB.gather g ra x) R.val
   let (M, sel) ← whereCol R.n (← colMap .first R.n ix ix .i64 .i64 [] [(.gt, g.toUInt64)])
   let key ← ValsB.gather M sel R.key
   let (ka, aR, ra') ← Vals.code key
+  if bitsMax < ka.toNat * w.toNat then return none
   let (ends, idx) ← csr M ka aR (← kgather M sel R.n ix)
-  pure (ka, ← kbitrows false w g M ka ends idx o, (⟨M, key⟩ : (M : USize) × Vals A M), ra')
+  pure (some (ka, ← kbitrows false w g M ka ends idx o, (⟨M, key⟩ : (M : USize) × Vals A M), ra'))
 
 /-- **`R \ M` within `UB`, `UC`, `M` as in `keepBits`, on its matrix** (`ldivDen`): `R`'s rows whose key is a row of
 `M` (`index`) grouped by value (`csr`; values numbered with `UB`'s, `Vals.code2`), each group the `∧` of its rows of

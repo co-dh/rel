@@ -1166,8 +1166,13 @@ def Tm.planAt : Bool → {A B : Obj} → Tm A B → Tm A B
   | false, _, _, .join R S => .join (R.planAt false) (S.planAt false)
   | false, _, _, .diff R S => .diff (R.planAt false) (S.planAt false)
   | false, _, _, .pair R S => .pair (R.planAt false) (S.planAt false)
-  | false, _, _, .ldiv R S U V => .ldiv (R.planAt false) (S.planAt false) (U.planAt false) (V.planAt false)
-  | false, _, _, .rdiv R S U V => .rdiv (R.planAt false) (S.planAt false) (U.planAt false) (V.planAt false)
+  -- a division runs its operands with no side known (`GenK.ldiv`): a product in them closed (`Tm.closeProd`), as the
+  -- build closes it, where its `π₁` would run with its domain unknown; the divisor read only where the dividend has
+  -- sources (`ldivDen_dom`, `rdivDen_ran`), so it runs knowing that side
+  | false, _, _, .ldiv R S U V => .ldiv (R.planAt false).closeProd.1
+    (.comp (Tm.dom (R.planAt false).closeProd.1) (S.planAt false).closeProd.1) (U.planAt false) (V.planAt false)
+  | false, _, _, .rdiv R S U V => .rdiv (.comp (R.planAt false).closeProd.1 (Tm.ran (S.planAt false).closeProd.1))
+    (S.planAt false).closeProd.1 (U.planAt false) (V.planAt false)
   -- `⊤`'s target universe, at the unit its one key whatever the source writes (`Tm.closeUnit`)
   | false, _, _, .top V => .top (V.planAt false).closeUnit
   | false, _, _, .lam R => .lam (R.planAt false)
@@ -1200,8 +1205,14 @@ theorem Tm.planAt_WF {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ sp, (t.planAt sp)
   | meet R S ihR ihS => rintro (_ | _); exacts [(Tm.cutTest_den (Tm.meet (R.planAt false) (S.planAt false)) ⟨ihR h.1 false, ihS h.2 false⟩).2, h]
   | join R S ihR ihS | diff R S ihR ihS | pair R S ihR ihS | fold R S ihR ihS
   | foldr R S ihR ihS | nu _ R S ihR ihS => rintro (_ | _); exacts [⟨ihR h.1 false, ihS h.2 false⟩, h]
-  | ldiv R S U V ihR ihS ihU ihV | rdiv R S U V ihR ihS ihU ihV =>
-    rintro (_ | _); exacts [⟨ihR h.1 false, ihS h.2.1 false, ihU h.2.2.1 false, ihV h.2.2.2 false⟩, h]
+  | ldiv R S U V ihR ihS ihU ihV =>
+    have wr := (R.planAt false).closeProd.2.2 (ihR h.1 false)
+    rintro (_ | _); exacts [⟨wr, ⟨⟨rfl, wr⟩, (S.planAt false).closeProd.2.2 (ihS h.2.1 false)⟩, ihU h.2.2.1 false,
+      ihV h.2.2.2 false⟩, h]
+  | rdiv R S U V ihR ihS ihU ihV =>
+    have ws := (S.planAt false).closeProd.2.2 (ihS h.2.1 false)
+    rintro (_ | _); exacts [⟨⟨(R.planAt false).closeProd.2.2 (ihR h.1 false), ⟨rfl, ws⟩⟩, ws, ihU h.2.2.1 false,
+      ihV h.2.2.2 false⟩, h]
   | top V ih => rintro (_ | _); exacts [Tm.closeUnit_WF _ (ih h false), h]
   | lam V ih | mu _ _ _ V ih | hylo _ _ V ih => rintro (_ | _); exacts [ih h false, h]
   | _ => intro sp; cases sp <;> exact h
@@ -1243,8 +1254,9 @@ theorem Tm.planAt_den {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ (sp : Bool) (ρ 
     · exact ⟨rfl, fun _ _ => rfl⟩
   | ldiv R S U V ihR ihS ihU ihV | rdiv R S U V ihR ihS ihU ihV =>
     rintro (_ | _) ρ
-    · exact ⟨by simp only [Tm.planAt, Tm.den, (ihR h.1 false ρ).1, (ihS h.2.1 false ρ).1, (ihU h.2.2.1 false ρ).1,
-        (ihV h.2.2.2 false ρ).1], nofun⟩
+    · exact ⟨by simp only [Tm.planAt, Tm.den, Tm.dom_den, Tm.ran_den, (R.planAt false).closeProd.2.1,
+        (S.planAt false).closeProd.2.1, (ihR h.1 false ρ).1, (ihS h.2.1 false ρ).1, (ihU h.2.2.1 false ρ).1,
+        (ihV h.2.2.2 false ρ).1, ldivDen_dom, rdivDen_ran], nofun⟩
     · exact ⟨rfl, fun _ _ => rfl⟩
   | top V ih =>
     rintro (_ | _) ρ

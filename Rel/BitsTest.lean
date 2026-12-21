@@ -108,7 +108,7 @@ on its bits (`compTabMat`) and `T ∩` on its bits (`keepBits`), against the tab
 def chain2 (Q R S : List (Int64 × Int64)) :
     Except String (USize × USize × Enc × ((M : USize) × Vals .long M) × Enc × Tab .long .long × Enc) := do
   let r ← tab R; let s ← tab S; let (g, w, o, ra, rc) ← Tab.compMat r s
-  let (ka, o', key, ra') ← Tab.compTabMat (← tab Q) g w o r.key ra
+  let some (ka, o', key, ra') ← Tab.compTabMat (← tab Q) g w o r.key ra | throw "compTabMat: past Tab.bitsMax"
   pure (ka, w, o', key, ra', s, rc)
 
 /-- Both succeed and answer the same rows. -/

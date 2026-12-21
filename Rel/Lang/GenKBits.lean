@@ -266,7 +266,7 @@ theorem Tab.keepBits_law {n m : USize} {T : Tab A C} {g w : USize} {o : Enc} {x 
     `g · w` not wrapping is `kbitrows`' own law (`raw_kbitrows`). -/
 theorem Tab.compTabMat_law {n m M : USize} {r : Tab A B} {g w ka : USize} {o o' ra ra' rc : Enc}
     {x : Vals B n} {key : Vals A M} {y : Vals C m} {t : Tab A C} {s : Tab B C}
-    (h : Tab.compTabMat r g w o x ra = .ok (ka, o', ⟨M, key⟩, ra')) (ht : Tab.ofBits ka w o' key ra' y rc = .ok t)
+    (h : Tab.compTabMat r g w o x ra = .ok (some (ka, o', ⟨M, key⟩, ra'))) (ht : Tab.ofBits ka w o' key ra' y rc = .ok t)
     (hs : Tab.ofBits g w o x ra y rc = .ok s)
     (ho : ∀ a < g.toNat, ∀ j < w.toNat, ∃ v : UInt64, (raw .i64 (g * w) o)[a * w.toNat + j]? = some v ∧ v < 2)
     (hx : ∀ a a' : Fin g.toNat, ∀ i i' : Fin n.toNat, ((raw .i64 g ra)[a.1]?.getD 0).toNat = i.1 →
@@ -281,10 +281,12 @@ theorem Tab.compTabMat_law {n m M : USize} {r : Tab A B} {g w ka : USize} {o o' 
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨M0, sel⟩, hwc, h⟩ := h; try dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨key0, hkey, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨ka0, aR, ra0⟩, hcode, h⟩ := h; try dsimp only at h
+  split at h; · cases h
+  rename_i hB
   rw [Except.bind_eq_ok'] at h; obtain ⟨gi, hgi, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨ends, idx⟩, hcsr, h⟩ := h; try dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨o0, hko, h⟩ := h
-  simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
+  simp only [pure, Except.pure, Except.ok.injEq, Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨e1, e2, hS, e3⟩ := h
   subst ka0 o0 ra0
   obtain ⟨eM, eK⟩ := Sigma.mk.inj hS
@@ -443,7 +445,7 @@ theorem Tab.compSelM_wf {r : Tab A B} {s : Tab B C} {g w : USize} {o ra rc : Enc
     `key[ra'[·]]` from `Vals.code`, and its columns `y[rc[·]]` unchanged. -/
 theorem Tab.compTabMat_wf {n m M : USize} {r : Tab A B} {g w ka : USize} {o o' ra ra' rc : Enc}
     {x : Vals B n} {key : Vals A M} {y : Vals C m}
-    (h : Tab.compTabMat r g w o x ra = .ok (ka, o', ⟨M, key⟩, ra'))
+    (h : Tab.compTabMat r g w o x ra = .ok (some (ka, o', ⟨M, key⟩, ra')))
     (hr : ∀ e, Tab.ofBits ka w o' key ra' y rc ≠ .error e) (hw : BitsWf g w o x ra y rc) (wr : r.WF) :
     BitsWf ka w o' key ra' y rc := by
   have wkey := Tab.compTabMat_key_wf h wr
@@ -454,10 +456,12 @@ theorem Tab.compTabMat_wf {n m M : USize} {r : Tab A B} {g w ka : USize} {o o' r
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨M0, sel⟩, -, h⟩ := h; try dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨key0, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨ka0, aR, ra0⟩, hcode, h⟩ := h; try dsimp only at h
+  split at h; · cases h
+  rename_i hB
   rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨o0, hko, h⟩ := h
-  simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
+  simp only [pure, Except.pure, Except.ok.injEq, Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨e1, e2, hS, e3⟩ := h
   subst ka0 o0 ra0
   obtain ⟨eM, eK⟩ := Sigma.mk.inj hS
@@ -1726,8 +1730,7 @@ theorem Tab.compSelM_reads {r : Tab A B} {s : Tab B C} {g w : USize} {o ra rc : 
     `(a, j)` of the answer is the `∨` of bits `(·, j)` of the argument, whose `rc[j]` its own read-back gathered. -/
 theorem Tab.compTabMat_reads {n m M : USize} {r : Tab A B} {g w ka : USize} {o o' ra ra' rc : Enc}
     {x : Vals B n} {key : Vals A M} {y : Vals C m} (hw : BitsWf g w o x ra y rc)
-    (h : Tab.compTabMat r g w o x ra = .ok (ka, o', ⟨M, key⟩, ra')) (hB : ka.toNat * w.toNat ≤ Tab.bitsMax)
-    (wr : r.WF) :
+    (h : Tab.compTabMat r g w o x ra = .ok (some (ka, o', ⟨M, key⟩, ra'))) (wr : r.WF) :
     ∀ e, Tab.ofBits ka w o' key ra' y rc ≠ .error e := by
   have hU : 2 ^ 32 ≤ USize.size := by rcases USize.size_eq with h | h <;> omega
   have hbm : Tab.bitsMax = 2 ^ 27 := rfl
@@ -1738,10 +1741,12 @@ theorem Tab.compTabMat_reads {n m M : USize} {r : Tab A B} {g w ka : USize} {o o
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨M0, sel⟩, -, h⟩ := h; try dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨key0, hkey, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨ka0, aR, ra0⟩, hcode, h⟩ := h; try dsimp only at h
+  split at h; · cases h
+  rename_i hB
   rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨o0, hko, h⟩ := h
-  simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
+  simp only [pure, Except.pure, Except.ok.injEq, Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨e1, e2, hS, e3⟩ := h
   subst ka0 o0 ra0
   obtain ⟨eM, eK⟩ := Sigma.mk.inj hS
@@ -2009,15 +2014,13 @@ theorem compV_sound {r : Tab A B} {S : Rel B C} {K : Known A C} {Z : _root_.Rel 
   cases S with
   | bits g w o x ra y rc =>
     obtain ⟨hr, -, ho, hx, -, hra, hrc, -⟩ := wS.1
-    rcases hc : Tab.compTabMat r g w o x ra with e | ⟨ka, o', ⟨M, key⟩, ra'⟩
+    rcases hs : Tab.ofBits g w o x ra y rc with e | s
+    · exact absurd hs (hr e)
+    rcases hc : Tab.compTabMat r g w o x ra with e | _ | ⟨ka, o', ⟨M, key⟩, ra'⟩
     · simp only [compV, hc]; rw [reps_iff]; intro t ht; nomatch ht
-    · simp only [compV, hc]
-      rcases hs : Tab.ofBits g w o x ra y rc with e | s
-      · exact absurd hs (hr e)
-      split
-      · rw [reps_iff]; intro t ht
-        rw [Tab.compTabMat_law hc ht hs (fun a ha j hj => some_lt_two (ho a ha j hj)) hx hra hrc wr wS.2.1]; exact H s hs
-      · exact compR_sound wr (Tab.ofBits_wf hs wS.2.1 wS.2.2) (H s hs)
+    · simp only [compV, hc, hs]; exact compR_sound wr (Tab.ofBits_wf hs wS.2.1 wS.2.2) (H s hs)
+    · simp only [compV, hc]; rw [reps_iff]; intro t ht
+      rw [Tab.compTabMat_law hc ht hs (fun a ha j hj => some_lt_two (ho a ha j hj)) hx hra hrc wr wS.2.1]; exact H s hs
   | tab t0 =>
     cases t0 with
     | error e => rw [reps_iff]; intro t ht; nomatch ht
@@ -2031,15 +2034,14 @@ theorem compV_sound {r : Tab A B} {S : Rel B C} {K : Known A C} {Z : _root_.Rel 
 theorem compV_wf {r : Tab A B} {S : Rel B C} (wr : r.WF) (wS : S.Wf) : (compV r S).Wf := by
   cases S with
   | bits g w o x ra y rc =>
-    rcases hc : Tab.compTabMat r g w o x ra with e | ⟨ka, o', ⟨M, key⟩, ra'⟩
+    rcases hc : Tab.compTabMat r g w o x ra with e | _ | ⟨ka, o', ⟨M, key⟩, ra'⟩
     · simp only [compV, hc]; trivial
     · simp only [compV, hc]
       split
-      · next hle => exact ⟨Tab.compTabMat_wf hc (Tab.compTabMat_reads wS.1 hc hle wr) wS.1 wr,
-          Tab.compTabMat_key_wf hc wr, wS.2.2⟩
-      · split
-        · next s hs => exact compR_wf wr (Tab.ofBits_wf hs wS.2.1 wS.2.2)
-        · trivial
+      · next s hs => exact compR_wf wr (Tab.ofBits_wf hs wS.2.1 wS.2.2)
+      · trivial
+    · simp only [compV, hc]
+      exact ⟨Tab.compTabMat_wf hc (Tab.compTabMat_reads wS.1 hc wr) wS.1 wr, Tab.compTabMat_key_wf hc wr, wS.2.2⟩
   | tab t0 => cases t0 with
     | error e => trivial
     | ok s => exact compR_wf wr wS
