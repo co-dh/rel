@@ -24,6 +24,7 @@ def grpN : N × N ⟶ N := {((1, 5), 1), ((0, 0), -3), ((1, 0), 7), ((0, 2), 5),
 def nul : N × N ⟶ N := {((0, 0), 1), ((0, 1), -9223372036854775808), ((0, 2), 4), ((1, 0), -6), ((1, 4), 2)}
 def sone : N × N ⟶ N := Row.sums one
 def sgrp : N × N ⟶ N := Row.sums grpN
+def sovf : N × N ⟶ N := Row.sums ovf
 def snul : N × N ⟶ N := Row.sums nul
 def sovn : N × N ⟶ N := Row.sums ovn
 /-- the positions and the values two objects: positions in `P = 0…9`, values in `N` -/
@@ -32,6 +33,10 @@ def P.U : P ⟶ P := range 0 9
 def x : N × P ⟶ N := {((0, 0), 3), ((0, 1), 4), ((0, 3), 5), ((1, 2), -2), ((1, 9), 9), ((1, 8), 6)}
 def s : N × P ⟶ N := Row.sums x
 
+/--
+error: #rel_compile: `Rel.Lang.TestSums.sovf`: rel_program Rel.Lang.TestSums.prog.try: sovf: sums: i64 overflow at plus(9223372036854775807, 1)
+-/
+#guard_msgs in
 #rel_compile prog
 
 -- one key: 3, 3+4, 3+4+5, 12−2; position 2 is missing, so position 3 follows position 1
@@ -57,7 +62,7 @@ def s : N × P ⟶ N := Row.sums x
   let some s := (ValsB.rowsImpl (A := .long) t.val).back? | throw "sums: no rows"
   pure (t.n.toNat, s)).toOption == some (1000000, 1000000)
 -- the row on the kernel path (`kernRows`): `sone` as `one` above; `sgrp` key 0: −3, −3+4, 1+5; key 1: 7, 8; `sovn` as
--- `ovn` (`Row.sums ovf` fails `#rel_compile` with the error above); `snul` key 0: 1, then the null −2^63, so it and
+-- `ovn` (`sovf` fails `#rel_compile` as `ovf` above); `snul` key 0: 1, then the null −2^63, so it and
 -- key 0's later rows have no image; key 1: −6, −6+2
 #guard (prog.sone.map (·.toList.isPerm [((0, 0), 3), ((0, 1), 7), ((0, 3), 12), ((0, 7), 10)])).toOption == some true
 #guard (prog.sgrp.map (·.toList.isPerm [((0, 0), -3), ((0, 1), 1), ((0, 2), 6), ((1, 0), 7), ((1, 5), 8)])).toOption == some true
