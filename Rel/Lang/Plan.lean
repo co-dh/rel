@@ -170,24 +170,22 @@ partial def Tm.uses (k : Nat) : {A B : Obj} → Tm A B → Nat
   | _, _, .foldr e S => 2 * (e.uses k + S.uses k)
   | _, _, t => (t.parts.map fun ⟨_, _, c⟩ => c.uses k).sum
 
-/-- A call given all its arguments, its entry's body in `D` reading each at most once (`Tm.uses`) or the argument a
-    fixed point's variable (a table read, so `pc(X)` in a `ν` body expands and shows its sign in `X`), is its
-    expansion: the body with the arguments put for its variables (rule L, `doc/finished/def-call-cite.zh.typ` §4), as
-    the run copies an argument that recomputes nothing; a nullary call always. Any other term, a key `D` lacks, or an
-    argument reading a variable a binder of the body binds, is kept. -/
-def Tm.expand (D : Defs) {A B : Obj} (t : Tm A B) : Tm A B :=
+/-- A call given all its arguments whose entry in `D` passes `ok` (its parameters, body and the arguments), as its
+    body with the arguments put for its variables. Any other term, a key `D` lacks, or an argument reading a variable
+    a binder of the body binds, is kept. -/
+def Tm.unfold (D : Defs) (ok : List Nat → {A B : Obj} → Tm A B → List ((C D : Obj) × Tm C D) → Bool) {A B : Obj}
+    (t : Tm A B) : Tm A B :=
   match t.spine with
   | (.call c _ os, xs) => match D.find? c os A B with
     | some (ks, b, _) =>
-      if ks.length = xs.length ∧ (ks.zip xs).all (fun p => b.uses p.1 ≤ 1 || p.2.2.2 matches .var _) ∧
-          ∀ y ∈ xs, ∀ i ∈ y.2.2.fv, i ∉ b.bv then b.subst (Subst.args ks xs) false
+      if ks.length = xs.length ∧ ok ks b xs ∧ ∀ y ∈ xs, ∀ i ∈ y.2.2.fv, i ∉ b.bv then b.subst (Subst.args ks xs) false
       else t
     | none => t
   | _ => t
 
-theorem Tm.expand_den (ρ : Val) {D : Defs} (hD : Callee.Tab ρ.δ D) {A B : Obj} (t : Tm A B) :
-    (t.expand D).den ρ = t.den ρ := by
-  unfold Tm.expand; split
+theorem Tm.unfold_den (ρ : Val) {D : Defs} (hD : Callee.Tab ρ.δ D) {ok} {A B : Obj} (t : Tm A B) :
+    (t.unfold D ok).den ρ = t.den ρ := by
+  unfold Tm.unfold; split
   · next c cv os xs e =>
     split
     · next ks b D' hf =>
@@ -197,6 +195,16 @@ theorem Tm.expand_den (ρ : Val) {D : Defs} (hD : Callee.Tab ρ.δ D) {A B : Obj
       · rfl
     · rfl
   · rfl
+
+/-- A call given all its arguments, its entry's body in `D` reading each at most once (`Tm.uses`) or the argument a
+    fixed point's variable (a table read, so `pc(X)` in a `ν` body expands and shows its sign in `X`), is its
+    expansion: the body with the arguments put for its variables (rule L, `doc/finished/def-call-cite.zh.typ` §4), as
+    the run copies an argument that recomputes nothing; a nullary call always. -/
+def Tm.expand (D : Defs) {A B : Obj} (t : Tm A B) : Tm A B :=
+  t.unfold D fun ks {_ _} b xs => (ks.zip xs).all fun p => b.uses p.1 ≤ 1 || p.2.2.2 matches .var _
+
+theorem Tm.expand_den (ρ : Val) {D : Defs} (hD : Callee.Tab ρ.δ D) {A B : Obj} (t : Tm A B) :
+    (t.expand D).den ρ = t.den ρ := t.unfold_den ρ hD
 
 /-- A term from the unit that needs keys, behind the unit's one key: `uni(1) ≫ t = t` (`Tm.uni_comp_den`), the
     universe the unit has whatever the source writes; an argument runs knowing no key (`ran(inl)`, a fold's seed). -/
@@ -550,8 +558,13 @@ theorem Tm.lift_WF (I : Obj) {A B : Obj} (t : Tm A B) (ht : t.WF) {l : Tm I (.pr
     intro ht
     refine ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h, fun l k hl hk => ?_⟩
     · simp only [Tm.lift, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at h
-      obtain ⟨R', hR, S', hS, rfl⟩ := h
-      have := (ihR ht.1).1 _ hR; have := (ihS ht.2).1 _ hS; wf_tac
+      obtain ⟨R', hR, S', hS, h⟩ := h
+      have wR := (ihR ht.1).1 _ hR; have wS := (ihS ht.2).1 _ hS
+      first
+      | (subst h; wf_tac)
+      | (split at h <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at h <;> obtain ⟨k, hk, rfl⟩ := h
+         · have := (ihR ht.1).2.2 _ _ wR hk; wf_tac
+         · have := (ihS ht.2).2.2 _ _ wS hk; wf_tac)
     simp only [Tm.liftK] at hk; split at hk
     · cases hk; exact ⟨True.intro, ht⟩
     simp only [Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at hk
@@ -708,8 +721,8 @@ theorem Subst.args_WF : ∀ (ks : List Nat) (xs : List ((C D : Obj) × Tm C D)),
       · trivial
     · exact Subst.args_WF ks xs (fun y hy => hs y (List.mem_cons_of_mem _ hy)) j C D x hx
 
-theorem Tm.expand_WF {D : Defs} (hW : D.WF) {A B : Obj} (t : Tm A B) (h : t.WF) : (t.expand D).WF := by
-  unfold Tm.expand; split
+theorem Tm.unfold_WF {D : Defs} (hW : D.WF) {ok} {A B : Obj} (t : Tm A B) (h : t.WF) : (t.unfold D ok).WF := by
+  unfold Tm.unfold; split
   · next c cv os xs e =>
     split
     · next ks b D' hf =>
@@ -719,6 +732,8 @@ theorem Tm.expand_WF {D : Defs} (hW : D.WF) {A B : Obj} (t : Tm A B) (h : t.WF) 
       · exact h
     · exact h
   · exact h
+
+theorem Tm.expand_WF {D : Defs} (hW : D.WF) {A B : Obj} (t : Tm A B) (h : t.WF) : (t.expand D).WF := t.unfold_WF hW h
 
 theorem Tm.fuseLam_WF {A B C : Obj} (t : Tm A B) (u : Tm B C) (ht : t.WF) (hu : u.WF) : (Tm.fuseLam t u).WF := by
   cases B <;> try exact ⟨ht, hu⟩
@@ -1364,30 +1379,113 @@ theorem Tm.tests_den {A B : Obj} (t : Tm A B) (h : t.WF) : (∀ ρ, (t.tests cd)
     have hR := ih h; exact ⟨fun ρ => by simp only [Tm.tests, Tm.den, hR.1], hR.2⟩
   | arg f x _ ihx => have hx := ihx h.2; exact ⟨fun ρ => by simp only [Tm.tests, Tm.den, hx.1], h.1, hx.2⟩
   | _ => exact ⟨fun _ => rfl, h⟩
-/-- The table planned, each entry's body once (`Tm.planAt`), its calls expanded from the entries after it, planned
-    before it: what the program's terms are planned against. A body closed as a program's plan is (`Tm.closeOne`):
-    expanded at a call, it keeps the guard its own run has. -/
+/-- `t` with each part `Tm.divs` reads, a call whose planned body divides, unfolded: `Tm.test` reads a division by its
+    shape, which a call hides. `π₁ ≫ t` through `π₁`, as `Tm.testMeet` reads it. An argument copied is a slot or runs on
+    the pairs in demand, so a copy recomputes nothing. -/
+def Tm.openDiv (D : Defs) : {A B : Obj} → Tm A B → Tm A B
+  | _, _, .conv R => .conv (R.openDiv D)
+  | _, _, .meet R S => .meet (R.openDiv D) (S.openDiv D)
+  | _, _, .join R S => .join (R.openDiv D) (S.openDiv D)
+  | _, _, .diff R S => .diff (R.openDiv D) (S.openDiv D)
+  | _, _, .comp .outl R => .comp .outl (R.openDiv D)
+  | _, _, t => t.unfold D fun _ {_ _} b _ => b.divs
+
+theorem Tm.openDiv_den {D : Defs} (hW : D.WF) {A B : Obj} (t : Tm A B) (h : t.WF) :
+    (∀ ρ : Val, Callee.Tab ρ.δ D → (t.openDiv D).den ρ = t.den ρ) ∧ (t.openDiv D).WF := by
+  induction t with
+  | conv R ih => have hR := ih h; exact ⟨fun ρ hl => by simp only [Tm.openDiv, Tm.den, hR.1 ρ hl], hR.2⟩
+  | meet R S ihR ihS | join R S ihR ihS | diff R S ihR ihS =>
+    have hR := ihR h.1; have hS := ihS h.2
+    exact ⟨fun ρ hl => by simp only [Tm.openDiv, Tm.den, hR.1 ρ hl, hS.1 ρ hl], hR.2, hS.2⟩
+  | comp R S _ ihS =>
+    cases R with
+    | outl => have hS := ihS h.2; exact ⟨fun ρ hl => by simp only [Tm.openDiv, Tm.den, hS.1 ρ hl], h.1, hS.2⟩
+    | _ => rw [Tm.openDiv]; · exact ⟨fun ρ hl => Tm.unfold_den ρ hl _, Tm.unfold_WF hW _ h⟩
+           all_goals nofun
+  | _ => simp only [Tm.openDiv]; exact ⟨fun ρ hl => Tm.unfold_den ρ hl _, Tm.unfold_WF hW _ h⟩
+
+/-- Every meet of a planned term with its sides by `Tm.openDiv`, so `Tm.tests` tests a division a call names as one
+    written there; the bodies of `D` are opened before it. -/
+def Tm.opens (D : Defs) : {A B : Obj} → Tm A B → Tm A B
+  | _, _, .comp R S => .comp (R.opens D) (S.opens D)
+  | _, _, .conv R => .conv (R.opens D)
+  | _, _, .meet R S => .meet ((R.opens D).openDiv D) ((S.opens D).openDiv D)
+  | _, _, .join R S => .join (R.opens D) (S.opens D)
+  | _, _, .diff R S => .diff (R.opens D) (S.opens D)
+  | _, _, .pair R S => .pair (R.opens D) (S.opens D)
+  | _, _, .ldiv R S U V => .ldiv (R.opens D) (S.opens D) U V
+  | _, _, .rdiv R S U V => .rdiv (R.opens D) (S.opens D) U V
+  | _, _, .lam R => .lam (R.opens D)
+  | _, _, .fold e S => .fold (e.opens D) (S.opens D)
+  | _, _, .foldr e S => .foldr (e.opens D) (S.opens D)
+  | _, _, .nu k S b => .nu k (S.opens D) (b.opens D)
+  | _, _, .mu k w n b => .mu k w n (b.opens D)
+  | _, _, .hylo k w b => .hylo k w (b.opens D)
+  | _, _, .arg f x => .arg f (x.opens D)
+  | _, _, t => t
+
+theorem Tm.opens_den {D : Defs} (hW : D.WF) {A B : Obj} (t : Tm A B) (h : t.WF) :
+    (∀ ρ : Val, Callee.Tab ρ.δ D → (t.opens D).den ρ = t.den ρ) ∧ (t.opens D).WF := by
+  induction t with
+  | meet R S ihR ihS =>
+    have hR := ihR h.1; have hS := ihS h.2
+    have oR := Tm.openDiv_den hW _ hR.2; have oS := Tm.openDiv_den hW _ hS.2
+    exact ⟨fun ρ hl => by simp only [Tm.opens, Tm.den, oR.1 ρ hl, oS.1 ρ hl, hR.1 ρ hl, hS.1 ρ hl], oR.2, oS.2⟩
+  | comp R S ihR ihS | join R S ihR ihS | diff R S ihR ihS | pair R S ihR ihS | fold R S ihR ihS | foldr R S ihR ihS =>
+    have hR := ihR h.1; have hS := ihS h.2
+    exact ⟨fun ρ hl => by simp only [Tm.opens, Tm.den, hR.1 ρ hl, hS.1 ρ hl], hR.2, hS.2⟩
+  | ldiv R S U V ihR ihS | rdiv R S U V ihR ihS =>
+    have hR := ihR h.1; have hS := ihS h.2.1
+    exact ⟨fun ρ hl => by simp only [Tm.opens, Tm.den, hR.1 ρ hl, hS.1 ρ hl], hR.2, hS.2, h.2.2⟩
+  | conv R ih | lam R ih => have hR := ih h; exact ⟨fun ρ hl => by simp only [Tm.opens, Tm.den, hR.1 ρ hl], hR.2⟩
+  | nu k S b ihS ihb =>
+    have hS := ihS h.1; have hb := ihb h.2
+    exact ⟨fun ρ hl => by simp only [Tm.opens, Tm.den, hS.1 ρ hl, fun X => hb.1 (ρ.bind k X) hl], hS.2, hb.2⟩
+  | mu k _ _ R ih | hylo k _ R ih =>
+    have hR := ih h; exact ⟨fun ρ hl => by simp only [Tm.opens, Tm.den, fun X => hR.1 (ρ.bind k X) hl], hR.2⟩
+  | arg f x _ ihx => have hx := ihx h.2; exact ⟨fun ρ hl => by simp only [Tm.opens, Tm.den, hx.1 ρ hl], h.1, hx.2⟩
+  | _ => exact ⟨fun _ _ => rfl, h⟩
+
+/-- `t` planned against the planned table `D`: `Tm.planAt`, then the divisions its meets call opened (`Tm.opens`); none
+    at an empty table, where the kernel computes the plan of a lifted body. -/
+def Tm.planOpen (D : Defs) {A B : Obj} (t : Tm A B) : Tm A B :=
+  match D with
+  | [] => t.planAt [] (Defs.dem []) false
+  | D => (t.planAt D D.dem false).opens D
+
+theorem Tm.planOpen_den {D : Defs} (hW : D.WF) {A B : Obj} (t : Tm A B) (h : t.WF) :
+    (∀ ρ : Val, Callee.Tab ρ.δ D → (t.planOpen D).den ρ = t.den ρ) ∧ (t.planOpen D).WF := by
+  unfold Tm.planOpen; split
+  · exact ⟨fun ρ hl => (t.planAt_den hW h false ρ hl).1, t.planAt_WF hW h false⟩
+  · have ho := Tm.opens_den hW _ (t.planAt_WF (cd := D.dem) hW h false)
+    exact ⟨fun ρ hl => (ho.1 ρ hl).trans (t.planAt_den hW h false ρ hl).1, ho.2⟩
+
+/-- The table planned, each entry's body once (`Tm.planOpen`), its calls expanded from the entries after it, planned
+    before it: what the program's terms are planned against. A body headed by a call whose own body divides is opened
+    (`Tm.openDiv`), so a division is read through any depth of calls. A body closed as a program's plan is
+    (`Tm.closeOne`): expanded at a call, it keeps the guard its own run has. -/
 def Defs.planAt : Defs → Defs
   | [] => []
-  | e :: ds => let ds' := Defs.planAt ds; ⟨e.c, e.os, e.ks, e.A, e.B, (e.t.planAt ds' ds'.dem false).closeOne ds'.dem⟩ :: ds'
+  | e :: ds => let ds' := Defs.planAt ds; ⟨e.c, e.os, e.ks, e.A, e.B, ((e.t.planOpen ds').openDiv ds').closeOne ds'.dem⟩ :: ds'
 
 /-- Each entry's body by `Tm.tests`: the planned table the run reads, a body's meets cut once. -/
 def Defs.tests (cd : CallDem) (D : Defs) : Defs := D.map fun e => ⟨e.c, e.os, e.ks, e.A, e.B, (e.t.tests cd)⟩
 
 /-- **The planned table means the table** wherever `δ` reads it: each body planned keeps its meaning under its
-    arguments, by `Tm.planAt_den` against the entries after it, planned first. -/
+    arguments, by `Tm.planOpen_den` against the entries after it, planned first. -/
 theorem Defs.planAt_den {δ : Callee} : ∀ {D : Defs}, D.WF → Callee.Tab δ D → D.planAt.WF ∧ Callee.Tab δ D.planAt
   | [], _, _ => ⟨nofun, nofun⟩
   | e :: ds, hW, hD => by
     obtain ⟨hW', hD'⟩ := Defs.planAt_den (fun e h => hW e (List.mem_cons_of_mem _ h))
       (fun e h => hD e (List.mem_cons_of_mem _ h))
-    have he := hW e List.mem_cons_self
+    have hp := Tm.planOpen_den hW' _ (hW e List.mem_cons_self)
+    have he := Tm.openDiv_den hW' _ hp.2
     refine ⟨fun e' h' => ?_, fun e' h' => ?_⟩ <;> simp only [Defs.planAt, List.mem_cons] at h' <;> rcases h' with rfl | h'
-    · exact Tm.closeOne_WF _ (e.t.planAt_WF hW' he false)
+    · exact Tm.closeOne_WF _ he.2
     · exact hW' e' h'
     · intro ss
       exact (hD e List.mem_cons_self ss).trans ((Tm.closeOne_den _ _).trans
-        (e.t.planAt_den hW' he false ⟨(Val.args e.ks ss).v, δ⟩ hD').1).symm
+        ((he.1 ⟨(Val.args e.ks ss).v, δ⟩ hD').trans (hp.1 _ hD'))).symm
     · exact hD' e' h'
 
 theorem Defs.tests_den {δ : Callee} {D : Defs} (hW : D.WF) (hD : Callee.Tab δ D) :
@@ -1397,17 +1495,18 @@ theorem Defs.tests_den {δ : Callee} {D : Defs} (hW : D.WF) (hD : Callee.Tab δ 
   · intro ss; exact (hD e he ss).trans ((Tm.tests_den e.t (hW e he)).1 _).symm
 
 /-- The term that runs for the source term `s`, its calls read in the planned table `P` (`Defs.planAt`). -/
-def Tm.plan (P : Defs) {A B : Obj} (s : Tm A B) : Tm A B := (((s.planAt P P.dem false).tests P.dem).closeOne P.dem)
+def Tm.plan (P : Defs) {A B : Obj} (s : Tm A B) : Tm A B := (((s.planOpen P).tests P.dem).closeOne P.dem)
 
 /-- **`Tm.plan_den`**: the term that runs means the source term, at every valuation reading the planned table,
     wherever the source and the table's bodies are `WF`. -/
 theorem Tm.plan_den {P : Defs} (hW : P.WF) {A B : Obj} (s : Tm A B) (h : s.WF) (ρ : Val) (hl : Callee.Tab ρ.δ P) :
     (s.plan P).den ρ = s.den ρ :=
-  ((Tm.closeOne_den ρ _).trans ((Tm.tests_den _ (s.planAt_WF hW h false)).1 ρ)).trans (s.planAt_den hW h false ρ hl).1
+  have ho := Tm.planOpen_den hW s h
+  ((Tm.closeOne_den ρ _).trans ((Tm.tests_den _ ho.2).1 ρ)).trans (ho.1 ρ hl)
 
-/-- Planning keeps `Tm.WF` (`Tm.planAt_WF`, `Tm.tests_den`, `Tm.closeOne_WF`): a planned term is itself a premise of
+/-- Planning keeps `Tm.WF` (`Tm.planOpen_den`, `Tm.tests_den`, `Tm.closeOne_WF`): a planned term is itself a premise of
     `Tm.plan_den`, never computed to be checked. -/
 theorem Tm.plan_WF {P : Defs} (hW : P.WF) {A B : Obj} (s : Tm A B) (h : s.WF) : (s.plan P).WF :=
-  Tm.closeOne_WF _ (Tm.tests_den _ (s.planAt_WF hW h false)).2
+  Tm.closeOne_WF _ (Tm.tests_den _ (Tm.planOpen_den hW s h).2).2
 
 end Rel.Lang

@@ -40,6 +40,7 @@ def e₁ : N ⟶ X := N.U ≫ uq (R₂ ≫ X.U) ≫ X.U
 def rq {A B : Obj} (R : B ⟶ A) : A ⟶ B := R° ⊓ (𝟙 / R)
 def e₂ : N ⟶ X := N.U ≫ rq R₁ ≫ X.U
 
+set_option rel_compile.plan true
 #rel_compile prog
 
 -- `B` alone reaches `z`; `x` and `z` each have one source in `R₂`
