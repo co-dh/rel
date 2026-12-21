@@ -3,6 +3,8 @@ public import Rel.Programs.Prelude.Lean.Compile
 -- `perm° = perm` (`permRecip`), which `#rel_compile` reads for the converse of `perm`
  public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile  @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! # Minimum tardiness
 
 B&dM §10.3 (diag/aop/10-greedy.typ, "tardy"; companion §10.3, pp.144-149): jobs with a completion time `ct`, a due date

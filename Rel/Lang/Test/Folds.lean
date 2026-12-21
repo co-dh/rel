@@ -1,5 +1,7 @@
 module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! The order of `est`, `front`, `thinL` given as a converse `Q°` against the converse written out: a builtin

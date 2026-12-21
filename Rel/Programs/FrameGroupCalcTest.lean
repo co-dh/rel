@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameGroupCalc.Compile public meta import Rel.Programs.FrameGroupCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! One `#guard` per row of `Rel.Programs.FrameGroupCalc` that no theorem describes (`doc/rel-lean-subset.zh.typ` E4),

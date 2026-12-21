@@ -1,5 +1,7 @@
 module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! The kernel path, steps T4, T5, T7: `kernT45` uses `≤ < succ plus Λ E nil at` and the rows
     `∋ τ length setify sum snoc cons cat zip cons° snoc° cat°`, on inputs with empty cells and duplicate rows.
     `es`, `th` are `est(≤)`, `front(≤)` on `x` (`est` reads a set: `x ≫ setify`). A set-valued row is

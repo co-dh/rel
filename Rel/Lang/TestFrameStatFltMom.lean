@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameStatCalc.Compile public meta import Rel.Programs.FrameStatCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! The second moments at an `f64` column, the cast to `F` the identity: 0.5 2 3.5, mean 2; mean square

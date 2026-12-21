@@ -2076,6 +2076,10 @@ theorem longGreatest {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (h : ∃ b, S a b
 /-- `range lo hi ≤ 𝟙`: every range is a coreflexive. -/
 @[rel law] theorem rangeLeId (lo hi : Int) : range lo hi ≤ 𝟙 := fun _ _ h => h.1
 
+/-- `range lo hi ≫ range lo hi = range lo hi`: a coreflexive is idempotent. `rel`, not `rel law`: read as a word law,
+    its right side `range` would match its own left side again. -/
+@[rel] theorem rangeIdem (lo hi : Int) : range lo hi ≫ range lo hi = range lo hi := Core.Rel.corefl_comp_self _
+
 /-! ### Products and coproducts (Freyd §2.4, AOP §5.2-5.3): `⟨R, S⟩` and `[R, S]` are Core's `rpair` and `junc` -/
 
 -- the class laws Quicksort's calcs read at the root `Rel`

@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameCalc.Compile public meta import Rel.Programs.FrameCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! A comparison met with a table, `t ⊓ ≥`: the meet hands the comparison `t`'s pairs, so it tests those pairs one by

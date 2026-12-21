@@ -30,11 +30,11 @@ open Rel.Programs.knapsack in
     totals in `Num.U`), which the test data `X` meets (`xInv`): `subseq` keeps it (`subInv`), fusion runs at
     `T = D ⊓ within` (`knapNilT`, `knapSnocT`), and `knapFoldInv` drops `D ⊓` from the step again. -/
 theorem knapSpec : s = p :=
-  calc s = Λ (X ≫ subseq ≫ within) ≫ est R := rfl
-    _ = Λ (X ≫ D ≫ subseq ≫ within) ≫ est R := by rel_step [] xInv.symm
-    _ = Λ (X ≫ D ≫ subseq ≫ (D ⊓ within)) ≫ est R := by rel_step [] subInv
-    _ = Λ (X ≫ D ≫ ⦇nil, snoc ≫ (D ⊓ within) ⊔ π₁⦈) ≫ est R := by rel_step [subseq] (foldDropFusion knapNilT knapSnocT)
-    _ = Λ (X ≫ D ≫ ⦇nil, S⦈) ≫ est R := by rel_step [] knapFoldInv
+  calc s = K.U ≫ Λ (X ≫ subseq ≫ within) ≫ est R := rfl
+    _ = K.U ≫ Λ (X ≫ D ≫ subseq ≫ within) ≫ est R := by rel_step [] xInv.symm
+    _ = K.U ≫ Λ (X ≫ D ≫ subseq ≫ (D ⊓ within)) ≫ est R := by rel_step [] subInv
+    _ = K.U ≫ Λ (X ≫ D ≫ ⦇nil, snoc ≫ (D ⊓ within) ⊔ π₁⦈) ≫ est R := by rel_step [subseq] (foldDropFusion knapNilT knapSnocT)
+    _ = K.U ≫ Λ (X ≫ D ≫ ⦇nil, S⦈) ≫ est R := by rel_step [] knapFoldInv
     _ = p := by rel_step [Rel.Programs.knapsack.p] xInv
 
 open Rel.Programs.knapsack in
@@ -58,20 +58,21 @@ open Rel.Programs.knapsack in
     packing (`knapThinningZ`); on the invariant packings `X` reaches (`xInv`) they are the program's `R`, `Q`, `within`
     (`knapPU`, `knapLamU`, `estU`, `knapFoldInvZ`); `Λ` fuses with the map `X` (`knapLamX`) and `knapSpec` closes. -/
 theorem knapRefines : knap ≤ s :=
-  calc knap = X ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ est R := by rel_step [Rel.Programs.knapsack.knap, Rel.Programs.knapsack.kept] rfl
-    _ = X ≫ D ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ est R := by rel_step [] xInv.symm
-    _ = X ≫ D ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ U ≫ est R := by rel_step [] knapPU
-    _ = X ≫ D ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ U ≫ est Rz := by rel_step [] estU
-    _ = X ≫ D ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ est Rz := by rel_step [] knapPU.symm
-    _ ≤ X ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ est Rz := by rel_step [] knapThinningZ
-    _ = X ≫ D ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ est Rz := by rel_step [] xInv.symm
-    _ = X ≫ D ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ U ≫ est Rz := by rel_step [] knapLamU
-    _ = X ≫ D ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ U ≫ est R := by rel_step [] estU.symm
-    _ = X ≫ D ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ est R := by rel_step [] knapLamU.symm
-    _ = X ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ est R := by rel_step [] xInv
-    _ = Λ (X ≫ ⦇nil, snoc ≫ Wz ⊔ π₁⦈) ≫ est R := by rel_step [] knapLamX.symm
-    _ = Λ (X ≫ D ≫ ⦇nil, snoc ≫ Wz ⊔ π₁⦈) ≫ est R := by rel_step [] xInv.symm
-    _ = Λ (X ≫ D ≫ ⦇nil, S⦈) ≫ est R := by rel_step [] knapFoldInvZ
+  calc knap = K.U ≫ X ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ est R := by
+        rel_step [Rel.Programs.knapsack.knap, Rel.Programs.knapsack.kept, X, K.U] (rangeIdem 0 3)
+    _ = K.U ≫ X ≫ D ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ est R := by rel_step [] xInv.symm
+    _ = K.U ≫ X ≫ D ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ U ≫ est R := by rel_step [] knapPU
+    _ = K.U ≫ X ≫ D ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ U ≫ est Rz := by rel_step [] estU
+    _ = K.U ≫ X ≫ D ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ est Rz := by rel_step [] knapPU.symm
+    _ ≤ K.U ≫ X ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ est Rz := by rel_step [] knapThinningZ
+    _ = K.U ≫ X ≫ D ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ est Rz := by rel_step [] xInv.symm
+    _ = K.U ≫ X ≫ D ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ U ≫ est Rz := by rel_step [] knapLamU
+    _ = K.U ≫ X ≫ D ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ U ≫ est R := by rel_step [] estU.symm
+    _ = K.U ≫ X ≫ D ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ est R := by rel_step [] knapLamU.symm
+    _ = K.U ≫ X ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ est R := by rel_step [] xInv
+    _ = K.U ≫ Λ (X ≫ ⦇nil, snoc ≫ Wz ⊔ π₁⦈) ≫ est R := by rel_step [] knapLamX.symm
+    _ = K.U ≫ Λ (X ≫ D ≫ ⦇nil, snoc ≫ Wz ⊔ π₁⦈) ≫ est R := by rel_step [] xInv.symm
+    _ = K.U ≫ Λ (X ≫ D ≫ ⦇nil, S⦈) ≫ est R := by rel_step [] knapFoldInvZ
     _ = p := by rel_step [Rel.Programs.knapsack.p] xInv
     _ = s := knapSpec.symm
 

@@ -1,6 +1,8 @@
 module public import Rel.Programs.FrameJoinCalc.Compile
 public import Rel.Programs.FrameStatCalc.Compile public meta import Rel.Programs.FrameJoinCalc.Compile public meta import Rel.Programs.FrameStatCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! The dataframe library on columns at typed objects (`D` a `date`, `F` an `f64`): the verbs that only compare, order
