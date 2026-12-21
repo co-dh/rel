@@ -20,7 +20,7 @@ def d1 : Obj.long ⟶ Obj.long := Drop (𝟙 : Obj.long ⟶ Obj.long) {((), 1)} 
 def rd1 : Obj.long ⟶ Obj.long := RDrop (𝟙 : Obj.long ⟶ Obj.long) {((), 1)} x
 
 def rg : Obj.long ⟶ Obj.long := range (𝟙 : Obj.long ⟶ Obj.long) {((), 1)} {((), 3)} x
-def fb : Obj.long ⟶ Obj.long := filterBy (𝟙 : Obj.long ⟶ Obj.long) ({(5, 5)} : Obj.long ⟶ Obj.long) x
+def fb : Obj.long ⟶ Obj.long := filterBy ({(5, 5)} : Obj.long ⟶ Obj.long) x
 def rl : Obj.long ⟶ Obj.long := rolling (𝟙 : Obj.long ⟶ Obj.long) {((), 2)} (L x ≫ sum) x
 def cs : Obj.long ⟶ Obj.long := cumSum x
 def sh : Obj.long ⟶ Obj.one + Obj.long := shift {((), 1)} x

@@ -46,7 +46,7 @@ def RDrop (U : P ⟶ P) (n : Obj.one ⟶ Obj.long) (x : P ⟶ B) : P ⟶ B := ro
 
 def range (U : P ⟶ P) (a b : Obj.one ⟶ Obj.long) (x : P ⟶ B) : P ⟶ B :=
   Take U (pair b a ≫ minus) (Drop U a x)
-def filterBy (U : P ⟶ P) (p : B ⟶ B) (x : P ⟶ B) : P ⟶ B := Row.dom x ≫ asc U (pull x p) ≫ x
+def filterBy (p : B ⟶ B) (x : Obj.long ⟶ B) : Obj.long ⟶ B := Row.dom x ≫ asc (pull x p) ≫ x
 /-- The values below, at most, above or at least the one value `k` of `{(k, ∗)}`, as tests (q's `x < k` … `x >= k`). -/
 def below (k : Obj.long ⟶ Obj.one) : Obj.long ⟶ Obj.long := Row.dom («<» (𝟙 : Obj.long ⟶ Obj.long) ≫ k)
 def atMost (k : Obj.long ⟶ Obj.one) : Obj.long ⟶ Obj.long :=
@@ -67,10 +67,10 @@ def counts (S : P ⟶ P) (D : A ⟶ A) (R : A ⟶ P) : A ⟶ P :=
   agg R (length S) ⊔ (D - Row.dom R) ≫ (⊤ : A ⟶ Obj.one) ≫ ({((), 0)} : Obj.one ⟶ P)
 -- `⊤` onto the unit then its universe `{∗}`: the run reads `⊤`'s target from its right neighbour, and `inl` knows none
 def tot (R : A ⟶ B) : A ⟶ Obj.one + B := R ≫ inr ⊔ (𝟙 - Row.dom R) ≫ (⊤ : A ⟶ Obj.one) ≫ ({((), ())} : Obj.one ⟶ Obj.one) ≫ inl
-def filterJust (U : P ⟶ P) (c : B ⟶ Obj.one + C) (x : P ⟶ B) : P ⟶ B :=
-  filterBy U (Row.dom (c ≫ inr°)) x
-def filterNothing (U : P ⟶ P) (c : B ⟶ Obj.one + C) (x : P ⟶ B) : P ⟶ B :=
-  filterBy U (Row.dom (c ≫ inl°)) x
+def filterJust (c : B ⟶ Obj.one + C) (x : Obj.long ⟶ B) : Obj.long ⟶ B :=
+  filterBy (Row.dom (c ≫ inr°)) x
+def filterNothing (c : B ⟶ Obj.one + C) (x : Obj.long ⟶ B) : Obj.long ⟶ B :=
+  filterBy (Row.dom (c ≫ inl°)) x
 def shift (n : Obj.one ⟶ P) (x : P ⟶ B) : P ⟶ Obj.one + B :=
   Row.dom x ≫ tot (pair 𝟙 ((⊤ : P ⟶ Obj.one) ≫ n) ≫ minus ≫ x)
 def diff (n : Obj.one ⟶ P) (x : P ⟶ Obj.long) : P ⟶ Obj.one + Obj.long :=
@@ -80,8 +80,8 @@ def next (n : Obj.one ⟶ P) (x : P ⟶ B) : P ⟶ Obj.one + B :=
 
 def firstOrNothing (x : P ⟶ B) : Obj.one ⟶ Obj.one + B := tot (summarize («at» 0) x ≫ x)
 def lastOrNothing (U : P ⟶ P) (x : P ⟶ B) : Obj.one ⟶ Obj.one + B := tot (summarize last x ≫ x)
-def nulls (U : P ⟶ P) (c : B ⟶ Obj.one + C) (x : P ⟶ B) : Obj.one ⟶ P :=
-  count U (filterNothing U c x)
+def nulls (U : Obj.long ⟶ Obj.long) (c : B ⟶ Obj.one + C) (x : Obj.long ⟶ B) : Obj.one ⟶ Obj.long :=
+  count U (filterNothing c x)
 def fills (S : P ⟶ P) (c : P ⟶ Obj.one + C) : P ⟶ Obj.one + C :=
   let r := cumSum (counts S (Row.dom c) (Row.dom (c ≫ inr°)))
   let p := r ≫ (Row.dom (c ≫ inr°) ≫ r)°

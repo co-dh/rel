@@ -57,11 +57,11 @@ def quantile (U : Obj.long ⟶ Obj.long) (p : Obj.one ⟶ F) (c : Obj.long ⟶ C
   let w : Obj.long ⟶ F := ⟨(⊤ : Obj.long ⟶ Obj.one) ≫ ({((), 1)} : Obj.one ⟶ Obj.long) ≫ (Row.«$» : Obj.long ⟶ F),
     ⟨e, ⟨(⊤ : Obj.long ⟶ Obj.one) ≫ ({((), 0)} : Obj.one ⟶ Obj.long) ≫ (Row.«$» : Obj.long ⟶ F), e⟩ ≫ minus⟩ ≫ Row.max⟩ ≫ minus
   let q : Obj.long ⟶ F := Row.dom (⟨w, (⊤ : Obj.long ⟶ Obj.one) ≫ ({((), 0)} : Obj.one ⟶ Obj.long) ≫ (Row.«$» : Obj.long ⟶ F)⟩ ≫
-    cor («<» (𝟙 : F ⟶ F))°) ≫ ⟨w, sortBy U 𝟙 c ≫ (Row.«$» : C ⟶ F)⟩ ≫ Row.times
+    cor («<» (𝟙 : F ⟶ F))°) ≫ ⟨w, sortBy 𝟙 c ≫ (Row.«$» : C ⟶ F)⟩ ≫ Row.times
   summarize (L q ≫ sum) q
 /-- No interpolation, so any ordered `C` (DataHaskell `genericPercentile`): the sorted row at position `⌊h⌋`. -/
 def genericPercentile (U : Obj.long ⟶ Obj.long) (p : Obj.one ⟶ F) (c : Obj.long ⟶ C) : Obj.one ⟶ C :=
-  quantilePos U p c ≫ (Row.floor : F ⟶ Obj.long) ≫ Row.dom c ≫ sortBy U 𝟙 c
+  quantilePos U p c ≫ (Row.floor : F ⟶ Obj.long) ≫ Row.dom c ≫ sortBy 𝟙 c
 /-- Per row `(x − mean)/std`, the sample std (n − 1); none at one row. -/
 def zScore (U : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ C) : Obj.long ⟶ F :=
   ⟨⟨c ≫ (Row.«$» : C ⟶ F), (⊤ : Obj.long ⟶ Obj.one) ≫ summarize (L c ≫ avg U) c⟩ ≫ minus,

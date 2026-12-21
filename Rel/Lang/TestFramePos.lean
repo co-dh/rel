@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameCalc.Compile public meta import Rel.Programs.FrameCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! The position rows of `Rel.Programs.FrameCalc` on the fixture of `TestFrameCols`, against rows worked by hand:
@@ -24,8 +26,8 @@ def big : Obj.long ⟶ Obj.long := Row.dom (pair 𝟙 ((⊤ : Obj.long ⟶ Obj.o
 def t3 : Obj.long ⟶ K × Obj.long := Take (𝟙 : Obj.long ⟶ Obj.long) ({((), 3)} : Obj.one ⟶ Obj.long) x
 def d3 : Obj.long ⟶ K × Obj.long := Drop (𝟙 : Obj.long ⟶ Obj.long) ({((), 3)} : Obj.one ⟶ Obj.long) x
 def rg : Obj.long ⟶ K × Obj.long := range (𝟙 : Obj.long ⟶ Obj.long) ({((), 2)} : Obj.one ⟶ Obj.long) ({((), 5)} : Obj.one ⟶ Obj.long) x
-def pz : Obj.long ⟶ Obj.long := asc (𝟙 : Obj.long ⟶ Obj.long) (Row.dom (x ≫ π₂ ≫ big))
-def fb : Obj.long ⟶ K × Obj.long := filterBy (𝟙 : Obj.long ⟶ Obj.long) (Row.dom (π₂ ≫ big)) x
+def pz : Obj.long ⟶ Obj.long := asc (Row.dom (x ≫ π₂ ≫ big))
+def fb : Obj.long ⟶ K × Obj.long := filterBy (Row.dom (π₂ ≫ big)) x
 def tm3 : Obj.long ⟶ K × Obj.long := RTake (𝟙 : Obj.long ⟶ Obj.long) ({((), 3)} : Obj.one ⟶ Obj.long) x
 def tm10 : Obj.long ⟶ K × Obj.long := RTake (𝟙 : Obj.long ⟶ Obj.long) ({((), 10)} : Obj.one ⟶ Obj.long) x
 def dm3 : Obj.long ⟶ K × Obj.long := RDrop (𝟙 : Obj.long ⟶ Obj.long) ({((), 3)} : Obj.one ⟶ Obj.long) x

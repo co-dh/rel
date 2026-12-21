@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameCalc.Compile public meta import Rel.Programs.FrameCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! The column rows of the frame library (plan M0), each API row once on the eight-row fixture `x` (`k = B A B C A C B A`,
@@ -65,9 +67,9 @@ def mx : Obj.one ⟶ N := summarize (L (x ≫ π₂) ≫ ⦇{((), 0)}, Row.max�
 -- arith verbs: `v div 2`, `v mod 2`; `and`, `or`, `not` of tests as `⊓`, `⊔`, `-` of coreflexives
 def dv : I ⟶ N := x ≫ π₂ ≫ ⟨𝟙, (⊤ : N ⟶ Obj.one) ≫ {((), 2)}⟩ ≫ Row.div
 def md : I ⟶ N := x ≫ π₂ ≫ ⟨𝟙, (⊤ : N ⟶ Obj.one) ≫ {((), 2)}⟩ ≫ Row.mod
-def fa : I ⟶ K × N := filterBy (𝟙 : I ⟶ I) (Row.dom (π₁ ≫ {(K.A, K.A)}) ⊓ Row.dom (π₂ ≫ big)) x
-def fo : I ⟶ K × N := filterBy (𝟙 : I ⟶ I) (Row.dom (π₁ ≫ {(K.C, K.C)}) ⊔ Row.dom (π₂ ≫ seven)) x
-def fn : I ⟶ K × N := filterBy (𝟙 : I ⟶ I) (𝟙 - Row.dom (π₂ ≫ big)) x
+def fa : I ⟶ K × N := filterBy (Row.dom (π₁ ≫ {(K.A, K.A)}) ⊓ Row.dom (π₂ ≫ big)) x
+def fo : I ⟶ K × N := filterBy (Row.dom (π₁ ≫ {(K.C, K.C)}) ⊔ Row.dom (π₂ ≫ seven)) x
+def fn : I ⟶ K × N := filterBy (𝟙 - Row.dom (π₂ ≫ big)) x
 
 #rel_compile prog
 

@@ -21,8 +21,8 @@ def tq : N ⟶ N := {(0, 5), (1, 6), (2, 9)}
 def vq : N ⟶ N := {(5, 5), (6, 6), (7, 7)}
 def t1 : N ⟶ N := dom x ≫ ⊤ ≫ dom y
 def t2 : N ⟶ N := dom x ≫ (⊤ : N ⟶ Obj.one) ≫ ({((), ())} : Obj.one ⟶ Obj.one) ≫ (⊤ : Obj.one ⟶ N) ≫ dom y
-def t3 : N ⟶ N × N := asc 𝟙 (ran ⟨𝟙, x⟩) ≫ (x × 𝟙)
-def t4 : N ⟶ N × N := asc 𝟙 (ran ⟨𝟙, dom x ≫ tt⟩) ≫ (x × 𝟙) ≫ (𝟙 × inl°)
+def t3 : N ⟶ N × N := asc (ran ⟨𝟙, x⟩) ≫ (x × 𝟙)
+def t4 : N ⟶ N × N := asc (ran ⟨𝟙, dom x ≫ tt⟩) ≫ (x × 𝟙) ≫ (𝟙 × inl°)
 def t5 : N ⟶ N := tq ⊓ (⊤ ≫ vq)
 
 abbrev F : Obj := Obj.long
@@ -33,8 +33,8 @@ def JF : F ⟶ F := {(0, 5), (2, 6)}
 def ttF : F ⟶ F + Obj.one := JF ≫ inl ⊔ (F.U - dom JF) ≫ (⊤ : F ⟶ Obj.one) ≫ ({((), ())} : Obj.one ⟶ Obj.one) ≫ inr
 def t1F : F ⟶ F := dom xF ≫ ⊤ ≫ dom yF
 def t2F : F ⟶ F := dom xF ≫ (⊤ : F ⟶ Obj.one) ≫ ({((), ())} : Obj.one ⟶ Obj.one) ≫ (⊤ : Obj.one ⟶ F) ≫ dom yF
-def t3F : F ⟶ F × F := asc F.U (ran ⟨𝟙, xF⟩) ≫ (xF × 𝟙)
-def t4F : F ⟶ F × F := asc F.U (ran ⟨𝟙, dom xF ≫ ttF⟩) ≫ (xF × 𝟙) ≫ (𝟙 × inl°)
+def t3F : Obj.long ⟶ F × F := asc (ran ⟨𝟙, xF⟩) ≫ (xF × 𝟙)
+def t4F : Obj.long ⟶ F × F := asc (ran ⟨𝟙, dom xF ≫ ttF⟩) ≫ (xF × 𝟙) ≫ (𝟙 × inl°)
 
 #rel_compile prog
 

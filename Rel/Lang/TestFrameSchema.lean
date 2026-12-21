@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameJoinCalc.Compile public meta import Rel.Programs.FrameJoinCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! The dataframe library on tables with named columns (PLAN D.9/D.11): each entry is a definition whose parameter is
@@ -43,22 +45,22 @@ abbrev Dim : Obj := K × E
 /-- select -/
 def sel (t : N ⟶ Trade) : N ⟶ K × N := t ≫ pair sym px
 /-- filterBy: side = buy; qty > 4 -/
-def buys (t : N ⟶ Trade) : N ⟶ Trade := filterBy 𝟙 (Row.dom (side ≫ ({(S.buy, S.buy)} : S ⟶ S))) t
+def buys (t : N ⟶ Trade) : N ⟶ Trade := filterBy (Row.dom (side ≫ ({(S.buy, S.buy)} : S ⟶ S))) t
 def big (t : N ⟶ Trade) : N ⟶ Trade :=
-  filterBy 𝟙 (Row.dom (qty ≫ above {(4, ())})) t
+  filterBy (Row.dom (qty ≫ above {(4, ())})) t
 /-- derive val = px × qty: `TradeV = Trade × N` is `Trade` with one more column, so `⟨𝟙, …⟩` reaches it -/
 def derived (t : N ⟶ Trade) : N ⟶ Trade × N := t ≫ pair 𝟙 (pair px qty ≫ Row.times)
 /-- sortBy px -/
-def byPx (t : N ⟶ Trade) : N ⟶ Trade := sortBy 𝟙 px t
+def byPx (t : N ⟶ Trade) : N ⟶ Trade := sortBy px t
 /-- aggregate by sym: sum of qty, count; groups in first-occurrence order A B C D: `{sym, qty, n}` -/
 def bySym (t : N ⟶ Trade) : N ⟶ (K × N) × N :=
-  aggregate 𝟙 sym (pair (L (t ≫ qty) ≫ sum) (length 𝟙)) t ≫ pair (pair π₁ (π₂ ≫ π₁)) (π₂ ≫ π₂)
+  aggregate sym (pair (L (t ≫ qty) ≫ sum) (length 𝟙)) t ≫ pair (pair π₁ (π₂ ≫ π₁)) (π₂ ≫ π₂)
 /-- innerJoin on sym: row 4 (`D`) has no match: `{sym, px, sector}` -/
 def enrich (t : N ⟶ Trade) (d : N ⟶ Dim) : N ⟶ (K × N) × E :=
-  innerJoin 𝟙 sym π₁ t d ≫ pair (pair (π₁ ≫ sym) (π₁ ≫ px)) (π₂ ≫ π₂)
+  innerJoin sym π₁ t d ≫ pair (pair (π₁ ≫ sym) (π₁ ≫ px)) (π₂ ≫ π₂)
 /-- leftJoin on sym: the missing `D` gets the sector `na` -/
 def sector (t : N ⟶ Trade) (d : N ⟶ Dim) : N ⟶ K × E :=
-  leftJoin 𝟙 sym π₁ t d ≫ pair (π₁ ≫ sym) (π₂ ≫ [({((), E.na)} : Obj.one ⟶ E), π₂])
+  leftJoin sym π₁ t d ≫ pair (π₁ ≫ sym) (π₂ ≫ [({((), E.na)} : Obj.one ⟶ E), π₂])
 /-- topK by px -/
 def top3 (t : N ⟶ Trade) : N ⟶ Trade := topK 𝟙 {((), 3)} px t
 

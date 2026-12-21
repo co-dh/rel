@@ -15,11 +15,13 @@ rel_module
 namespace Rel.Programs.MonoStack
 open Rel Rel.Prog Rel.Prelude
 
-/-- an index, a rank -/
+/-- an index -/
 abbrev I : Obj := Obj.long
+/-- a rank: its own object, since `iasc` gives ranks in `Obj.long` and indices in the column's object -/
+abbrev K : Obj := Obj.long
 
 /-- the specification: from a rank, the least later rank whose element under `s` is in `R` from its own -/
-def firstAbove (R s : I ⟶ I) : I ⟶ I := Λ ((· < ·) ⊓ s ≫ R ≫ s°) ≫ est (· < ·)
+def firstAbove (R : I ⟶ I) (s : K ⟶ I) : K ⟶ K := Λ ((· < ·) ⊓ s ≫ R ≫ s°) ≫ est (· < ·)
 /-- the monotone stack at `x`: the stack is the set of the visible elements, each in `R` from those nearer; pop the
     tops `t` not in `R` from `x`, record `x` with the `R`-least kept (the top), push `x` -/
 def push (R : I ⟶ I) : I × (I.P × (I × I).P) ⟶ I.P × (I × I).P :=
@@ -27,7 +29,7 @@ def push (R : I ⟶ I) : I × (I.P × (I × I).P) ⟶ I.P × (I × I).P :=
   ⟨Λ (π₁ ⊔ up), Λ (π₂ ≫ π₂ ≫ elems ≫ ∋ ⊔ ⟨π₁, Λ up ≫ est R⟩)⟩
 /-- q's `nextBy[r]`: for each element of `s`, the first later element of `s` in `R` from it, by the stack over `s`
     from its end -/
-def nxt (R s : I ⟶ I) : I ⟶ I :=
+def nxt (R : I ⟶ I) (s : K ⟶ I) : I ⟶ I :=
   ran s ≫ ⟨(⊤ : I ⟶ Obj.one), 𝟙⟩ ≫ flat (Λ (⊤ ≫ dom s) ≫ elems ≫ L s ≫ ⦇⟨Λ ⊥, Λ ⊥⟩, push R⦈ʳ ≫ π₂ ≫ elems ≫ ∋)
 
 /-- the suffixes of the list headed by an element in `R` from `x` -/
@@ -41,7 +43,7 @@ def recs (R : I ⟶ I) : I.L ⟶ I.P := ⦇Λ ⊥, Λ (π₁ ⊔ π₂ ≫ elems
 
 /-- the stack computes the specification, carried from ranks to elements by a simple `s`, for an antisymmetric `R`
     where a popped top answers nobody to its left: `R(z,t)` gives `R(z,y)` or `R(y,t)` (`<`, `≤`, `>`, `≥`) -/
-theorem nxtSpec (R s : I ⟶ I) (hs : s° ≫ s ≤ 𝟙) (hA : R ⊓ R° ≤ 𝟙) (hH : ⟨R, ⊤⟩ ≤ ⟨⊤, R⟩ ⊔ ⊤ ≫ ⟨𝟙, R°⟩) :
+theorem nxtSpec (R : I ⟶ I) (s : K ⟶ I) (hs : s° ≫ s ≤ 𝟙) (hA : R ⊓ R° ≤ 𝟙) (hH : ⟨R, ⊤⟩ ≤ ⟨⊤, R⟩ ⊔ ⊤ ≫ ⟨𝟙, R°⟩) :
     s° ≫ firstAbove R s ≫ s = nxt R s :=
   calc s° ≫ firstAbove R s ≫ s
         = ran s ≫ s° ≫ firstAbove R s ≫ s := by rel_step [] (ranConv s)

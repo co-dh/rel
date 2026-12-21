@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameJoinCalc.Compile public meta import Rel.Programs.FrameJoinCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! REL-TICK-BENCH: seven tick-database queries over a tick table `t` (key = row index; `Tick = {time, sym, price,
@@ -23,7 +25,7 @@ def amt : Tick ⟶ Obj.long := lift2 Row.times price size
 def proj (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long × Obj.long := t ≫ pair sym price
 /-- where: time in 10:00–11:00 (µs after midnight) and price above 0 -/
 def wh (t : Obj.long ⟶ Tick) : Obj.long ⟶ Tick :=
-  filterBy 𝟙 (Row.dom (time ≫ above {(36000000000, ())} ≫ below {(39600000000, ())}) ≫ Row.dom (price ≫ above {(0, ())})) t
+  filterBy (Row.dom (time ≫ above {(36000000000, ())} ≫ below {(39600000000, ())}) ≫ Row.dom (price ≫ above {(0, ())})) t
 /-- pointwise: notional = price × size -/
 def notional (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long := t ≫ amt
 /-- last price by sym, groups in first-occurrence order: `{sym, price}` -/
@@ -32,26 +34,26 @@ def lastPx (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long × Obj.long := Row.la
 def bySym (t : Obj.long ⟶ Tick) : Obj.long ⟶ (Obj.long × Obj.long) × Obj.long :=
   Row.sumBy (t ≫ sym) (t ≫ pair amt size) ≫ pair (pair π₁ (π₂ ≫ π₁)) (π₂ ≫ π₂)
 /-- distinct of one column -/
-def dist (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long := distinct 𝟙 (t ≫ sym)
+def dist (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long := distinct (t ≫ sym)
 /-- inner join with the reference table on sym: `{price, sector}` -/
 def joined (t : Obj.long ⟶ Tick) (r : Obj.long ⟶ Obj.long × Obj.long) : Obj.long ⟶ Obj.long × Obj.long :=
-  innerJoin 𝟙 sym π₁ t r ≫ pair (π₁ ≫ price) (π₂ ≫ π₂)
+  innerJoin sym π₁ t r ≫ pair (π₁ ≫ price) (π₂ ≫ π₂)
 
 /-- micro bench of `take`/`rtake` (TAKE-SHORT): per sym, Σ price over its first (last) `k` ticks, a sym of fewer
     ticks has no row (owner G): `{sym, Σ}` -/
 def takeK (k : Obj.one ⟶ Obj.long) (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long × Obj.long :=
-  aggregate 𝟙 sym (take k ≫ L (t ≫ price) ≫ sum) t
+  aggregate sym (take k ≫ L (t ≫ price) ≫ sum) t
 def rtakeK (k : Obj.one ⟶ Obj.long) (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long × Obj.long :=
-  aggregate 𝟙 sym (rtake k ≫ L (t ≫ price) ≫ sum) t
+  aggregate sym (rtake k ≫ L (t ≫ price) ≫ sum) t
 def take5 (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long × Obj.long := takeK {((), 5)} t
 def rtake5 (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long × Obj.long := rtakeK {((), 5)} t
 
 /-- IASC9: q's `iasc price`, `asc distinct sym`, `rank price` and `select from t where sym in r.sym`; the last three `asc`
     a coreflexive, which runs the set row `asc` (`Tm.ascGen`) -/
-def gradePx (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long := iasc 𝟙 (t ≫ price)
-def ascSym (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long := asc 𝟙 (ran (t ≫ sym))
-def rankPx (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long := rank 𝟙 (t ≫ price)
-def semi (t : Obj.long ⟶ Tick) (r : Obj.long ⟶ Obj.long × Obj.long) : Obj.long ⟶ Tick := semiJoin 𝟙 sym π₁ t r
+def gradePx (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long := iasc (t ≫ price)
+def ascSym (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long := asc (ran (t ≫ sym))
+def rankPx (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long := rank (t ≫ price)
+def semi (t : Obj.long ⟶ Tick) (r : Obj.long ⟶ Obj.long × Obj.long) : Obj.long ⟶ Tick := semiJoin sym π₁ t r
 
 /-- a check, an answer's `countSum` compared against q's (not timed), is written as the one row 0 of a table -/
 def row0 : Obj.long ⟶ Obj.one := {(0, ())}

@@ -1,5 +1,7 @@
 module   public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile  public meta import Rel.Lang.RelCompile  public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! The row `asc(P)` (q's `asc` of a set: `j ↦` the `j`-th smallest element of `dom P`) and the prelude's `iasc(c)`
     (q's `iasc` of a column: `asc(ran⟨c,dom(c)⟩)π₂`, the positions of `c` in stable ascending order), at a declared
     object and at the unbounded `obj N`. Expected rows worked by hand. -/
@@ -22,11 +24,11 @@ def a : N ⟶ N := {(0, 7), (1, 3), (2, 7)}
 def b : N ⟶ N := {(0, 4), (1, 1), (2, 4), (3, 1), (4, 0)}
 def c : N ⟶ Z := {(0, 2), (1, -3), (2, 0), (3, -5), (4, 2)}
 def k : N ⟶ K := {(0, K.B), (1, K.A)}
-def as : N ⟶ N := asc N.U s
-def ia : N ⟶ N := iasc N.U a
-def ib : N ⟶ N := iasc N.U b
-def ic : N ⟶ N := iasc N.U c
-def ik : N ⟶ N := iasc N.U k
+def as : Obj.long ⟶ N := asc s
+def ia : Obj.long ⟶ N := iasc a
+def ib : Obj.long ⟶ N := iasc b
+def ic : Obj.long ⟶ N := iasc c
+def ik : Obj.long ⟶ N := iasc k
 -- At the unbounded object (`M`, no universe, the old `ascU`'s `obj N`) a row runs on demand (§a), so each is read at
 -- a frame's positions: `asM` at `dom(bM)`'s 0…4, of which `asc(sM)` has 0…3; `iasc(x)` at `dom(x)`, its own domain.
 abbrev M : Obj := Obj.long
@@ -34,20 +36,20 @@ def sM : M ⟶ M := {(7, 7), (3, 3), (9, 9), (2, 2)}
 def aM : M ⟶ M := {(0, 7), (1, 3), (2, 7)}
 def bM : M ⟶ M := {(0, 4), (1, 1), (2, 4), (3, 1), (4, 0)}
 def cM : M ⟶ M := {(0, 2), (1, -3), (2, 0), (3, -5), (4, 2)}
-def asM : M ⟶ M := dom bM ≫ asc 𝟙 sM
-def iaM : M ⟶ M := dom aM ≫ iasc 𝟙 aM
-def ibM : M ⟶ M := dom bM ≫ iasc 𝟙 bM
-def icM : M ⟶ M := dom cM ≫ iasc 𝟙 cM
+def asM : M ⟶ M := dom bM ≫ asc sM
+def iaM : M ⟶ M := dom aM ≫ iasc aM
+def ibM : M ⟶ M := dom bM ≫ iasc bM
+def icM : M ⟶ M := dom cM ≫ iasc cM
 def p : N ⟶ N := {(0, 1), (1, 2), (2, 0)}
-def ip : N ⟶ N := iasc N.U p
-def iip : N ⟶ N := iasc N.U (iasc N.U p)
+def ip : Obj.long ⟶ N := iasc p
+def iip : Obj.long ⟶ Obj.long := iasc (iasc p)
 def x : N ⟶ N := {(0, 9), (1, 5), (2, 6)}
-def iix : N ⟶ N := iasc N.U (iasc N.U x)
+def iix : Obj.long ⟶ Obj.long := iasc (iasc x)
 -- keyed off the positions, so `iasc` takes the pairs path (`Tab.iascPairs`)
 def aS : N ⟶ N := {(1, 7), (4, 3), (6, 7)}
-def iaS : N ⟶ N := iasc N.U aS
+def iaS : Obj.long ⟶ N := iasc aS
 -- `asc` is q's sort of a column (the prelude's `iasc ≫ c`), not the numbering of its set: `7 3 7` sorts to `3 7 7`
-def sa : N ⟶ N := asc N.U a
+def sa : Obj.long ⟶ N := asc a
 
 #rel_compile prog
 

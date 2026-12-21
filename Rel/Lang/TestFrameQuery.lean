@@ -13,14 +13,14 @@ open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc
 namespace Rel.Lang.TestFrameQuery
 
 /-- Q1: keys < 50, the sum per key, the 3 keys of largest sum, as (key, sum); the frame is `TestFrameScale.frame` -/
-def q1 (x : Obj.long ⟶ Obj.long × Obj.long) : Obj.long ⟶ Obj.long × Obj.long := topK 𝟙 {((), 3)} π₂ (aggSum 𝟙 k50 x)
+def q1 (x : Obj.long ⟶ Obj.long × Obj.long) : Obj.long ⟶ Obj.long × Obj.long := topK 𝟙 {((), 3)} π₂ (aggSum k50 x)
 
 /-- row i = (i mod 4, ((i div 4) mod 5, i)): two key columns and a value -/
 def cells (P : Obj.one ⟶ Obj.long) : Obj.long ⟶ Obj.long × (Obj.long × Obj.long) :=
   ran P ≫ pair (sec Row.mod {((), 4)}) (pair (sec Row.div {((), 4)} ≫ sec Row.mod {((), 5)}) 𝟙)
 /-- Q2: sum per (a, b), largest sum first -/
 def q2 (x : Obj.long ⟶ Obj.long × (Obj.long × Obj.long)) : Obj.long ⟶ (Obj.long × Obj.long) × Obj.long :=
-  sortByDesc 𝟙 π₂ (aggregate 𝟙 (pair π₁ (π₂ ≫ π₁)) (L (x ≫ π₂ ≫ π₂) ≫ sum) x)
+  sortByDesc 𝟙 π₂ (aggregate (pair π₁ (π₂ ≫ π₁)) (L (x ≫ π₂ ≫ π₂) ≫ sum) x)
 /-- T rows per `r = i mod 20 = a + 4b`, sum `Tr + c`; group `r` is position `r`, sorted `r = 19…0` -/
 def q2E (T c : Obj.one ⟶ Obj.long) : Obj.long ⟶ (Obj.long × Obj.long) × Obj.long :=
   ran (digit {((), 0), ((), 1)}) ≫ pair ((⊤ : Obj.long ⟶ Obj.one) ≫ {((), 19)}) 𝟙 ≫ minus ≫
@@ -31,31 +31,31 @@ def dim : Obj.long ⟶ Obj.long × (Obj.long × Obj.long) :=
   ran d2 ≫ pair 𝟙 (pair (sec Row.mod {((), 4)}) (sec Row.div {((), 50)}))
 /-- sales joined to products, flag 0 only -/
 def flag0 (x : Obj.long ⟶ Obj.long × Obj.long) : Obj.long ⟶ (Obj.long × Obj.long) × (Obj.long × (Obj.long × Obj.long)) :=
-  filterBy 𝟙 (Row.dom (π₂ ≫ π₂ ≫ π₂ ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))) (innerJoin 𝟙 π₁ π₁ x dim)
+  filterBy (Row.dom (π₂ ≫ π₂ ≫ π₂ ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))) (innerJoin π₁ π₁ x dim)
 /-- Q3: the sum of value per region over `flag0` -/
 def q3 (x : Obj.long ⟶ Obj.long × Obj.long) : Obj.long ⟶ Obj.long × Obj.long :=
-  aggregate 𝟙 (π₂ ≫ π₂ ≫ π₁) (L (flag0 x ≫ π₁ ≫ π₂) ≫ sum) (flag0 x)
+  aggregate (π₂ ≫ π₂ ≫ π₁) (L (flag0 x ≫ π₁ ≫ π₂) ≫ sum) (flag0 x)
 
 /-- row i = (i mod 10, i div 10) -/
 def ticks (P : Obj.one ⟶ Obj.long) : Obj.long ⟶ Obj.long × Obj.long :=
   ran P ≫ pair (sec Row.mod {((), 10)}) (sec Row.div {((), 10)})
 /-- Q4: sorted by key, (key, running sum of the value within the key) -/
 def q4 (x : Obj.long ⟶ Obj.long × Obj.long) : Obj.long ⟶ Obj.long × Obj.long :=
-  pair (sortBy 𝟙 π₁ x ≫ π₁) (sumsBy (sortBy 𝟙 π₁ x ≫ π₁) (sortBy 𝟙 π₁ x ≫ π₂))
+  pair (sortBy π₁ x ≫ π₁) (sumsBy (sortBy π₁ x ≫ π₁) (sortBy π₁ x ≫ π₂))
 /-- T rows per key; sorted row p is (p div T, t = p mod T), running sum 0+…+t -/
 def q4E (P T : Obj.one ⟶ Obj.long) : Obj.long ⟶ Obj.long × Obj.long := ran P ≫ pair (sec Row.div T) (sec Row.mod T ≫ tri)
 /-- Q4': on `r` = Q4's frame, the last running sum of each key is the key's total (`take(-1) at(0)` is `last`) -/
-def q4t (r : Obj.long ⟶ Obj.long × Obj.long) : Obj.long ⟶ Obj.long × Obj.long := aggregate 𝟙 π₁ (L (r ≫ π₂) ≫ last) r
+def q4t (r : Obj.long ⟶ Obj.long × Obj.long) : Obj.long ⟶ Obj.long × Obj.long := aggregate π₁ (L (r ≫ π₂) ≫ last) r
 /-- each key `0…9` at position itself, its total `c` -/
 def q4tE (c : Obj.one ⟶ Obj.long) : Obj.long ⟶ Obj.long × Obj.long := ran D ≫ pair 𝟙 ((⊤ : Obj.long ⟶ Obj.one) ≫ c)
 
 /-- dimension keys 0…49 only: (p, p+1) -/
 def dim50 : Obj.long ⟶ Obj.long × Obj.long := k50 ≫ pair 𝟙 (succ 𝟙)
 def lj5 (x : Obj.long ⟶ Obj.long × Obj.long) : Obj.long ⟶ (Obj.long × Obj.long) × (Obj.one + (Obj.long × Obj.long)) :=
-  leftJoin 𝟙 π₁ π₁ x dim50
+  leftJoin π₁ π₁ x dim50
 /-- Q5: on `l` = `lj5`'s frame, (unmatched rows, sum of the dimension value over the matched rows) -/
 def q5 (l : Obj.long ⟶ (Obj.long × Obj.long) × (Obj.one + (Obj.long × Obj.long))) : Obj.one ⟶ Obj.long × Obj.long :=
-  pair (nulls 𝟙 π₂ l) (summarize (L (filterJust 𝟙 π₂ l ≫ π₂ ≫ inr° ≫ π₂) ≫ sum) (filterJust 𝟙 π₂ l))
+  pair (nulls 𝟙 π₂ l) (summarize (L (filterJust π₂ l ≫ π₂ ≫ inr° ≫ π₂) ≫ sum) (filterJust π₂ l))
 
 /-! n = 10³ -/
 

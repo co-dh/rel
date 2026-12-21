@@ -21,10 +21,10 @@ abbrev K.C : K.El := 2
 /-- `k = B A B C A C B A`, `v = 5 3 5 1 7 2 1 3`. -/
 def x : Obj.long ⟶ K × Obj.long :=
   {(0, (K.B, 5)), (1, (K.A, 3)), (2, (K.B, 5)), (3, (K.C, 1)), (4, (K.A, 7)), (5, (K.C, 2)), (6, (K.B, 1)), (7, (K.A, 3))}
-def fo : Obj.long ⟶ Obj.long := firstOcc (𝟙 : Obj.long ⟶ Obj.long) (x ≫ π₁)
-def gr : Obj.long ⟶ Obj.long := group (𝟙 : Obj.long ⟶ Obj.long) (x ≫ π₁)
-def di : Obj.long ⟶ K × Obj.long := distinct (𝟙 : Obj.long ⟶ Obj.long) x
-def ag : Obj.long ⟶ K × Obj.long := aggregate (𝟙 : Obj.long ⟶ Obj.long) π₁ (L (x ≫ π₂) ≫ sum) x
+def fo : Obj.long ⟶ Obj.long := firstOcc (x ≫ π₁)
+def gr : Obj.long ⟶ Obj.long := group (x ≫ π₁)
+def di : Obj.long ⟶ K × Obj.long := distinct x
+def ag : Obj.long ⟶ K × Obj.long := aggregate π₁ (L (x ≫ π₂) ≫ sum) x
 def vc : Obj.long ⟶ K × Obj.long := valueCounts (𝟙 : Obj.long ⟶ Obj.long) π₁ x
 def cd : Obj.one ⟶ Obj.long := countDistinct (𝟙 : Obj.long ⟶ Obj.long) x
 
