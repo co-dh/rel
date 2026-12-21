@@ -87,8 +87,9 @@ inductive Tm : Obj → Obj → Type where
       `cv`: the constant of the converse `c°` (`convTm`), `none` where no converse runs on demand. `c°` is `c` itself
       where it is a theorem (`perm° = perm`, which the fold `perm` is cannot derive), else `c'` the converse the body
       `b` derives. A closed part `R` numbered `k` among the program's closed parts (`Tm.number`) is the nullary call
-      `call [] (slotName k) none [] R`: its code is built once (`Code.shares`). -/
-  | call {A B : Obj} (ks : List Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) (b : Tm A B) : Tm A B
+      `call (slotName k) none []`: its code is built once (`Code.shares`). The call names its table entry by the key
+      `(c, os)` and carries no body (`Entry`, `Defs`): the body is stored once, in the program's table. -/
+  | call {A B : Obj} (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) : Tm A B
   /-- `f` given one more argument `x`: a relation, a pair test, or the universe of one of its object variables. -/
   | arg {A B C D : Obj} (f : Tm A B) (x : Tm C D) : Tm A B
   /-- `νX : φ`, `X` the variable `k`: rounds of `body` from `S`, the conjuncts of `φ` without `X`, down to the
@@ -180,11 +181,44 @@ def _root_.Lean.Name.slot? : Lean.Name → Option Nat
   | .num `_slot k => some k
   | _ => none
 
-/-- The closed part `R` numbered `k`. -/
-def Tm.slot {A B : Obj} (k : Nat) (R : Tm A B) : Tm A B := .call [] (slotName k) none [] R
+/-- The closed part numbered `k`: a nullary call of its slot, whose term is the share table's entry `k`. -/
+def Tm.slot {A B : Obj} (k : Nat) : Tm A B := .call (slotName k) none []
 
 /-- A built term with its objects. -/
 abbrev Res := (A : Obj) × (B : Obj) × Tm A B
+
+/-- A definition's body at one tuple of objects `os`, with the variables `ks` its arguments bind: the table entry a
+    call names by its key `(c, os)`. -/
+structure Entry where
+  c : Lean.Name
+  os : List Obj
+  ks : List Nat
+  A : Obj
+  B : Obj
+  t : Tm A B
+
+/-- A program's table, newest entry first: an entry reads only the entries after it (pushed before it), so the table
+    is acyclic by construction. -/
+abbrev Defs := List Entry
+
+/-- What each definition gives a pass over a term, by its key `(c, os)` at `A ⟶ B`: a call reads this, never a body. -/
+abbrev Calls (β : Obj → Obj → Type) := Lean.Name → List Obj → (A B : Obj) → β A B
+
+/-- The table read entry by entry: at the key of `e :: ds`, `f e` given the reading of `ds` (what its body's calls
+    read); `z` at a key no entry has. Every per-entry pass is one (`Defs.den`, `Defs.dem`, the code), so each reads
+    a body once per entry, never a copy at a call. -/
+def Defs.read {β : Obj → Obj → Type} (z : (A B : Obj) → β A B) (f : (e : Entry) → Calls β → β e.A e.B) :
+    Defs → Calls β
+  | [], _, _, A, B => z A B
+  | e :: ds, c, os, A, B => if h : e.c = c ∧ e.os = os ∧ e.A = A ∧ e.B = B then h.2.2.1 ▸ h.2.2.2 ▸ f e (Defs.read z f ds)
+      else Defs.read z f ds c os A B
+
+/-- The entry at the key `(c, os)` at `A ⟶ B`: its parameters and body, and the entries after it, which it reads. -/
+def Defs.find? (D : Defs) : Calls fun A B => Option (List Nat × Tm A B × Defs) :=
+  fun c os A B => match D with
+  | [] => none
+  | e :: ds => if h : e.c = c ∧ e.os = os ∧ e.A = A ∧ e.B = B then some (e.ks, h.2.2.1 ▸ h.2.2.2 ▸ e.t, ds)
+      else Defs.find? ds c os A B
 
 /-- The object variables `σ` that make the pattern `o` the object `A`, extending `σ`: none where they cannot. -/
 def OExp.unify : OExp → Obj → List (String × Obj) → Option (List (String × Obj))
@@ -214,22 +248,26 @@ def Prim.mapAt (r : Prim) (A B : Obj) : Bool :=
   | none => false
 
 /-- `t` denotes a map, simple and entire (`Tm.isMap_den`), by its form: `𝟙`, `π₁` `π₂`, `inl` `inr`, `α`, and their
-    `≫`, `⟨,⟩` and calls, and registered map rows at their signatures. This selects `E(f)` for `P(f)`
-    (`Tm.pMap_den`, `doc/set-type.zh.typ` U1). -/
-def Tm.isMap : {A B : Obj} → Tm A B → Bool
+    `≫`, `⟨,⟩` and calls of maps (`m`, `Defs.isMap`), and registered map rows at their signatures. This selects
+    `E(f)` for `P(f)` (`Tm.pMap_den`, `doc/set-type.zh.typ` U1). -/
+def Tm.isMap (m : Calls fun _ _ => Bool) : {A B : Obj} → Tm A B → Bool
   | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi .. | _, _, .inl | _, _, .inr | _, _, .alpha _ _ => true
-  | _, _, .comp R S | _, _, .pair R S => R.isMap && S.isMap
+  | _, _, .comp R S | _, _, .pair R S => R.isMap m && S.isMap m
   | A, B, .prim r => r.mapAt A B
-  | _, _, .call _ _ _ _ b => b.isMap
+  | A, B, .call c _ os => m c os A B
   | _, _, _ => false
 
--- `⟨π₂, π₁⟩ ≫ inl` and a call of `α` are maps; `∋` and `π₁ ∪ π₁` are not
-#guard (Tm.comp (.pair .outr .outl) .inl : Tm (.prod .long .long) (.sum (.prod .long .long) .one)).isMap
-#guard (Tm.call [] `al none [] (.alpha (.sum .one (.X 0) rfl) rfl) : Tm (.sum .one (.fix (.sum .one (.X 0) rfl))) _).isMap
-#guard !(Tm.mem : Tm (.arr .long) .long).isMap
-#guard !(Tm.join .outl .outl : Tm (.prod .long .long) .long).isMap
+/-- Each entry's `Tm.isMap`, its calls read at the entries after it. -/
+def Defs.isMap (D : Defs) : Calls fun _ _ => Bool := D.read (fun _ _ => false) fun e m => e.t.isMap m
 
-#guard (Tm.prim alphaNonEmpty : Tm (.sum .long (.prod .long (.nonEmpty .long))) (.nonEmpty .long)).isMap
+-- `⟨π₂, π₁⟩ ≫ inl` and a call of `α` are maps; `∋` and `π₁ ∪ π₁` are not
+#guard (Tm.comp (.pair .outr .outl) .inl : Tm (.prod .long .long) (.sum (.prod .long .long) .one)).isMap (Defs.isMap [])
+#guard (Tm.call `al none [] : Tm (.sum .one (.fix (.sum .one (.X 0) rfl))) (.fix (.sum .one (.X 0) rfl))).isMap
+  (Defs.isMap [⟨`al, [], [], _, _, .alpha (.sum .one (.X 0) rfl) rfl⟩])
+#guard !(Tm.mem : Tm (.arr .long) .long).isMap (Defs.isMap [])
+#guard !(Tm.join .outl .outl : Tm (.prod .long .long) .long).isMap (Defs.isMap [])
+
+#guard (Tm.prim alphaNonEmpty : Tm (.sum .long (.prod .long (.nonEmpty .long))) (.nonEmpty .long)).isMap (Defs.isMap [])
 
 instance {A B : Obj} : Inhabited (Tm A B) := ⟨.var 0⟩
 
@@ -246,18 +284,26 @@ def Tm.bounds : {A B : Obj} → Tm A B → Bool
   | _, _, .arg f _ => f.bounds
   | _, _, _ => false
 
-/-- The demand bit of each variable, written by its binder: `Val`'s and `Code`'s twin for `Tm.dem`. -/
-abbrev Dem := Nat → Bool
+/-- Whether a definition runs on demand given its arguments' bits and `lz` (`Tm.dem`), by its key. -/
+abbrev CallDem := Calls fun _ _ => List Bool → Bool → Bool
 
-/-- No variable needs keys. -/
-def Dem.empty : Dem := fun _ => false
+/-- The demand bit of each variable, written by its binder, and of each definition (`cd`, `Defs.dem`): `Val`'s and
+    `Code`'s twin for `Tm.dem`. -/
+structure Dem where
+  v : Nat → Bool
+  cd : CallDem := fun _ _ _ _ _ _ => false
+
+instance : CoeFun Dem (fun _ => Nat → Bool) := ⟨Dem.v⟩
+
+/-- No variable needs keys; the definitions `cd`. -/
+def Dem.empty (cd : CallDem := fun _ _ _ _ _ _ => false) : Dem := ⟨fun _ => false, cd⟩
 
 /-- `δ` with `k` bound to `d`. -/
-def Dem.bind (δ : Dem) (k : Nat) (d : Bool) : Dem := fun j => if j = k then d else δ j
+def Dem.bind (δ : Dem) (k : Nat) (d : Bool) : Dem := ⟨fun j => if j = k then d else δ j, δ.cd⟩
 
 /-- A call's `ks` bound to its arguments' bits `ds`, one for one, the first outermost, and no other variable
-    (`Code.args`'s twin); a variable with no bit is closed. -/
-def Dem.args (ks : List Nat) (ds : List Bool) : Dem := fun k => ((ks.zip ds).lookup k).getD false
+    (`Code.args`'s twin), under the definitions `cd`; a variable with no bit is closed. -/
+def Dem.args (cd : CallDem) (ks : List Nat) (ds : List Bool) : Dem := ⟨fun k => ((ks.zip ds).lookup k).getD false, cd⟩
 
 /-- `t` runs on demand (§a): read only at the keys its left context supplies. A function of the constructor and its
     parts, except `var`, which reads its binder's bit in `δ`; a row made from its relations' whole tables
@@ -269,8 +315,8 @@ def Tm.dem : {A B : Obj} → Tm A B → Dem → List Bool → optParam Bool fals
   | _, _, .arg R x, δ, ds, lz =>
     let d := x.dem δ [] lz
     if R.whole then (!(R matches .prim _) && R.dem δ (d :: ds) lz) || d else R.dem δ (d :: ds) lz && (lz || !R.bounds)
-  -- the binder: the body sees its `ks` at its arguments' bits and no other variable
-  | _, _, .call ks _ _ _ b, _, ds, lz => b.dem (Dem.args ks ds) [] lz
+  -- the entry's body sees its `ks` at its arguments' bits and no other variable (`Defs.dem`)
+  | A, B, .call c _ os, δ, ds, lz => δ.cd c os A B ds lz
   | _, _, .comp R _, δ, _, lz => R.dem δ [] lz
   | _, _, .join R S, δ, _, lz => R.dem δ [] lz || S.dem δ [] lz
   -- `⟨R,S⟩`'s domain is `dom R ∩ dom S`, `R ∩ S` within `R` and `S`, so one closed operand bounds the other
@@ -288,6 +334,9 @@ def Tm.dem : {A B : Obj} → Tm A B → Dem → List Bool → optParam Bool fals
   | _, _, .lam _, _, _, _
   | _, _, .mem, _, _, _ | _, _, .inl, _, _, _ | _, _, .inr, _, _, _ | _, _, .alpha .., _, _, _ | _, _, .prim _, _, _, _
   | _, _, .foldr .., _, _, _ | _, _, .fold .., _, _, _ | _, _, .hylo .., _, _, _ => true
+
+/-- Each entry's `Tm.dem`: its body at its arguments' bits, its calls read at the entries after it. -/
+def Defs.dem (D : Defs) : CallDem := D.read (fun _ _ _ _ => false) fun e cd ds lz => e.t.dem (Dem.args cd e.ks ds) [] lz
 
 /-- `R × S ≜ ⟨π₁R, π₂S⟩` (`Tm.prod_den`): on demand, each operand on its side of the pairs in demand; where none
     are, the product is closed by its source's universe (`closeRes`, `Tm.prodUni`). -/
@@ -357,14 +406,14 @@ def Prim.cut (r : Prim) {A B : Obj} (f : Tm A B) (us : List (String × (X : Obj)
     (`size_kids`), since `Tm.gen` recurses into `kids` of a `hylo`'s body. -/
 def Tm.size : {A B : Obj} → Tm A B → Nat
   | _, _, .top R | _, _, .conv R | _, _, .lam R
-  | _, _, .mu _ _ _ R | _, _, .hylo _ _ R | _, _, .call _ _ _ _ R =>
+  | _, _, .mu _ _ _ R | _, _, .hylo _ _ R =>
     R.size + 1
   | _, _, .comp R S | _, _, .meet R S | _, _, .join R S | _, _, .diff R S | _, _, .pair R S
   | _, _, .foldr R S | _, _, .fold R S | _, _, .arg R S
   | _, _, .nu _ R S => R.size + S.size + 1
   | _, _, .ldiv R S U V | _, _, .rdiv R S U V => R.size + S.size + U.size + V.size + 1
   | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi .. | _, _, .mem
-  | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .prim _ | _, _, .var .. => 1
+  | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .prim _ | _, _, .var .. | _, _, .call .. => 1
 
 local macro "lt_size" : term => `(by simp only [Tm.size]; omega)
 
@@ -401,11 +450,9 @@ def Tm.mapM {m : Type → Type} [Monad m] (f : {A B : Obj} → Tm A B → m (Tm 
 def Tm.parts {A B : Obj} (t : Tm A B) : List Res :=
   (Id.run ((t.mapM (m := StateM (List Res)) fun c => do modify (· ++ [⟨_, _, c⟩]); pure c).run [])).2
 
-/-- The terms a check over every node of `t` visits next: its parts, and the term `Tm.mapM` does not enter, a
-    `share`'s and a call's body, since a `callOf` call's body is no registry constant's. -/
-def Tm.inner {A B : Obj} : Tm A B → List Res
-  | .call _ _ _ _ R => [⟨_, _, R⟩]
-  | t => t.parts
+/-- The terms a check over every node of `t` visits next: its parts (a call is a leaf; its entry is checked once,
+    in the table). -/
+def Tm.inner {A B : Obj} (t : Tm A B) : List Res := t.parts
 
 /-- The variables free in `t`: a binder (`μ`, `ν`, `hylo`) drops its own, and a `share` is closed. Structural,
     so `den_congr` can be stated with it. -/
@@ -432,7 +479,7 @@ def Tm.fv : {A B : Obj} → Tm A B → List Nat
 
 /-- A term that needs no keys and reads no fixed-point variable: computed once, its slot of the share table
     (`Tm.number`), so a copy of it costs nothing. -/
-def Tm.closed {A B : Obj} (t : Tm A B) : Bool := !t.dem Dem.empty [] && t.fv.isEmpty
+def Tm.closed (cd : CallDem) {A B : Obj} (t : Tm A B) : Bool := !t.dem (Dem.empty cd) [] && t.fv.isEmpty
 
 mutual
 /-- `X`, the variable `k`, occurs in `t` only with sign `s` (`true` positive): the one monotonicity check (D5 = J),
