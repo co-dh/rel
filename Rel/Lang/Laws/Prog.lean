@@ -2080,6 +2080,10 @@ theorem longGreatest {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (h : ∃ b, S a b
     its right side `range` would match its own left side again. -/
 @[rel] theorem rangeIdem (lo hi : Int) : range lo hi ≫ range lo hi = range lo hi := Core.Rel.corefl_comp_self _
 
+/-- `ran R ≫ R° = R°`: the converse starts in `R`'s range, the universe a definition reading `R°` writes. -/
+@[rel] theorem ranConv (R : A ⟶ B) : ran R ≫ R° = R° := by
+  funext b a; apply propext; simp [ran, Relation.Comp, flip]; aesop
+
 /-! ### Products and coproducts (Freyd §2.4, AOP §5.2-5.3): `⟨R, S⟩` and `[R, S]` are Core's `rpair` and `junc` -/
 
 -- the class laws Quicksort's calcs read at the root `Rel`

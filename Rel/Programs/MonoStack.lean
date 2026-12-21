@@ -28,7 +28,7 @@ def push (R : I ⟶ I) : I × (I.P × (I × I).P) ⟶ I.P × (I × I).P :=
 /-- q's `nextBy[r]`: for each element of `s`, the first later element of `s` in `R` from it, by the stack over `s`
     from its end -/
 def nxt (R s : I ⟶ I) : I ⟶ I :=
-  ⟨(⊤ : I ⟶ Obj.one), 𝟙⟩ ≫ flat (Λ (⊤ ≫ dom s) ≫ elems ≫ L s ≫ ⦇⟨Λ ⊥, Λ ⊥⟩, push R⦈ʳ ≫ π₂ ≫ elems ≫ ∋)
+  ran s ≫ ⟨(⊤ : I ⟶ Obj.one), 𝟙⟩ ≫ flat (Λ (⊤ ≫ dom s) ≫ elems ≫ L s ≫ ⦇⟨Λ ⊥, Λ ⊥⟩, push R⦈ʳ ≫ π₂ ≫ elems ≫ ∋)
 
 /-- the suffixes of the list headed by an element in `R` from `x` -/
 def cand (R : I ⟶ I) : I × I.L ⟶ I.L := π₂ ≫ suffix ⊓ π₁ ≫ R ≫ («at» 0)°
@@ -44,18 +44,19 @@ def recs (R : I ⟶ I) : I.L ⟶ I.P := ⦇Λ ⊥, Λ (π₁ ⊔ π₂ ≫ elems
 theorem nxtSpec (R s : I ⟶ I) (hs : s° ≫ s ≤ 𝟙) (hA : R ⊓ R° ≤ 𝟙) (hH : ⟨R, ⊤⟩ ≤ ⟨⊤, R⟩ ⊔ ⊤ ≫ ⟨𝟙, R°⟩) :
     s° ≫ firstAbove R s ≫ s = nxt R s :=
   calc s° ≫ firstAbove R s ≫ s
-        = ⟨(⊤ : I ⟶ Obj.one), 𝟙⟩ ≫ flat (Λ (⊤ ≫ dom s) ≫ elems ≫ L s ≫ nextIn R) := by
+        = ran s ≫ s° ≫ firstAbove R s ≫ s := by rel_step [] (ranConv s)
+    _ = ran s ≫ ⟨(⊤ : I ⟶ Obj.one), 𝟙⟩ ≫ flat (Λ (⊤ ≫ dom s) ≫ elems ≫ L s ≫ nextIn R) := by
           rel_step [firstAbove, nextIn, firstIn, cand] (nextInLink R s hs)
-    _ = ⟨(⊤ : I ⟶ Obj.one), 𝟙⟩ ≫ flat (Λ (⊤ ≫ dom s) ≫ elems ≫ L s ≫ Λ (nextIn R) ≫ elems ≫ ∋) := by
+    _ = ran s ≫ ⟨(⊤ : I ⟶ Obj.one), 𝟙⟩ ≫ flat (Λ (⊤ ≫ dom s) ≫ elems ≫ L s ≫ Λ (nextIn R) ≫ elems ≫ ∋) := by
           rel_step [] (lamEps (nextIn R) (lamFlatEntire rfl (nextIn R)))
-    _ = ⟨(⊤ : I ⟶ Obj.one), 𝟙⟩ ≫ flat (Λ (⊤ ≫ dom s) ≫ elems ≫ L s ≫ dom (recs R) ≫ Λ (nextIn R) ≫ elems ≫ ∋) := by
+    _ = ran s ≫ ⟨(⊤ : I ⟶ Obj.one), 𝟙⟩ ≫ flat (Λ (⊤ ≫ dom s) ≫ elems ≫ L s ≫ dom (recs R) ≫ Λ (nextIn R) ≫ elems ≫ ∋) := by
           rel_step [recs] (foldREntire (A := I) (Λ ⊥) (Λ (π₁ ⊔ π₂ ≫ elems ≫ ∋ ⊓ π₁ ≫ R)) (lamLongEntire _)
             (lamLongEntire _))
-    _ = ⟨(⊤ : I ⟶ Obj.one), 𝟙⟩ ≫ flat (Λ (⊤ ≫ dom s) ≫ elems ≫ L s ≫ ⟨recs R, Λ (nextIn R)⟩ ≫ π₂ ≫ elems ≫ ∋) := by
+    _ = ran s ≫ ⟨(⊤ : I ⟶ Obj.one), 𝟙⟩ ≫ flat (Λ (⊤ ≫ dom s) ≫ elems ≫ L s ≫ ⟨recs R, Λ (nextIn R)⟩ ≫ π₂ ≫ elems ≫ ∋) := by
           rel_step [] (pairOutr (recs R) (Λ (nextIn R)))
-    _ = ⟨(⊤ : I ⟶ Obj.one), 𝟙⟩ ≫ flat (Λ (⊤ ≫ dom s) ≫ elems ≫ L s ≫ ⦇Λ (⊥ : Obj.one ⟶ I) ≫ elems, cons⦈ʳ ≫
+    _ = ran s ≫ ⟨(⊤ : I ⟶ Obj.one), 𝟙⟩ ≫ flat (Λ (⊤ ≫ dom s) ≫ elems ≫ L s ≫ ⦇Λ (⊥ : Obj.one ⟶ I) ≫ elems, cons⦈ʳ ≫
           ⟨recs R, Λ (nextIn R)⟩ ≫ π₂ ≫ elems ≫ ∋) := by rel_step [] (foldRId (A := I))
-    _ = ⟨(⊤ : I ⟶ Obj.one), 𝟙⟩ ≫ flat (Λ (⊤ ≫ dom s) ≫ elems ≫ L s ≫ ⦇⟨Λ ⊥, Λ ⊥⟩, push R⦈ʳ ≫ π₂ ≫ elems ≫ ∋) := by
+    _ = ran s ≫ ⟨(⊤ : I ⟶ Obj.one), 𝟙⟩ ≫ flat (Λ (⊤ ≫ dom s) ≫ elems ≫ L s ≫ ⦇⟨Λ ⊥, Λ ⊥⟩, push R⦈ʳ ≫ π₂ ≫ elems ≫ ∋) := by
           rel_step [push, recs, nextIn, firstIn, cand] (foldrFusion (stackNil R) (stackCons hA hH))
     _ = nxt R s := by rel_step [nxt] rfl
 

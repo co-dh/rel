@@ -2,6 +2,8 @@ module public import Rel.Lang.RelCompile
 public import Rel.Programs.Prelude.Lean.Compile
 public import Rel.Programs.MonoStack public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.MonoStack @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! # Odd-even jump (LeetCode 975)
 
 From `i` an odd-numbered jump goes to the `j > i` with `a j ≥ a i` whose `(a j, j)` is least, an even-numbered one to

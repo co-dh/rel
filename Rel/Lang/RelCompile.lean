@@ -1618,6 +1618,12 @@ meta def shape (ctors : List Name) : Nat → Res → String
       | t => (ctors.getD t.ctorIdx .anonymous).lastComponentAsString
     if t.inner.isEmpty then hd else s!"({hd} {" ".intercalate (t.inner.map (shape ctors d))})"
 
+/-- The innermost subterms that still need keys, each to depth 3, for the measurement. -/
+meta partial def demLeaves (ctors : List Name) : Res → List String
+  | r@⟨_, _, t⟩ => match t.inner.filter fun ⟨_, _, u⟩ => u.dem Dem.empty [] with
+    | [] => [shape ctors 4 r]
+    | ks => ks.flatMap (demLeaves ctors)
+
 /-- The rows and calls of a term, for the measurement. -/
 meta partial def heads : Res → List String
   | ⟨_, _, t⟩ => (match t with | .prim r => [s!"prim {r.sym}"] | .call _ c _ _ _ => [s!"call {c.lastComponentAsString}"] | _ => [])
@@ -1652,6 +1658,8 @@ meta def planRun (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
     if let some h := log then
       let pl := heads p
       h.putStrLn s!"{n}.{x}: onlyBuild {(heads w).eraseDups.filter (!pl.contains ·)}"
+      if p.2.2.dem Dem.empty [] then h.putStrLn s!"  needs keys at {demLeaves ctors p}"
+      if (← IO.getEnv "REL_PLAN_SHAPE").isSome then h.putStrLn s!"  plan {shape ctors 40 p}"
     return (x, p)
   let (kd, ds) := ds.partition fun (_, p) => p.2.2.dem Dem.empty []
   for (x, _) in kd do
