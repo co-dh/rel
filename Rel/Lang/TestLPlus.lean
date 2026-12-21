@@ -1,6 +1,8 @@
 module public import Rel.Lang.RelCompile
  public meta import Rel.Lang.RelCompile  public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! SET-TYPE step 5: the non-empty lists `A.L⁺` are `Obj.nonEmpty A`, no array: `toList` and `toNonEmpty` convert,
     and its sum is `toList` then a fold, checked by value. Not ported from the old `rel_program`: the `α`
     rows at `L⁺` (`al`, `L(cp P(al))`) are the prelude's `lplus` relator, whose laws `ListFixCalc` proves

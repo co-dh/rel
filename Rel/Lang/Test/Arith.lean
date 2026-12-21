@@ -22,7 +22,7 @@ def wMod : N × N ⟶ N := w ≫ Row.mod
 def wMax : N × N ⟶ N := w ≫ Row.max
 def wMin : N × N ⟶ N := w ≫ Row.min
 /-- the pairs of `N` with a divisor other than `0` -/
-def D : N × N ⟶ N × N := dom ((N.U × N.U) ≫ Row.div)
+def D : N × N ⟶ N × N := (N.U × N.U) ≫ dom Row.div
 /-- `a = b·div + mod` -/
 def euclid : N × N ⟶ N := D ≫ pair (pair π₂ Row.div ≫ Row.times) Row.mod ≫ plus
 def first : N × N ⟶ N := D ≫ π₁
@@ -37,11 +37,11 @@ abbrev M : Obj := Obj.long
 def M.U : M ⟶ M := range 0 199
 abbrev K : Obj := Obj.long
 def K.U : K ⟶ K := range 200 203
-def ten : M ⟶ M := (⊤ : M ⟶ M) ≫ {(10, 10)}
+def ten : M ⟶ M := M.U ≫ (⊤ : M ⟶ M) ≫ {(10, 10)}
 def dg : M ⟶ M := dom («<» M.U ≫ ({(10, 10)} : M ⟶ M))
-def op : M × M ⟶ M := pair (pair π₁ (π₁ ≫ ten) ≫ Row.times) (π₂ ≫ dg) ≫ plus
+def op : M × M ⟶ M := (M.U × M.U) ≫ pair (pair π₁ (π₁ ≫ ten) ≫ Row.times) (π₂ ≫ dg) ≫ plus
 def x : Obj.one ⟶ M := {((), 107)}
-def r : Obj.one ⟶ K.L := Λ (⊤ : Obj.one ⟶ K) ≫ elems
+def r : Obj.one ⟶ K.L := Λ ((⊤ : Obj.one ⟶ K) ≫ K.U) ≫ elems
 def nz : M ⟶ M := M.U - {(0, 0)}
 def step : M × M.L ⟶ M × M.L :=
   pair (π₁ ≫ {(0, 0)}) π₂ ⊔ pair (π₁ ≫ nz ≫ op° ≫ π₁) (pair (π₁ ≫ nz ≫ op° ≫ π₂) π₂ ≫ cons)
@@ -52,7 +52,7 @@ def ds : Obj.one ⟶ M.L := r ≫ ⦇x ≫ pair 𝟙 nil, π₁ ≫ step⦈ ≫ 
 abbrev X : Obj := Obj.long
 def X.U : X ⟶ X := range 0 1
 def As : X.L ⟶ X.L :=
-  ran (Λ (⊤ : Obj.one ⟶ X) ≫ elems ≫ (⦇(⊤ : Obj.one ⟶ Obj.one) ≫ nil, (π₁ ⊔ pair π₁ ⊤ ≫ snoc : X.L × X ⟶ X.L)⦈ : X.L ⟶ X.L))
+  ran (Λ ((⊤ : Obj.one ⟶ X) ≫ X.U) ≫ elems ≫ (⦇(⊤ : Obj.one ⟶ Obj.one) ≫ nil, (π₁ ⊔ pair π₁ (⊤ ≫ X.U) ≫ snoc : X.L × X ⟶ X.L)⦈ : X.L ⟶ X.L))
 
 #rel_compile prog
 

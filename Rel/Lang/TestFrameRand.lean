@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameRandCalc.Compile public meta import Rel.Programs.FrameRandCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! The random source of the frame library (`Rel.Programs.FrameRandCalc`, dataframe F8), against splitmix64 worked by
@@ -17,16 +19,16 @@ def s42 : Obj.one ⟶ Obj.long := {((), 42)}
 def two : Obj.one ⟶ Obj.long := {((), 2)}
 
 def r0 : Obj.long ⟶ Obj.long := rand s0 x
-def sh0 : Obj.long ⟶ Obj.long := shuffle (𝟙 : Obj.long ⟶ Obj.long) s0 x
+def sh0 : Obj.long ⟶ Obj.long := shuffle s0 x
 def sp0 : Obj.long ⟶ Obj.long := sample (𝟙 : Obj.long ⟶ Obj.long) s0 two x
 def r42 : Obj.long ⟶ Obj.long := rand s42 x
 -- `Take(n, mkRandom(s))` of the old file: `mkRandom` has no domain, so `#rel_compile` runs it bounded by `y`'s rows
 def m0 : Obj.long ⟶ Obj.long := Take (𝟙 : Obj.long ⟶ Obj.long) two (Row.dom y ≫ mkRandom s0)
 def m42 : Obj.long ⟶ Obj.long := Take (𝟙 : Obj.long ⟶ Obj.long) two (Row.dom y ≫ mkRandom s42)
-def ss0 : Obj.long ⟶ Obj.long := stratifiedSample (𝟙 : Obj.long ⟶ Obj.long) s0 two g y
-def ss42 : Obj.long ⟶ Obj.long := stratifiedSample (𝟙 : Obj.long ⟶ Obj.long) s42 two g y
+def ss0 : Obj.long ⟶ Obj.long := stratifiedSample s0 two g y
+def ss42 : Obj.long ⟶ Obj.long := stratifiedSample s42 two g y
 def ssu : Obj.long ⟶ Obj.long :=
-  stratifiedSample (𝟙 : Obj.long ⟶ Obj.long) s0 two ((⊤ : Obj.long ⟶ Obj.one) ≫ ({((), 0)} : Obj.one ⟶ Obj.long)) x
+  stratifiedSample s0 two ((⊤ : Obj.long ⟶ Obj.one) ≫ ({((), 0)} : Obj.one ⟶ Obj.long)) x
 def half : Obj.one ⟶ F := {((), 0.5)}
 def rs : Obj.long ⟶ Obj.long := randomSplit s42 half y
 def rr : Obj.long ⟶ Obj.long := randomRest s42 half y

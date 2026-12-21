@@ -1,5 +1,7 @@
 module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! The kernel path's row `F` (`Tab.map`): `kernMap` runs it.
     `x` holds an empty cell (2), a singleton (7), equal elements (4, 6) and an element `r` relates to nothing (9, in 8);
     `z` is empty (an empty demand). `f1` maps by a function (`succ`, one pass); `f2` by `r`, which gives `1` two images
@@ -23,7 +25,7 @@ def f1 : N ⟶ N.L := x ≫ L (succ N.U)
 def f2 : N ⟶ N.L := x ≫ L r
 def f3 : N ⟶ N.L := z ≫ x ≫ L (succ N.U)
 def boss : E ⟶ E := {(1, 0), (2, 0), (3, 1), (4, 3), (5, 3)}
-def kids : E ⟶ E.L := Λ boss° ≫ elems
+def kids : E ⟶ E.L := E.U ≫ Λ boss° ≫ elems
 def S : E × N.L ⟶ N := π₂ ≫ sum ≫ succ N.U
 /-- `hylo(⟨𝟙, kids⟩, S)`: the least `X = ⟨𝟙, kids⟩ (𝟙 × L(X)) S` -/
 def sz : E ⟶ N := Core.Rel.mu fun X => ⟨𝟙, kids⟩ ≫ (𝟙 × L X) ≫ S

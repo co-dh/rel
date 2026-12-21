@@ -72,7 +72,7 @@ theorem _root_.Rel.Rel.Wf.force {r : Rel A B} (h : r.Wf) {K : Known A B} (hK : K
   | tab => exact h
   | bits => exact h
 
-theorem _root_.Rel.Rel.Wf.retried {r : Rel A B} (h : r.Wf) (e : String) : (r.retried e).Wf := by
+theorem _root_.Rel.Rel.Wf.mapErr {r : Rel A B} (h : r.Wf) (f : String → String) : (r.mapErr f).Wf := by
   induction r with
   | lazy f ih => exact fun K hK => ih K (h K hK)
   | tab t => cases t <;> first | trivial | exact h
@@ -136,31 +136,35 @@ theorem force_runE (r : Rel A B) (K K' : Known A B) : (r.force K).runE K' = r.ru
   | tab _ => rfl
   | bits => rfl
 
-theorem retryE_ok {α : Type} {e : String} {t : Except String α} {x : α} (h : retryE e t = .ok x) : t = .ok x := by
+theorem retryE_ok {α : Type} {f : String → String} {t : Except String α} {x : α} (h : t.mapError f = .ok x) : t = .ok x := by
   cases t with
   | error => nomatch h
   | ok => exact h
 
-/-- A retried value computes what `r` computes, only its message changed. -/
-theorem retried_ok {e : String} {r : Rel A B} {K : Known A B} {t : Tab A B} (h : (r.retried e).runE K = .ok t) :
+/-- `r.mapErr f` computes what `r` computes, only its message changed. -/
+theorem mapErr_ok {f : String → String} {r : Rel A B} {K : Known A B} {t : Tab A B} (h : (r.mapErr f).runE K = .ok t) :
     r.runE K = .ok t := by
   induction r with
   | tab t0 => exact retryE_ok h
   | lazy f ih => exact ih K h
   | bits => exact h
 
-theorem retried_reps {e : String} {r : Rel A B} {K : Known A B} {X : _root_.Rel A.El B.El} (h : r.Reps K X) :
-    (r.retried e).Reps K X :=
-  (reps_iff _ _ _).2 fun t ht => (reps_iff _ _ _).1 h t (retried_ok ht)
+theorem mapErr_reps {f : String → String} {r : Rel A B} {K : Known A B} {X : _root_.Rel A.El B.El} (h : r.Reps K X) :
+    (r.mapErr f).Reps K X :=
+  (reps_iff _ _ _).2 fun t ht => (reps_iff _ _ _).1 h t (mapErr_ok ht)
 
 /-! ### The lifting: an op on tables (`lift1`, `lift2`, `ofVals`) is sound where its table step is -/
 
 theorem lift1_runE (f : Tab A B → Except String (Tab C D)) (k : Known C D → Known A B) (R : Rel A B)
     (K : Known C D) : (lift1 f k R).runE K = R.runE (k K) >>= f := by cases R <;> rfl
 
+theorem both_ok {α β γ : Type} {f : α → β → Except String γ} {x : Except String α} {y : Except String β} {t : γ}
+    (h : both f x y = .ok t) : ∃ r, x = .ok r ∧ ∃ s, y = .ok s ∧ f r s = .ok t := by
+  cases x <;> cases y <;> first | exact ⟨_, rfl, _, rfl, h⟩ | nomatch h
+
 theorem lift2_runE {E F : Obj} (f : Tab A B → Tab C D → Except String (Tab E F)) (kl : Known E F → Known A B)
     (kr : Known E F → Known C D) (R : Rel A B) (S : Rel C D) (K : Known E F) :
-    (lift2 f kl kr R S).runE K = (R.runE (kl K) >>= fun r => S.runE (kr K) >>= f r) := by
+    (lift2 f kl kr R S).runE K = both f (R.runE (kl K)) (S.runE (kr K)) := by
   cases R <;> cases S <;> rfl
 
 theorem lift1_sound {f : Tab A B → Except String (Tab C D)} {k : Known C D → Known A B} {R : Rel A B}
@@ -179,8 +183,7 @@ theorem lift2_sound {E F : Obj} {f : Tab A B → Tab C D → Except String (Tab 
       Agrees K (rep t) Z)
     (K : Known E F) (hK : K.WF) : (lift2 f kl kr R S).Reps K Z := by
   rw [reps_iff, lift2_runE]; intro t h
-  obtain ⟨r, hr, h⟩ := bind_ok h
-  obtain ⟨s, hs, ht⟩ := bind_ok h
+  obtain ⟨r, hr, s, hs, ht⟩ := both_ok h
   exact hf K r s t ht (wR.runE (hkl K hK) hr) (wS.runE (hkr K hK) hs) ((reps_iff _ _ _).1 (hR _ (hkl K hK)) r hr)
     ((reps_iff _ _ _).1 (hS _ (hkr K hK)) s hs)
 
@@ -425,7 +428,9 @@ theorem pairK_sound {R : Rel A B} {S : Rel A C} {X : _root_.Rel A.El B.El} {Y : 
   unfold pairK at h; split at h
   · split at h
     · exact L _ ‹_› h
-    · obtain ⟨p, hp, ht⟩ := bind_ok (retryE_ok h); exact M p hp ht
+    · split at h
+      · cases h
+      · obtain ⟨p, hp, ht⟩ := bind_ok (retryE_ok h); exact M p hp ht
   all_goals obtain ⟨p, hp, ht⟩ := bind_ok h
   · exact M p hp ht
   · exact L p hp ht

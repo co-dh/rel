@@ -2,6 +2,8 @@ module public import Rel.Lang.RelCompile
 public import Rel.Programs.Wumpus
  public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Wumpus  public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 namespace Rel.Programs.wumpus
 open Rel Rel.Prog Rel.Prelude
 

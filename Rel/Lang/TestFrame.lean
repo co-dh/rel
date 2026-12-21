@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameCalc.Compile public meta import Rel.Programs.FrameCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! Stage 1 of `doc/dataframe-design.zh.typ` (§6): a two-column frame filtered, grouped by its key and summed per

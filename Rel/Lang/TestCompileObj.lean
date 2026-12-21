@@ -1,6 +1,8 @@
 module public import Rel.Lang.RelCompile
  public meta import Rel.Lang.RelCompile  public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! `#rel_compile` objects and literals: a range object, an object of named elements (element `i` is the code `i`),
     and a literal at a float atom. -/
 

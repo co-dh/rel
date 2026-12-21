@@ -1,6 +1,8 @@
 module public import Rel.Lang.RelCompile
 public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! # TeX: the shortest decimal of a fraction (B&dM §10.4)
 
 B&dM §10.4 (diag/aop/10-greedy.typ, "tex"; companion §10.4, pp.150-152): `intern` reads a decimal as the nearest

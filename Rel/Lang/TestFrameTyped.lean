@@ -1,6 +1,8 @@
 module public import Rel.Programs.FrameJoinCalc.Compile
 public import Rel.Programs.FrameStatCalc.Compile public meta import Rel.Programs.FrameJoinCalc.Compile public meta import Rel.Programs.FrameStatCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! The dataframe library on columns at typed objects (`D` a `date`, `F` an `f64`): the verbs that only compare, order
@@ -26,26 +28,26 @@ abbrev H : Obj := .atom .f32
 -- 2022.01.18 19010, 2016.07.18 17000, 2019.04.14 18000
 def x : Obj.long ⟶ D × F := {(0, (19000, 2.5)), (1, (18990, -1.5)), (2, (19000, -0.5)), (3, (19005, 10))}
 -- by `f`: -1.5 at 1, -0.5 at 2, 2.5 at 0, 10 at 3 (the order is the number's)
-def sf : Obj.long ⟶ D × F := sortBy (𝟙 : Obj.long ⟶ Obj.long) π₂ x
+def sf : Obj.long ⟶ D × F := sortBy π₂ x
 def sfd : Obj.long ⟶ D × F := sortByDesc (𝟙 : Obj.long ⟶ Obj.long) π₂ x
 -- by date, ties (19000 at 0 and 2) in position order
-def sd : Obj.long ⟶ D × F := sortBy (𝟙 : Obj.long ⟶ Obj.long) π₁ x
+def sd : Obj.long ⟶ D × F := sortBy π₁ x
 def tk : Obj.long ⟶ D × F := topK (𝟙 : Obj.long ⟶ Obj.long) {((), 2)} π₂ x
 -- dates by first occurrence
-def ds : Obj.long ⟶ D := distinct (𝟙 : Obj.long ⟶ Obj.long) (x ≫ π₁)
+def ds : Obj.long ⟶ D := distinct (x ≫ π₁)
 def vd : Obj.long ⟶ D × Obj.long := valueCounts (𝟙 : Obj.long ⟶ Obj.long) π₁ x
-def lastBy : Obj.long ⟶ D × F := aggregate (𝟙 : Obj.long ⟶ Obj.long) π₁ (L (x ≫ π₂) ≫ Λ «∋» ≫ elems ≫ last) x
+def lastBy : Obj.long ⟶ D × F := aggregate π₁ (L (x ≫ π₂) ≫ Λ «∋» ≫ elems ≫ last) x
 def mn : Obj.one ⟶ F := summarize (L (x ≫ π₂) ≫ Λ «∋» ≫ elems ≫ «at» 0) x
 def mx : Obj.one ⟶ F := summarize (L (x ≫ π₂) ≫ Λ «∋» ≫ elems ≫ last) x
 def mxd : Obj.one ⟶ D := summarize (L (x ≫ π₁) ≫ Λ «∋» ≫ elems ≫ last) x
 -- join on a date (x's 0 2 meet y's 0, x's 3 meets y's 1) and on a float (x's 2 meets yf's 0, x's 3 yf's 1)
 def y : Obj.long ⟶ D × K := {(0, (19000, K.A)), (1, (19005, K.B))}
-def ij : Obj.long ⟶ (D × F) × (D × K) := innerJoin (𝟙 : Obj.long ⟶ Obj.long) π₁ π₁ x y
+def ij : Obj.long ⟶ (D × F) × (D × K) := innerJoin π₁ π₁ x y
 def yf : Obj.long ⟶ F × K := {(0, (-0.5, K.A)), (1, (10, K.B))}
-def ijf : Obj.long ⟶ (D × F) × (F × K) := innerJoin (𝟙 : Obj.long ⟶ Obj.long) π₂ π₁ x yf
+def ijf : Obj.long ⟶ (D × F) × (F × K) := innerJoin π₂ π₁ x yf
 -- an integer column cast to `f64`, then sorted: 5 3 7 → 3 5 7
 def v : Obj.long ⟶ Obj.long := {(0, 5), (1, 3), (2, 7)}
-def sv : Obj.long ⟶ F := sortBy (𝟙 : Obj.long ⟶ Obj.long) 𝟙 (v ≫ Row.«$»)
+def sv : Obj.long ⟶ F := sortBy 𝟙 (v ≫ Row.«$»)
 
 -- `aj` with a date time column: per `xa` row the last `q` row of its key at a day ≤ its own: 0 (A,2022.01.08) meets
 -- 2021.12.29 (2022.01.09 is later); 1 (A,2022.01.18) meets 2022.01.09; 2 (B,2016.07.18) none (B's 2019.04.14 is

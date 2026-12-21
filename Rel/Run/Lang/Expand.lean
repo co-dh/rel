@@ -323,10 +323,11 @@ abbrev Rt := List (String × Param × Option (List String))
 /-- What a program reads: its closed definitions, its prints (text and term), its checks, its proved theorems (the sides of each `by` lemma: stated, never run, and the error of each `calc` chain that did not elaborate), its objects, its
     definitions elaborated once, and the statements `n.io` runs, its imports' inputs and run-time definitions first;
     then the closed definitions that need keys, built and not run; then each closed definition built for its
-    denotation (`Once.den`'s twin). -/
+    denotation (`Once.den`'s twin); then each closed definition whose source has a universe, with that source, so a
+    term run in its place (`#rel_compile`'s plan) is closed on it as its own is (`closeRes`). -/
 abbrev Read :=
   List (String × Res) × List (String × Top) × List Chk × Thms × Objs × List Once × List Io × List (String × Res) ×
-  List (String × Except Err Res)
+  List (String × Except Err Res) × List (String × Pos × OTy)
 
 def paramVars (qs : List Param) : List String :=
   (qs.filterMap (·.ty)).flatMap fun (x, y) => x.vars ++ y.vars
@@ -1034,8 +1035,9 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
     (emitting : Bool) (emitter : Lean.Name) (specs : List Once) (imported : Bool := false) (rt₀ : Rt := [])
     (thmSigs : Lean.Name → Option ThmSig := fun _ => none) (check : Bool := true) :
     EM (Env × List (String × Res) × List (String × Top) × List Chk × Thms × List Once × Rt × List Io ×
-    List (String × Res) × List (String × Except Err Res)) := do
+    List (String × Res) × List (String × Except Err Res) × List (String × Pos × OTy)) := do
   let mut env := env
+  let mut srcs : List (String × Pos × OTy) := []
   let mut specs := specs
   -- each closed definition's term built for its denotation (`build`'s `calls`), for `Embed.genRel`; none in an import
   let mut dens : List (String × Except Err Res) := []
@@ -1178,6 +1180,7 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
         let aliased := env.home && (ty.toList.flatMap fun (a, b) => a.objNames ++ b.objNames).any (env.numAlias? · |>.isSome)
         if s.poly || t.poly || aliased then env := { env with defs := (n, each) :: env.defs }; continue
         let q := if (uniOf env.objs s).isSome then Pre.close p q s noLeft else q
+        if (uniOf env.objs s).isSome then srcs := srcs ++ [(n, p, s)]
         let δ : Dem := (q.demVars.contains ·)
         let c := Parse.constOf own n
         let res@⟨_, _, tm⟩ ← match build env.objs mc p false false δ q, test env.objs mc p false false δ q with
@@ -1302,7 +1305,7 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
       let (o, sp) ← once { env₀ with defs := mine ++ env₀.defs } p n qs e ty vs c c (qs.map fun _ => (none, none)) [] specs
       specs := sp ++ o.toList
     mine := (n, wrap n (callDef env₀ p n qs e ty vs c emitter calls (convs prog) d)) :: mine
-  pure (env, ds, pr, cs, (ths, bad), specs, rt, io, keyed, dens)
+  pure (env, ds, pr, cs, (ths, bad), specs, rt, io, keyed, dens, srcs)
 
 /-- `o` with each object name `q` renames, the rest as written: the names of a declared type. -/
 def _root_.Rel.Lang.OExp.qual (q : String → String) : OExp → OExp
@@ -1341,7 +1344,7 @@ def read (calls : Lean.Name → Option Once) (homes : List (Lean.Name × Program
     -- re-read: only another module's aliases are the importer's (`seedAliases`)
     let imp := (← Lean.getEnv).getModuleIdxFor? h != (← Lean.getEnv).getModuleIdxFor? own
     let env : Env := { res := res h, ext, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i), pfs := pfx, home := imp }
-    let (e, _, _, _, _, sp, rt', io', _, _) ←
+    let (e, _, _, _, _, sp, rt', io', _, _, _) ←
       (walk hp env (fun k => useDef (Parse.constOf h k) true) h calls false own specs true rt (check := check)).adapt (Err.inProg h.toString)
     specs := sp
     let cn (y : String) : String := if rt.any (·.1 == y) then y else (Parse.constOf h y).toString
@@ -1373,17 +1376,13 @@ def read (calls : Lean.Name → Option Once) (homes : List (Lean.Name × Program
     | .rel (.call q c us xs ts alt a b ks ph t _ tst) s t' => pure (.rel (.call q c us xs ts alt a b ks ph t (some c) tst) s t')
     | r => pure r })
   let env : Env := { res := res own, ext, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i), pfs := pfx }
-  let (e, ds, ps, cs, ths, os, _, io', ks, dens) ← walk prog env (fun k => useDef (Parse.constOf own k) false) own calls true own specs
+  let (e, ds, ps, cs, ths, os, _, io', ks, dens, srcs) ← walk prog env (fun k => useDef (Parse.constOf own k) false) own calls true own specs
     false rt thmSigs check
-  pure (ds, ps, cs, ths, e.objs, os, io ++ io', ks, dens)
+  pure (ds, ps, cs, ths, e.objs, os, io ++ io', ks, dens, srcs)
 
 /-! ### Constants as the `Expr` that builds them (`tmE`), and the registry -/
 
 open Lean Meta
-
-/-- A term that needs no keys and reads no fixed-point variable: computed once, its slot of the share table
-    (`Tm.number`). -/
-def closed {A B : Obj} (t : Tm A B) : Bool := !t.dem Dem.empty [] && t.fv.isEmpty
 
 /-- The constant `c : ty := v`, compiled, with the heartbeats a `def` command of its own would have: one
     `rel_program` command adds them all, and a program's count of constants is no measure of any one's cost.

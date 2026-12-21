@@ -1,6 +1,9 @@
 module 
 public import Rel.Programs.FrameCalc.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Programs.FrameCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
+
 /-! The IO statements as plain Lean (`doc/rel-lean-subset.zh.typ` 其它语句), ported from `TestIO`'s `trades`: an
     `input t` is a parameter of each definition that reads it; a `test … where t ≜ L` is the definition applied to
     the table `L`, checked by `#guard`; `print … where` is `#eval`. -/
@@ -18,7 +21,7 @@ abbrev Trade : Obj := (N × N) × N
 /-- the rows of `t` whose qty is above 100 (`100 < qty`), renumbered (`filterBy`), their sym and px: `filterBy` is
     typed at `Obj.long`, which `N` is -/
 def big {K : Obj} (t : N ⟶ (K × N) × N) : N ⟶ K × N :=
-  filterBy 𝟙 (dom (π₂ ≫ («<» 𝟙)° ≫ ({(100, ())} : N ⟶ Obj.one))) t ≫ π₁
+  filterBy (dom (π₂ ≫ («<» 𝟙)° ≫ ({(100, ())} : N ⟶ Obj.one))) t ≫ π₁
 def bigPx {K : Obj} (t : N ⟶ (K × N) × N) : N ⟶ N := big t ≫ π₂
 /-- the old `tradesIO.pxOf`: each symbol to the px of its rows in `big` -/
 def pxOf {K : Obj} (t : N ⟶ (K × N) × N) : K ⟶ N := (big t ≫ π₁)° ≫ big t ≫ π₂
@@ -40,12 +43,12 @@ def texts (a : N ⟶ S) (D : S ⟶ C.L) : N ⟶ C.L := unenum a D
 /-- `<` pulled back along `r`: `x < y` when `r x < r y`; at a symbol `r = rank(D)`, the order of the texts -/
 def ltBy {A : Obj} (r : A ⟶ N) : A ⟶ A := r ≫ «<» 𝟙 ≫ r°
 /-- the old `symLtIO`, `symPolyIO`, `symPolyGenIO`: pairs of positions of `a` in the text order of their symbols -/
-def lts (a : N ⟶ S) (D : S ⟶ C.L) : N ⟶ N := a ≫ ltBy (rank 𝟙 D) ≫ a°
-def rk (D : S ⟶ C.L) : S ⟶ N := rank 𝟙 D
+def lts (a : N ⟶ S) (D : S ⟶ C.L) : N ⟶ N := a ≫ ltBy (rank D) ≫ a°
+def rk (D : S ⟶ C.L) : S ⟶ N := rank D
 /-- `asc` along `r`: `j ↦` the element of `ran(R)` whose `r` is the `j`-th smallest -/
-def ascBy {B : Obj} (R : N ⟶ B) (r : B ⟶ N) : N ⟶ B := dom R ≫ asc 𝟙 (ran (R ≫ r)) ≫ (ran R ≫ r)°
+def ascBy {B : Obj} (R : N ⟶ B) (r : B ⟶ N) : N ⟶ B := dom R ≫ asc (ran (R ≫ r)) ≫ (ran R ≫ r)°
 /-- the old `symAscGenIO` and `symAscIO`: the symbols of `a` in text order, as ids and as texts -/
-def ns (a : N ⟶ S) (D : S ⟶ C.L) : N ⟶ S := ascBy a (rank 𝟙 D)
+def ns (a : N ⟶ S) (D : S ⟶ C.L) : N ⟶ S := ascBy a (rank D)
 def sorted (a : N ⟶ S) (D : S ⟶ C.L) : N ⟶ C.L := ns a D ≫ D
 
 /-- the tables of the old `where t ≜ …` -/

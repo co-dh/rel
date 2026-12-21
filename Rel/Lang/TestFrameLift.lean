@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameCalc.Compile public meta import Rel.Programs.FrameCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! The function lifts of `Rel.Programs.FrameCalc` on the fixture of `TestFrameCols`: each element function is a

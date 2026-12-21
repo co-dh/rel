@@ -1,6 +1,7 @@
 module 
 public import Rel.Programs.Blocks
 public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Blocks public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
+set_option rel_compile.plan true
 
 namespace Rel.Programs.blocks
 open Rel Rel.Prog Rel.Prelude

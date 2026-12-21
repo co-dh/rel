@@ -66,7 +66,7 @@ def w : Obj.one ⟶ Num := {((), 5)}
 /-- para-defn: `width ≜ ⦇[len, (len × 𝟙) plus succ]⦈`, the words' lengths plus one space between neighbours -/
 def width : Line Word ⟶ Num := ⦇[len, (len × 𝟙) ≫ plus ≫ ⟨𝟙, ⊤ ≫ one⟩ ≫ plus]⦈
 /-- para-defn: `white w ≜ sqr (w − ·)`, the square of a line's slack -/
-def white : Num ⟶ Num := ⟨⊤ ≫ w, 𝟙⟩ ≫ minus ≫ ⟨𝟙, 𝟙⟩ ≫ Row.times
+def white : Num ⟶ Num := Num.U ≫ ⟨⊤ ≫ w, 𝟙⟩ ≫ minus ≫ ⟨𝟙, 𝟙⟩ ≫ Row.times
 /-- para-defn: `waste w ≜ init list(white w) collect` as the fold over the lines: the last line wastes nothing -/
 def waste : Para Word ⟶ Num := ⦇[⊤ ≫ zero, ((width ≫ white) × 𝟙) ≫ plus]⦈
 /-- para-defn: `ok w`, the first line fits -/

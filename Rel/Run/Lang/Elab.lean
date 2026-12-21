@@ -6,6 +6,7 @@ public import Rel.Run.Asc
 
 
 public import Rel.Run.Lang.Schema
+public import Rel.Run.Lang.Conv
 
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
@@ -1139,14 +1140,14 @@ partial def oty (env : Env) (vs : List (String × OTy) := []) : OExp → M OTy
       pure (match F.listView (· == env.one) with | some (.nonEmpty, A) => .nonEmpty A | _ => .fix F)
     | ⟨false, _⟩ => throw ⟨q, s!"μ({n}): every row of `{n}` has the position, so μ({n}) has no value; `{n}` needs a base row (a constant, 1, or a + with a summand that has no position)"⟩
 
-/-- The body of `obj G(xs) = …` as a `PF`: the position `i` of `xs` is `X i` unless `vs` gives it an object, then a
-    constant. A `[ ]` over a position is no `PF` node (it is a composite with `T`, as `hyloPF`'s), so it is refused
+/-- The body of `obj G(xs) = …` as a `PF`: a position `vs` gives an object is a constant, the `i`-th of the others
+    `X i` (`μ(G(B))`'s recursion is `X 0` wherever `G` puts it, as Lean's `Obj.fix` numbers it). A `[ ]` over a position is no `PF` node (it is a composite with `T`, as `hyloPF`'s), so it is refused
     naming the position; `what` is the use that refuses (`fix(G)`). -/
 partial def pfOfExp (env : Env) (what : String) (xs : List String) (vs : List (String × OTy)) :
     OExp → M ((b : Bool) × PF OTy b)
   | .var p x => match vs.lookup x with
     | some o => pure ⟨_, .const o⟩
-    | none => match xs.idxOf? x with
+    | none => match (xs.filter fun y => (vs.lookup y).isNone).idxOf? x with
       | some i => pure ⟨_, .X i⟩
       | none => throw ⟨p, s!"`{x}` is no parameter of the declaration"⟩
   | .prod a b => do
@@ -1155,7 +1156,13 @@ partial def pfOfExp (env : Env) (what : String) (xs : List String) (vs : List (S
     let ⟨_, f⟩ ← pfOfExp env what xs vs a; let ⟨_, g⟩ ← pfOfExp env what xs vs b; pure ⟨_, .sum f g rfl⟩
   | o => match o.open xs vs with
     | (p, x) :: _ => throw ⟨p, s!"{what}: the position {x} is under {match o with | .list _ => "[ ]" | _ => "an object application"}, a composite with the list functor T, which is no PF node; the position must be bare"⟩
-    | [] => do pure ⟨_, .const (← oty env vs o)⟩
+    -- the unit is `PF.one`, as Lean's `1 + X` (`.sum .one (.X 0)`, `pfExp`) writes it, never a constant `Obj.one`
+    | [] => do
+      let a ← oty env vs o
+      let objs := (← get).objs
+      let one : Bool := match a with
+        | .base n => ((objs.lookup n).orElse fun _ => env.obj? n).any (·.obj matches .one) | _ => false
+      pure (if one then ⟨_, .one⟩ else ⟨_, .const a⟩)
 
 /-- The words of the elements of the finite object `o` (an object variable's, the call's, at this use): `o` resolved
     and solved to a declared base object, its `ObjInfo.words`. -/
@@ -2876,126 +2883,6 @@ def mkDef (env : Env) (n : String) (dp : Pos) (ps : List Param) (body : Body) (t
 
 /-! ### Build: the solved objects, the core term -/
 
-/-- The swap `A×B ⟶ B×A`, `⟨π₂,π₁⟩`. -/
-def swapTm {A B : Obj} : Tm (.prod A B) (.prod B A) := .pair .outr .outl
-
-/-- `τ(R) = dom(π₂ ∩ π₁R)` for `R` that runs: the pairs `(a,b)` in demand with `a R b`. -/
-def pairTest {A B : Obj} (t : Tm A B) : Tm (.prod A B) (.prod A B) :=
-  .dom (.meet .outr (.comp .outl t))
-
-/-- `t°` read through one projection of its source `A₁×A₂`: `Zπ₁°` (`.inl Z`) or `Zπ₂°` (`.inr Z`), `Z` run
-    on demand. It does not run alone, but a meet with the other projection does (`Proj.meet`). -/
-abbrev Proj (B A₁ A₂ : Obj) := Tm B A₁ ⊕ Tm B A₂
-
-/-- `P` before `Zπᵢ°`: `(PZ)πᵢ°`. -/
-def Proj.pre {C B A₁ A₂ : Obj} (p : Tm C B) : Proj B A₁ A₂ → Proj C A₁ A₂
-  | .inl z => .inl (.comp p z)
-  | .inr z => .inr (.comp p z)
-
-/-- `Xπᵢ° ∩ Yπⱼ°`: across the two projections the pair `⟨X,Y⟩`, which runs (`Gen.rpair_eq_meet_proj`); on
-    one, `(X∩Y)πᵢ°` (`Gen.meet_comp_conv_graph`). -/
-def Proj.meet {B A₁ A₂ : Obj} : Proj B A₁ A₂ → Proj B A₁ A₂ → Tm B (.prod A₁ A₂) ⊕ Proj B A₁ A₂
-  | .inl x, .inr y => .inl (.pair x y)
-  | .inr x, .inl y => .inl (.pair y x)
-  | .inl x, .inl y => .inr (.inl (.meet x y))
-  | .inr x, .inr y => .inr (.inr (.meet x y))
-
-mutual
-
-/-- `R°` for `R` run on demand (§a), itself run on demand: pushed to the leaves by `(RS)° = S°R°`,
-    `(R∩S)° = R°∩S°` (and `∪`, `−`), `⟨R,S⟩° = π₁R° ∩ π₂S°`, a coreflexive is its own converse, and a builtin
-    by its named converse (`cons° = uncons`), and a call by its converse constant (`Tm.call`'s `cv`: `perm` its own,
-    a theorem; any other the converse of its body). A side that reads
-    its source through one projection is met with one through the other (`convProj`), so `(R×S)° = R°×S°`. A
-    closed part is conversed whole. The error is the leaf whose converse does not run on demand. -/
-def convTm {A B : Obj} (δ : Dem) (ds : List Bool) (t : Tm A B) : Except String (Tm B A) :=
-  if t.dem δ ds = false then pure (.conv t) else
-  match t with
-  | .val R => pure (.conv (.val R))
-  -- a parameter tested on pairs is a coreflexive, its own converse
-  | .var k => pure (.var k)
-  | .nu k S b => pure (.conv (.nu k S b))
-  | .mu k w n b => pure (.conv (.mu k w n b))
-  | .uni U => pure (.uni U)
-  | .zero => pure .zero
-  | .conv R => pure R
-  | .ldiv R S U V => pure (.conv (.ldiv R S U V))
-  | .rdiv R S U V => pure (.conv (.rdiv R S U V))
-  | .id => pure .id
-  | .comp R S => do let s ← convTm δ [] S; let r ← convTm δ [] R; pure (.comp s r)
-  | .meet R S => match convTm δ [] R, convTm δ [] S with
-    | .ok r, .ok s => pure (.meet r s)
-    | r, s => do
-      let l := match r, s with | .error l, _ => l | _, .error l => l | _, _ => ""
-      match (dependent := true) A, R, S with
-      | .prod _ _, R, S => match convProj δ R, convProj δ S with
-        | .ok x, .ok y => match Proj.meet x y with | .inl p => pure p | .inr _ => throw l
-        | _, _ => throw l
-      | _, _, _ => throw l
-  | .join R S => do let r ← convTm δ [] R; let s ← convTm δ [] S; pure (.join r s)
-  | .diff R S => do let r ← convTm δ [] R; let s ← convTm δ [] S; pure (.diff r s)
-  -- `⟨R,S⟩° = π₁R° ∩ π₂S°`; with one side's converse only, the other is tested on the pairs it gives:
-  -- `⟨π₁R°,π₂⟩τ(S)π₁`, `⟨π₁,π₂S°⟩τ(R°)π₂`
-  | .pair R S => match convTm δ [] R, convTm δ [] S with
-    | .ok r, .ok s => pure (.meet (.comp .outl r) (.comp .outr s))
-    | .ok r, .error _ => pure (.comp (.pair (.comp .outl r) .outr) (.comp (pairTest S) .outl))
-    | .error _, .ok s =>
-      pure (.comp (.pair .outl (.comp .outr s)) (.comp swapTm (.comp (pairTest R) (.comp swapTm .outr))))
-    -- neither runs: each side read through one projection, `⟨π₁P, π₂Q⟩° = ⟨π₁P°, π₂Q°⟩`, i.e. `(P×Q)° = P°×Q°`
-    | .error l, .error _ => match A, R, S with
-      | .prod _ _, R, S => match convProj δ R, convProj δ S with
-        | .ok x, .ok y => match Proj.meet (Proj.pre .outl x) (Proj.pre .outr y) with
-          | .inl p => pure p
-          | .inr _ => throw l
-        | _, _ => throw l
-      | _, _, _ => throw l
-  -- a row by its converse's row (`cons° = uncons`); any other row's converse is lazy (§0): `(c, a) ∈ r°` is `a r c`,
-  -- run by `GenK.conv` on the side its context knows, as `<` is; `build` closes such a leaf with its source's universe
-  -- (`buildLeaves`)
-  | .prim r => match r.conv.bind Prim.find? with
-    | some r' => pure (.prim r')
-    | none => pure (.conv (.prim r))
-  -- a constant's plan on demand: its converse constant at the same arguments; with none, read whole on its
-  -- source's universe. `c° = c` is a theorem (`perm`); any other converse is the body's, `c'` its constant
-  | .call ks c (some c') os b =>
-    -- a theorem `c° = c` at `B ≠ A` is ill-typed: an error, so `ConvOK`'s self clause is read only at `A = B`
-    if c' = c then (if h : B = A then by obtain rfl := h; exact pure (.call ks c (some c) os b) else throw s!"`{c}`")
-    else do let u ← convTm (Dem.args ks ds) [] b; pure (.call ks c' (some c) os u)
-  | .call _ c none .. => throw s!"`{c}`"
-  -- a closed spine under a demand argument (a whole row, `Tm.whole`) has no converse spine: `convTm f` gives `f°`
-  -- a spine whose row has no converse row is conversed lazily whole, `(r x)°`, as `GenK.conv` runs it
-  | .arg f x => let d := x.dem δ []; if f.dem δ (d :: ds) then do
-      match ← convTm δ (d :: ds) f with | .conv _ => pure (.conv (.arg f x)) | f' => pure (.arg f' x)
-    else throw "a whole row's closed spine"
-  | .top _ => throw "⊤"
-  | .outl => throw "π₁"
-  | .outr => throw "π₂"
-  | .pi .. => throw "π(k)"
-  | .lam _ => throw "Λ( )"
-  | .mem => throw "∋"
-  | .inl => pure (.conv .inl)
-  | .inr => pure (.conv .inr)
-  | .alpha F h => pure (.conv (.alpha F h))
-  | .hylo .. => throw "hylo( )"
-  | .foldr .. => throw "⦇e,S⦈ʳ"
-  | .fold .. => throw "⦇e,S⦈"
-
-/-- `t° = Zπᵢ°` (`Proj`): `π₁° = 𝟙π₁°`, `(RS)° = S°(Zπᵢ°)`, and a meet or pair of two on one projection
-    (`Proj.meet`). The error is only that `t` is not of that form: the caller reports its own leaf. -/
-def convProj {A₁ A₂ B : Obj} (δ : Dem) (t : Tm (.prod A₁ A₂) B) : Except String (Proj B A₁ A₂) :=
-  match t with
-  | .outl => pure (.inl .id)
-  | .outr => pure (.inr .id)
-  | .comp R S => do let s ← convTm δ [] S; pure (Proj.pre s (← convProj δ R))
-  | .meet R S => do match Proj.meet (← convProj δ R) (← convProj δ S) with
-    | .inr z => pure z
-    | .inl _ => throw "a meet across both projections"
-  | .pair R S => do match Proj.meet (Proj.pre .outl (← convProj δ R)) (Proj.pre .outr (← convProj δ S)) with
-    | .inr z => pure z
-    | .inl _ => throw "a pair across both projections"
-  | _ => throw "not read through one projection"
-
-end
 
 /-- `convTm t`, `t` built from `q`: a `t` on demand reading a parameter run on demand has none, since `convTm` takes
     a variable for a pair test's, its own converse, and such a parameter `R : A ⟶ B` is not (`Pre.onDemand`); a
@@ -3010,10 +2897,6 @@ abbrev Cor := (A : Obj) × (B : Obj) × Tm (.prod A B) (.prod A B)
 def onPairs {A B : Obj} (s : Tm A B) (c : Tm (.prod A B) (.prod A B)) : Tm A B :=
   .comp (.pair .id s) (.comp c .outr)
 
-/-- `τ(R/S) = 𝟙 − dom(⟨π₁,π₂S⟩(𝟙 − τ(R)))`, `R : A ⟶ C`, `S : B ⟶ C`: no `c` with `b S c` and not `a R c`. -/
-def divTest {A B C : Obj} (c : Tm (.prod A C) (.prod A C)) (s : Tm B C) :
-    Tm (.prod A B) (.prod A B) :=
-  .diff .id (.dom (.comp (.pair .outl (.comp .outr s)) (.diff .id c)))
 
 /-- The column of the one word `0` of the ordered atom `t`: `t`'s literal zero, `ofBits t 0` (`zeroCol_row`). -/
 -- `h` by `decide`, never `rfl`: `rfl : isSome _ = isSome _` is ill-typed at `.implicit`, where rw checks it
@@ -3473,8 +3356,7 @@ def build (δ : Dem) : Pre → Except Err Res
   | .succ p n => do
     let (m, _) ← numObj objs mc p n "succ" (· == .i64)
     return ⟨_, _, Tm.cut1 succRow (← numU.declared objs p "succ" m .i64)⟩
-  -- `max`/`min` need no arithmetic: at an ordered atom with no value step they are `τ(≤)π₂ ∪ τ(>)π₁` (`min` the
-  -- projections swapped), the order picking an operand; at a value atom the fused verb runs
+  -- `max`/`min` at an ordered atom with no value step is the row too: `stepAt` reads it off the order (`pickAt`)
   | .arith p k n => do
     -- `1+N` where `k` runs at `1+i64` (`nulVerb`): the row at `1+i64` (`Tab.arithOp`) cut to the universe of `1+N`
     if let some m := nulPayload mc k n then
@@ -3485,15 +3367,9 @@ def build (δ : Dem) : Pre → Except Err Res
         throw ⟨p, s!"{(Op.arith k).sym} on {zonk mc n}: the left summand {u} is not the unit, so the sum is no nullable `1+N`"⟩
       unless t == .i64 do throw ⟨p, s!"{(Op.arith k).sym} on {zonk mc n}: only `1+i64` runs a verb on null, found {repr t}"⟩
       return ⟨_, _, Tm.cut2 (arithRow s) (← uniTm objs mc dp den δ p n (.opt .long) (Op.arith k).sym)⟩
-    let ⟨t, U⟩ ← numU objs mc p n (Op.arith k).sym (arithOk k)
-    if valueAtom t then
-      let some (s, _) := arithOps.find? (·.2 == k) | internal dp s!"no row of arithOps has the verb {k}"
-      return ⟨_, _, Tm.cut2 (arithRow s) U⟩
-    let le : Tm (.prod (.atom t) (.atom t)) _ := pairTest (Tm.leq U)
-    let gt : Tm (.prod (.atom t) (.atom t)) _ := .comp swapTm (.comp (pairTest (Tm.lt U)) swapTm)
-    let (hi, lo) : Tm (.prod (.atom t) (.atom t)) (.atom t) × Tm (.prod (.atom t) (.atom t)) (.atom t) :=
-      if k == Rel.Kernel.Ew.greater then (.outr, .outl) else (.outl, .outr)
-    return ⟨_, _, .join (.comp le hi) (.comp gt lo)⟩
+    let ⟨_, U⟩ ← numU objs mc p n (Op.arith k).sym (arithOk k)
+    let some (s, _) := arithOps.find? (·.2 == k) | internal dp s!"no row of arithOps has the verb {k}"
+    return ⟨_, _, Tm.cut2 (arithRow s) U⟩
   | .leq p n rk df => do
     if symObj objs mc n then
       return ← symOrd dp δ p "≤" none (fun Q Qc => ⟨_, .comp Q (.comp (Tm.leq (t := .i64) (.ran Q)) Qc)⟩) (← (match rk with | none => pure none | some q => do pure (some (← build δ q))))

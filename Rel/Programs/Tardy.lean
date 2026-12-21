@@ -3,6 +3,8 @@ public import Rel.Programs.Prelude.Lean.Compile
 -- `perm° = perm` (`permRecip`), which `#rel_compile` reads for the converse of `perm`
  public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile  @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! # Minimum tardiness
 
 B&dM §10.3 (diag/aop/10-greedy.typ, "tardy"; companion §10.3, pp.144-149): jobs with a completion time `ct`, a due date
@@ -27,7 +29,7 @@ abbrev K.a : K.El := 0
 abbrev K.b : K.El := 1
 
 /-- companion tardy-run (p.149): a, the jobs 2 0 1, listed ascending by `Λ`; b, job 0 alone -/
-def X : K ⟶ Job.L := Λ ({(K.a, 0), (K.a, 1), (K.a, 2), (K.b, 0)} : K ⟶ Job) ≫ elems
+def X : K ⟶ Job.L := K.U ≫ Λ ({(K.a, 0), (K.a, 1), (K.a, 2), (K.b, 0)} : K ⟶ Job) ≫ elems
 /-- tardy-run: completion times, `(1,6) (2,3) (3,4)` the (ct, dt) of jobs 2 0 1 -/
 def ct : Job ⟶ Num := {(0, 2), (1, 3), (2, 1)}
 /-- tardy-run: due dates -/
@@ -40,7 +42,7 @@ def ctsum : Job.L ⟶ Num := L ct ≫ sum
 /-- tardy-defn: `penalty(xs, j) = (ctsum(xs) + ct(j) − dt(j)) × wt(j)` -/
 def penalty : Job.L × Job ⟶ Num := ⟨⟨⟨π₁ ≫ ctsum, π₂ ≫ ct⟩ ≫ plus, π₂ ≫ dt⟩ ≫ minus, π₂ ≫ wt⟩ ≫ Row.times
 /-- tardy-defn: `bmax`, the larger of two -/
-def bmax : Num × Num ⟶ Num := Row.max
+def bmax : Num × Num ⟶ Num := (Num.U × Num.U) ≫ Row.max
 /-- tardy-defn: the step of `⟨cost, ctsum⟩`: from the cost and completion time of `xs` and the job `j`, those of
     `xs ⧺ [j]`; tupled because `penalty` reads `ctsum(xs)` (banana split) -/
 def costStep : (Num × Num) × Job ⟶ Num × Num :=

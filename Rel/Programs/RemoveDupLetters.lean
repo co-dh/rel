@@ -1,5 +1,6 @@
 module public import Rel.Lang.RelCompile
 public import Rel.Programs.Prelude.Lean.Compile public import Rel.Lang.Laws.RemoveDup public import Rel.Programs.Aop.A7_1 public meta import Rel.Programs.Aop.A7_1 public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.Laws.RemoveDup @[expose] public section
+set_option rel_compile.plan true
 
 /-! # Remove duplicate letters (LeetCode 316)
 

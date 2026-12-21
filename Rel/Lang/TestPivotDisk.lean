@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameJoinCalc.Compile public meta import Rel.Programs.FrameJoinCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! The wide pivot (`doc/dataframe-design.zh.typ` F1) over the declared `S = {a,b}`: one column per element, the
@@ -49,7 +51,7 @@ def d : Obj.long ⟶ (Y × Y) × Y :=
 
 /-- key `π₁`, column value `π₂ ≫ π₁`, the sum of the `N`s of each (key, value); a null cell read as 0 -/
 def pw : Obj.long ⟶ K × (N × N) :=
-  pivotWide (𝟙 : Obj.long ⟶ Obj.long) π₁ (π₂ ≫ π₁) sa sb (L (t3 ≫ π₂ ≫ π₂) ≫ sum) t3 ≫
+  pivotWide π₁ (π₂ ≫ π₁) sa sb (L (t3 ≫ π₂ ≫ π₂) ≫ sum) t3 ≫
     pair π₁ (pair (π₂ ≫ π₁ ≫ [zero, 𝟙]) (π₂ ≫ π₂ ≫ [zero, 𝟙]))
 
 #rel_compile prog

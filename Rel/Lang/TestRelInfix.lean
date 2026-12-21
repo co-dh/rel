@@ -1,5 +1,7 @@
 module public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! A declared infix operator as plain Lean (`doc/rel-lean-subset.zh.typ` 其它语句), ported from `Test/Prelude`'s
     `infixes`: `_≼_(R, S) ≜ R ∩ S°` is the definition `«≼»` and a Lean `infixl` at `⊓`'s level. The old reader put
     `∪ ∩ ≼` at one level, left to right; Lean's `⊔` binds looser than `⊓`, so a mixed term is parenthesised as the

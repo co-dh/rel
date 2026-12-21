@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameJoinCalc.Compile public meta import Rel.Programs.FrameJoinCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! Generic definitions whose bodies hold a row with a `dfn` (`length`, `sum`), directly, through another generic
@@ -39,10 +41,10 @@ def rkN : N ⟶ N := rk 𝟙 pN
 def pxN : N ⟶ K × N := {(0, (1, 5)), (1, (0, 3)), (2, (1, 5)), (3, (2, 1))}
 def pxnN : N ⟶ K × (Obj.one + N) := pair (pxN ≫ π₁) (Row.dom pxN ≫ tot ({(0, 5), (2, 5)} : N ⟶ N))
 def pyN : N ⟶ K × N := {(0, (0, 9)), (1, (2, 8))}
-def fjN : N ⟶ K × N := filterJust 𝟙 π₂ pxnN ≫ pair π₁ (π₂ ≫ inr°)
-def fnN : N ⟶ K := filterNothing 𝟙 π₂ pxnN ≫ π₁
-def fbN : N ⟶ K × N := filterBy 𝟙 (Row.dom (π₂ ≫ ({(3, 3), (5, 5)} : N ⟶ N))) pxN
-def ijN : N ⟶ (K × N) × (K × N) := innerJoin 𝟙 π₁ π₁ pxN pyN
+def fjN : N ⟶ K × N := filterJust π₂ pxnN ≫ pair π₁ (π₂ ≫ inr°)
+def fnN : N ⟶ K := filterNothing π₂ pxnN ≫ π₁
+def fbN : N ⟶ K × N := filterBy (Row.dom (π₂ ≫ ({(3, 3), (5, 5)} : N ⟶ N))) pxN
+def ijN : N ⟶ (K × N) × (K × N) := innerJoin π₁ π₁ pxN pyN
 def qN : N ⟶ N := {(1, 5), (2, 2)}
 def qmN : N ⟶ N := ran (qN ⊓ 𝟙)
 def qdN : N ⟶ N := ran (qN - 𝟙)
@@ -63,10 +65,10 @@ def rkB : N ⟶ N := rk P.U pB
 def pxB : N ⟶ K × N := {(0, (1, 5)), (1, (0, 3)), (2, (1, 5)), (3, (2, 1))}
 def pxnB : N ⟶ K × (Obj.one + N) := pair (pxB ≫ π₁) (Row.dom pxB ≫ tot ({(0, 5), (2, 5)} : N ⟶ N))
 def pyB : N ⟶ K × N := {(0, (0, 9)), (1, (2, 8))}
-def fjB : N ⟶ K × N := filterJust P.U π₂ pxnB ≫ pair π₁ (π₂ ≫ inr°)
-def fnB : N ⟶ K := filterNothing P.U π₂ pxnB ≫ π₁
-def fbB : N ⟶ K × N := filterBy P.U (Row.dom (π₂ ≫ ({(3, 3), (5, 5)} : N ⟶ N))) pxB
-def ijB : N ⟶ (K × N) × (K × N) := innerJoin P.U π₁ π₁ pxB pyB
+def fjB : N ⟶ K × N := filterJust π₂ pxnB ≫ pair π₁ (π₂ ≫ inr°)
+def fnB : N ⟶ K := filterNothing π₂ pxnB ≫ π₁
+def fbB : N ⟶ K × N := filterBy (Row.dom (π₂ ≫ ({(3, 3), (5, 5)} : N ⟶ N))) pxB
+def ijB : N ⟶ (K × N) × (K × N) := innerJoin π₁ π₁ pxB pyB
 def qB : N ⟶ N := {(1, 5), (2, 2)}
 def qmB : N ⟶ N := ran (qB ⊓ 𝟙)
 def qdB : N ⟶ N := ran (qB - 𝟙)

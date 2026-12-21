@@ -2,6 +2,8 @@ module public import Rel.Lang.RelCompile
 public import Rel.Programs.Prelude.Lean.Compile
 public import Rel.Programs.MonoStack public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.MonoStack @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! A program calls another `rel_module`'s definitions at its own objects: `MonoStack.I` is `Obj.long`, and so is
 this program's `I`, which has a universe besides (`I.U`). -/
 

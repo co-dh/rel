@@ -32,10 +32,10 @@ def y : Obj.long ⟶ Obj.long × Obj.long := ran d2 ≫ pair 𝟙 (succ 𝟙)
 
 /-- the frame: position `i` of `g` holds `(i mod 100, i)` -/
 def frame (g : Obj.one ⟶ Obj.long) : Obj.long ⟶ Obj.long × Obj.long := ran g ≫ pair (sec Row.mod {((), 100)}) 𝟙
-def xf (U : P ⟶ P) (k : P ⟶ P) (x : P ⟶ P × P) : P ⟶ P × P := filterBy U (pull π₁ k) x
-def j (U : P ⟶ P) (k : P ⟶ P) (y x : P ⟶ P × P) : P ⟶ (P × P) × (P × P) := innerJoin U π₁ π₁ (xf U k x) y
-def jSum (U : P ⟶ P) (k : P ⟶ P) (y x : P ⟶ P × P) : Obj.one ⟶ P := summarize (L (j U k y x ≫ π₂ ≫ π₂) ≫ sum) (j U k y x)
-def aggSum (U : P ⟶ P) (k : P ⟶ P) (x : P ⟶ P × P) : P ⟶ P × P := aggregate U π₁ (L (xf U k x ≫ π₂) ≫ sum) (xf U k x)
+def xf (k : P ⟶ P) (x : Obj.long ⟶ P × P) : Obj.long ⟶ P × P := filterBy (pull π₁ k) x
+def j (k : P ⟶ P) (y x : Obj.long ⟶ P × P) : Obj.long ⟶ (P × P) × (P × P) := innerJoin π₁ π₁ (xf k x) y
+def jSum (k : P ⟶ P) (y x : Obj.long ⟶ P × P) : Obj.one ⟶ P := summarize (L (j k y x ≫ π₂ ≫ π₂) ≫ sum) (j k y x)
+def aggSum (k : P ⟶ P) (x : Obj.long ⟶ P × P) : Obj.long ⟶ P × P := aggregate π₁ (L (xf k x ≫ π₂) ≫ sum) (xf k x)
 /-- the sum of the second column of a frame -/
 def colSum (z : P ⟶ P × P) : Obj.one ⟶ P := summarize (L (z ≫ π₂) ≫ sum) z
 /-- `c` holds a value at key 0, i.e. at multiples of 100: `fills` reads `100·(i div 100)` -/
@@ -58,10 +58,10 @@ def aggE (k : P ⟶ P) (T c : Obj.one ⟶ P) : P ⟶ P × P := k ≫ pair 𝟙 (
 /-! n = 10³, T = 10, at the unbounded positions (`U = 𝟙`). -/
 
 def x3 : Obj.long ⟶ Obj.long × Obj.long := frame d3
-def cXf3 : Obj.one ⟶ Obj.long := count 𝟙 (xf 𝟙 k50 x3)
-def cJ3 : Obj.one ⟶ Obj.long := count 𝟙 (j 𝟙 k50 y x3)
-def sJ3 : Obj.one ⟶ Obj.long := jSum 𝟙 k50 y x3
-def ag3 : Obj.long ⟶ Obj.long × Obj.long := aggSum 𝟙 k50 x3
+def cXf3 : Obj.one ⟶ Obj.long := count 𝟙 (xf k50 x3)
+def cJ3 : Obj.one ⟶ Obj.long := count 𝟙 (j k50 y x3)
+def sJ3 : Obj.one ⟶ Obj.long := jSum k50 y x3
+def ag3 : Obj.long ⟶ Obj.long × Obj.long := aggSum k50 x3
 def ag3E : Obj.long ⟶ Obj.long × Obj.long := aggE k50 {((), 10)} {((), 4500)}
 -- `take`/`drop` of n/2 sum to h(h−1)/2 and the rest of n(n−1)/2; the window of 3 ending at `i` sums all three times
 -- but rows 0, 1, n−2, n−1: 3n(n−1)/2 − 3n + 4
@@ -75,7 +75,7 @@ def fi3 : Obj.long ⟶ Obj.long := filled x3
 def fi3E : Obj.long ⟶ Obj.long := fillsE d3
 def aj3 : Obj.one ⟶ Obj.long := ajSum x3
 def tk3 : Obj.long ⟶ Obj.long × Obj.long := topK 𝟙 {((), 3)} π₂ x3
-def sb3 : Obj.long ⟶ Obj.long × Obj.long := sortBy 𝟙 π₁ x3
+def sb3 : Obj.long ⟶ Obj.long × Obj.long := sortBy π₁ x3
 def sb3E : Obj.long ⟶ Obj.long × Obj.long := sortE d3 {((), 10)}
 
 /-! n = 10³, T = 10 at the DECLARED position object `M`, holding the largest sum 49T + 50T(T−1) = 4990 and
@@ -87,13 +87,16 @@ def M.U : M ⟶ M := range 0 49999
     literal at an object variable names no object -/
 def under (z b : Obj.one ⟶ P) : P ⟶ P := Row.dom (sec Row.div b ≫ z°)
 def zM : Obj.one ⟶ M := {((), 0)}
-def xM : M ⟶ M × M := under zM {((), 1000)} ≫ pair (sec Row.mod {((), 100)}) 𝟙
-def yM : M ⟶ M × M := under zM {((), 100)} ≫ pair 𝟙 (succ M.U)
-def cXfM : Obj.one ⟶ M := count M.U (xf M.U (under zM {((), 50)}) xM)
-def cJM : Obj.one ⟶ M := count M.U (j M.U (under zM {((), 50)}) yM xM)
-def sJM : Obj.one ⟶ M := jSum M.U (under zM {((), 50)}) yM xM
+def xM : M ⟶ M × M := M.U ≫ under zM {((), 1000)} ≫ pair (sec Row.mod {((), 100)}) 𝟙
+def yM : M ⟶ M × M := M.U ≫ under zM {((), 100)} ≫ pair 𝟙 (succ M.U)
+/-- the frames renumbered to `Obj.long` positions, the rows the frame verbs number (`iasc`'s ranks) -/
+def xL : Obj.long ⟶ M × M := asc (Row.dom xM) ≫ xM
+def yL : Obj.long ⟶ M × M := asc (Row.dom yM) ≫ yM
+def cXfM : Obj.one ⟶ Obj.long := count 𝟙 (xf (under zM {((), 50)}) xL)
+def cJM : Obj.one ⟶ Obj.long := count 𝟙 (j (under zM {((), 50)}) yL xL)
+def sJM : Obj.one ⟶ M := jSum (under zM {((), 50)}) yL xL
 -- group `j` is key `j`: `(j, 10j + 4500)`
-def agM : M ⟶ M × M := aggSum M.U (under zM {((), 50)}) xM
+def agM : Obj.long ⟶ M × M := aggSum (under zM {((), 50)}) xL
 def agME : M ⟶ M × M := aggE (under zM {((), 50)}) {((), 10)} {((), 4500)}
 
 end Rel.Lang.TestFrameScale

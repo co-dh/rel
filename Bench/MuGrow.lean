@@ -1,6 +1,8 @@
 module public import Rel.Lang.RelCompile
  public meta import Rel.Lang.RelCompile  public import Rel.Programs.Prelude.Lean public meta import Rel.Programs.Prelude.Lean public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! A `μ` whose arrays grow every round: no fixed point, so its rounds reach the cap and the run reports an error

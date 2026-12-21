@@ -1928,7 +1928,7 @@ theorem meetK_sound {R S : Rel A B} {X Y : _root_.Rel A.El B.El} (hR : ∀ K, K.
     have e := eF hR; have w := wR.force hK
     generalize (Rel.lazy f).force K = F at e w h
     rcases F with (_ | _) | _ | _ <;> first
-      | exact sw (meetOn_sound hK (wS.force hK) (eF hS) wR hR t (retried_ok h))
+      | exact sw (meetOn_sound hK (wS.force hK) (eF hS) wR hR t (mapErr_ok h))
       | exact meetOn_sound hK w e wS hS t h
   all_goals first
     | exact sw (meetOn_sound hK (wS.force hK) (eF hS) wR hR t h)
@@ -1981,7 +1981,7 @@ theorem meetK_wf {K : Known A B} (hK : K.WF) {R S : Rel A B} (wR : R.Wf) (wS : S
     simp only [meetK]; have w := wR.force hK
     generalize (Rel.lazy f).force K = F at w ⊢
     rcases F with (_ | _) | _ | _ <;> first
-      | exact (meetOn_wf hK (wS.force hK) wR).retried _
+      | exact (meetOn_wf hK (wS.force hK) wR).mapErr _
       | exact meetOn_wf hK w wS
   all_goals first | exact meetOn_wf hK wS wR | exact meetOn_wf hK wR wS
 
@@ -2146,8 +2146,8 @@ theorem comp_sound {R : Rel A B} {S : Rel B C} {X : _root_.Rel A.El B.El}
     split <;> (try split) <;> (try split) <;> first
       | exact compS_sound hR (eS _ kR) hK ws wR
       | exact compT_sound (eR _ kD) hS wS hK wr
-      | exact retried_reps (compS_sound hR (eS _ kR) hK ws wR)
-      | exact retried_reps (compT_sound (eR _ kD) hS wS hK wr)
+      | exact mapErr_reps (compS_sound hR (eS _ kR) hK ws wR)
+      | exact mapErr_reps (compT_sound (eR _ kD) hS wS hK wr)
       | (refine compS_sound hR (fun t ht => ?_) hK (fun t ht => ?_) wR <;> injection ht with h <;> subst h <;>
           first | exact eS _ kR _ ‹_› | exact ws _ ‹_›)
       | (refine compT_sound (fun t ht => ?_) hS wS hK (fun t ht => ?_) <;> injection ht with h <;> subst h <;>
@@ -2167,8 +2167,8 @@ theorem comp_wf {R : Rel A B} {S : Rel B C} (wR : R.Wf) (wS : S.Wf) :
     split <;> (try split) <;> (try split) <;> first
       | exact compS_wf hK.1 wR ws
       | exact compT_wf wr wS
-      | exact (compS_wf hK.1 wR ws).retried _
-      | exact (compT_wf wr wS).retried _
+      | exact (compS_wf hK.1 wR ws).mapErr _
+      | exact (compT_wf wr wS).mapErr _
       | exact compS_wf hK.1 wR fun _ h => by cases h; exact ws _ ‹_›
       | exact compT_wf (fun _ h => by cases h; exact wr _ ‹_›) wS
 
@@ -2189,8 +2189,8 @@ theorem lift2_wf {D E F : Obj} {f : Tab A B → Tab C D → Except String (Tab E
     (hf : ∀ r s t, r.WF → s.WF → f r s = .ok t → t.WF) {R : Rel A B} {S : Rel C D} (wR : R.Wf) (wS : S.Wf) :
     (lift2 f kl kr R S).Wf := by
   have L : ∀ {x : Except String (Tab A B)} {y : Except String (Tab C D)}, (∀ t, x = .ok t → t.WF) →
-      (∀ t, y = .ok t → t.WF) → (Rel.tab do f (← x) (← y)).Wf := fun hx hy =>
-    tab_wf fun u h => let ⟨r, hr, h⟩ := bind_ok h; let ⟨s, hs, h⟩ := bind_ok h; hf r s u (hx r hr) (hy s hs) h
+      (∀ t, y = .ok t → t.WF) → (Rel.tab (both f x y)).Wf := fun hx hy =>
+    tab_wf fun u h => let ⟨r, hr, s, hs, h⟩ := both_ok h; hf r s u (hx r hr) (hy s hs) h
   cases R <;> cases S <;> first
     | exact L (fun _ h => wR.runE Known.wf_empty h) (fun _ h => wS.runE Known.wf_empty h)
     | exact fun K hK => L (fun _ h => wR.runE (hkl K hK) h) (fun _ h => wS.runE (hkr K hK) h)
@@ -2204,7 +2204,9 @@ theorem pairK_wf {D : Option ((n : USize) × Vals A n)} {R : Rel A B} {S : Rel A
   unfold pairK at h; split at h
   · split at h
     · exact L _ ‹_› h
-    · obtain ⟨p, hp, ht⟩ := bind_ok (retryE_ok h); exact M p hp ht
+    · split at h
+      · cases h
+      · obtain ⟨p, hp, ht⟩ := bind_ok (retryE_ok h); exact M p hp ht
   all_goals obtain ⟨p, hp, ht⟩ := bind_ok h
   · exact M p hp ht
   · exact L p hp ht

@@ -69,16 +69,16 @@ def partySetR : E ⟶ E.P := E.U ≫ Λ (under boss) ≫ elems ≫ subseq ≫ (�
 def bossSimple : E ⟶ E := boss° ≫ boss - 𝟙
 def partyDom : E ⟶ E := E.U - dom (party boss)
 def gfoldBest : E ⟶ E.L := gfold boss rating ≫ Λ choose ≫ est (R rating)° - best boss rating
-def guestsBest : E ⟶ E.L := Λ (guests boss rating) ≫ elems - best boss rating
+def guestsBest : E ⟶ E.L := E.U ≫ Λ (guests boss rating) ≫ elems - best boss rating
 def cMaxL : E ⟶ N := c boss rating ≫ (N.U × N.U) ≫ Row.max ≫ N.U
-def cMaxR : E ⟶ N := best boss rating ≫ cost rating
+def cMaxR : E ⟶ N := E.U ≫ best boss rating ≫ cost rating
 /-- The premises of `cMax` at the sample: rating simple, boss inside `E`, parties a list, every party a cost. -/
 def ratingSimple : N ⟶ N := rating° ≫ rating - 𝟙
 def bossIn : E ⟶ E := boss - E.U ≫ boss
 def partyLam : E ⟶ E := E.U - dom (Λ (party boss))
 def partyCost : E ⟶ E.L := E.U ≫ party boss - party boss ≫ dom (cost rating)
 /-- Law 53 compared as sets (the list orders differ). -/
-def guestsSet : E ⟶ E.P := Λ (guests boss rating) - best boss rating ≫ setify
+def guestsSet : E ⟶ E.P := E.U ≫ Λ (guests boss rating) - best boss rating ≫ setify
 def root : E ⟶ E := {(0,0)}
 def rootBest : E ⟶ E.L := root ≫ best boss rating
 def rootCost : E ⟶ N := root ≫ c boss rating ≫ (N.U × N.U) ≫ Row.max ≫ N.U

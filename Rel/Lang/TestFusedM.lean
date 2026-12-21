@@ -1,5 +1,7 @@
 module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! The rows with a fused form and a definition (`length`, `sum`) on lists over a bounded object `M = 0…19999`,

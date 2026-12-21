@@ -5,6 +5,8 @@ public import Rel.Programs.FrameCalc
 
 public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Programs.FrameCalc  public meta import Rel.Lang.Hom  public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 open Rel Rel.Prog Rel.Prelude
 namespace Rel.Programs.FrameCalc
 variable {A B C D E N S P : Obj} [OfNat P.El 0]

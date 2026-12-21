@@ -1,4 +1,6 @@
 module public import Rel.Lang.TestFrameScale.Compile public meta import Rel.Lang.TestFrameScale.Compile @[expose] public section
+set_option rel_compile.plan true
+
 
 rel_module
 
@@ -15,10 +17,10 @@ namespace Bench.FrameScale
     fit; measured). -/
 
 def x4 : Obj.long ⟶ Obj.long × Obj.long := frame d4
-def cXf4 : Obj.one ⟶ Obj.long := count 𝟙 (xf 𝟙 k50 x4)
-def cJ4 : Obj.one ⟶ Obj.long := count 𝟙 (j 𝟙 k50 y x4)
-def sJ4 : Obj.one ⟶ Obj.long := jSum 𝟙 k50 y x4
-def ag4 : Obj.long ⟶ Obj.long × Obj.long := aggSum 𝟙 k50 x4
+def cXf4 : Obj.one ⟶ Obj.long := count 𝟙 (xf k50 x4)
+def cJ4 : Obj.one ⟶ Obj.long := count 𝟙 (j k50 y x4)
+def sJ4 : Obj.one ⟶ Obj.long := jSum k50 y x4
+def ag4 : Obj.long ⟶ Obj.long × Obj.long := aggSum k50 x4
 def ag4E : Obj.long ⟶ Obj.long × Obj.long := aggE k50 {((), 100)} {((), 495000)}
 def t4 : Obj.one ⟶ Obj.long := colSum (Take 𝟙 {((), 5000)} x4)
 def dr4 : Obj.one ⟶ Obj.long := colSum (Drop 𝟙 {((), 5000)} x4)
@@ -30,7 +32,7 @@ def fi4 : Obj.long ⟶ Obj.long := filled x4
 def fi4E : Obj.long ⟶ Obj.long := fillsE d4
 def aj4 : Obj.one ⟶ Obj.long := ajSum x4
 def tk4 : Obj.long ⟶ Obj.long × Obj.long := topK 𝟙 {((), 3)} π₂ x4
-def sb4 : Obj.long ⟶ Obj.long × Obj.long := sortBy 𝟙 π₁ x4
+def sb4 : Obj.long ⟶ Obj.long × Obj.long := sortBy π₁ x4
 def sb4E : Obj.long ⟶ Obj.long × Obj.long := sortE d4 {((), 100)}
 
 /-! n = 10⁴, T = 100 at the DECLARED position object `M5`, holding the largest sum 49T + 50T(T−1) = 499900 and
@@ -39,22 +41,25 @@ def sb4E : Obj.long ⟶ Obj.long × Obj.long := sortE d4 {((), 100)}
 abbrev M5 : Obj := Obj.long
 def M5.U : M5 ⟶ M5 := range 0 499999
 def zM5 : Obj.one ⟶ M5 := {((), 0)}
-def xM5 : M5 ⟶ M5 × M5 := under zM5 {((), 10000)} ≫ pair (sec Row.mod {((), 100)}) 𝟙
-def yM5 : M5 ⟶ M5 × M5 := under zM5 {((), 100)} ≫ pair 𝟙 (succ M5.U)
-def cXfM5 : Obj.one ⟶ M5 := count M5.U (xf M5.U (under zM5 {((), 50)}) xM5)
-def cJM5 : Obj.one ⟶ M5 := count M5.U (j M5.U (under zM5 {((), 50)}) yM5 xM5)
-def sJM5 : Obj.one ⟶ M5 := jSum M5.U (under zM5 {((), 50)}) yM5 xM5
-def agM5 : M5 ⟶ M5 × M5 := aggSum M5.U (under zM5 {((), 50)}) xM5
+def xM5 : M5 ⟶ M5 × M5 := M5.U ≫ under zM5 {((), 10000)} ≫ pair (sec Row.mod {((), 100)}) 𝟙
+def yM5 : M5 ⟶ M5 × M5 := M5.U ≫ under zM5 {((), 100)} ≫ pair 𝟙 (succ M5.U)
+/-- the frames renumbered to `Obj.long` positions, the rows the frame verbs number (`iasc`'s ranks) -/
+def xL5 : Obj.long ⟶ M5 × M5 := asc (Row.dom xM5) ≫ xM5
+def yL5 : Obj.long ⟶ M5 × M5 := asc (Row.dom yM5) ≫ yM5
+def cXfM5 : Obj.one ⟶ Obj.long := count 𝟙 (xf (under zM5 {((), 50)}) xL5)
+def cJM5 : Obj.one ⟶ Obj.long := count 𝟙 (j (under zM5 {((), 50)}) yL5 xL5)
+def sJM5 : Obj.one ⟶ M5 := jSum (under zM5 {((), 50)}) yL5 xL5
+def agM5 : Obj.long ⟶ M5 × M5 := aggSum (under zM5 {((), 50)}) xL5
 def agM5E : M5 ⟶ M5 × M5 := aggE (under zM5 {((), 50)}) {((), 100)} {((), 495000)}
 
 /-! n = 10⁵, T = 1000: key `k` sums to `1000k + 50·1000·999`; the rows of 10⁴ that finish within 5 s (`aj` takes
     2.4 s here, measured on the old path). -/
 
 def x5 : Obj.long ⟶ Obj.long × Obj.long := frame d5
-def cXf5 : Obj.one ⟶ Obj.long := count 𝟙 (xf 𝟙 k50 x5)
-def cJ5 : Obj.one ⟶ Obj.long := count 𝟙 (j 𝟙 k50 y x5)
-def sJ5 : Obj.one ⟶ Obj.long := jSum 𝟙 k50 y x5
-def ag5 : Obj.long ⟶ Obj.long × Obj.long := aggSum 𝟙 k50 x5
+def cXf5 : Obj.one ⟶ Obj.long := count 𝟙 (xf k50 x5)
+def cJ5 : Obj.one ⟶ Obj.long := count 𝟙 (j k50 y x5)
+def sJ5 : Obj.one ⟶ Obj.long := jSum k50 y x5
+def ag5 : Obj.long ⟶ Obj.long × Obj.long := aggSum k50 x5
 def ag5E : Obj.long ⟶ Obj.long × Obj.long := aggE k50 {((), 1000)} {((), 49950000)}
 def t5 : Obj.one ⟶ Obj.long := colSum (Take 𝟙 {((), 50000)} x5)
 def dr5 : Obj.one ⟶ Obj.long := colSum (Drop 𝟙 {((), 50000)} x5)
@@ -66,7 +71,7 @@ def fi5 : Obj.long ⟶ Obj.long := filled x5
 def fi5E : Obj.long ⟶ Obj.long := fillsE d5
 def aj5 : Obj.one ⟶ Obj.long := ajSum x5
 def tk5 : Obj.long ⟶ Obj.long × Obj.long := topK 𝟙 {((), 3)} π₂ x5
-def sb5 : Obj.long ⟶ Obj.long × Obj.long := sortBy 𝟙 π₁ x5
+def sb5 : Obj.long ⟶ Obj.long × Obj.long := sortBy π₁ x5
 def sb5E : Obj.long ⟶ Obj.long × Obj.long := sortE d5 {((), 1000)}
 
 #rel_compile prog

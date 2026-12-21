@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameStatCalc.Compile public meta import Rel.Programs.FrameStatCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! A date column (days since 1970-01-01): sorted 2021.12.29 (18990) 2022.01.08 (19000) 2022.01.13 (19005);

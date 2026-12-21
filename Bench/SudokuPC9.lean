@@ -25,8 +25,8 @@ def unit : Cell ⟶ Unit := {(0,0),(0,9),(0,18),(1,0),(1,10),(1,18),(2,0),(2,11)
 def g : Cell ⟶ D := {(0,4),(6,8),(8,5),(10,3),(21,7),(28,2),(34,6),(40,8),(42,4),(49,1),(57,6),(59,3),(61,7),(63,5),(66,2),(72,1),(74,4)}
 
 def peer : Cell ⟶ Cell := unit ≫ unit° ⊓ ne Cell.U
-def s₀ : Cell ⟶ D := g° \ D.U
-def s : Cell ⟶ D := AC3 peer (ne D.U) s₀
+def s₀ : Cell ⟶ D := Cell.U ≫ (g° \ D.U) ≫ D.U
+def s : Cell ⟶ D := AC3 Cell.U D.U peer (ne D.U) s₀
 
 /-- A cell's row, column and box. -/
 def rows : Unit ⟶ Unit := {(0,0),(1,1),(2,2),(3,3),(4,4),(5,5),(6,6),(7,7),(8,8)}

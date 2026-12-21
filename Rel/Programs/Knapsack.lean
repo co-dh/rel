@@ -25,7 +25,7 @@ abbrev K.d : K.El := 3
 
 /-- The items; a is the note's run (08-thinning.typ:750), d has two best packings. Λ lists each instance's items
     ascending, so a holds them in the reverse of the note's order. -/
-def X : K ⟶ Item.L := Λ ({(K.a, (6, 5)), (K.a, (5, 4)), (K.a, (4, 6)), (K.a, (3, 3)), (K.b, (7, 4)), (K.b, (2, 2)),
+def X : K ⟶ Item.L := K.U ≫ Λ ({(K.a, (6, 5)), (K.a, (5, 4)), (K.a, (4, 6)), (K.a, (3, 3)), (K.b, (7, 4)), (K.b, (2, 2)),
   (K.b, (9, 8)), (K.c, (1, 9)), (K.d, (5, 5)), (K.d, (5, 6)), (K.d, (5, 4))} : K ⟶ Item) ≫ elems
 /-- the capacity -/
 def w : Num ⟶ Num := {(10, 10)}
@@ -43,13 +43,13 @@ def R : Item.L ⟶ Item.L := value ≫ (leq Num.U)° ≫ value°
 def Q : Item.L ⟶ Item.L := R ⊓ weight ≫ leq Num.U ≫ weight°
 
 /-- The specification, the right side of companion (8.4.1a) (p.95; B&dM p.206): Λ(subseq within(w)) est(R). -/
-def s : K ⟶ Item.L := Λ (X ≫ subseq ≫ within) ≫ est R
+def s : K ⟶ Item.L := K.U ≫ Λ (X ≫ subseq ≫ within) ≫ est R
 
 /-- At each item, keep it if the packing still fits, or drop it: the algebra [nil,cons] within(w) ∪ [nil,π₂] of
     (8.4.1a)'s first step, on arrays built by snoc. -/
 def S : Item.L × Item ⟶ Item.L := snoc ≫ within ⊔ π₁
 /-- (8.4.1a) step 1 by fusion: the specification as a fold, est(R) after it -/
-def p : K ⟶ Item.L := Λ (X ≫ ⦇nil, S⦈) ≫ est R
+def p : K ⟶ Item.L := K.U ≫ Λ (X ≫ ⦇nil, S⦈) ≫ est R
 
 /-- h₁ of (8.4.2a): each kept packing extended by the item, those within the capacity -/
 def h₁ : (Item.L × Item).L ⟶ Item.L.L := L snoc ≫ filter within

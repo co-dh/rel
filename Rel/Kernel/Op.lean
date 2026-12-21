@@ -83,7 +83,8 @@ def ftoWord (t : QAtomicType) (x : UInt64) : UInt64 :=
   let f := Float.ofBits x
   if f.isNaN then 0x8000000000000000 else match t with
   | .f64 => if f == 0 then 0 else x
-  | .f32 => let g := f.toFloat32; if g == 0 then 0 else g.toBits.toUInt64
+  -- a zero tested before `toFloat32`, which does not reduce in the kernel, so `ftoWord .f32 0 = 0` is `decide`d
+  | .f32 => if f == 0 then 0 else let g := f.toFloat32; if g == 0 then 0 else g.toBits.toUInt64
   | _ => 0x8000000000000000
 
 /-- The step from an `f64` answer to the word of the atom `u`: `fto u` at a float atom (rounds, keeps `±∞`), else

@@ -1,4 +1,6 @@
 module   public import Rel.Lang.Laws.Prog public meta import Rel.Lang.Laws.Prog public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
+set_option rel_compile.plan true
+
 
 /-! The divisions lifted (§e): `rd (R S : N ⟶ N)` given the families `Rk Sk : K ⟶ N×N` is `rd⟪Rk, Sk⟫`, which
     is `fam fun i => rd (fib Rk i) (fib Sk i)`: the body runs at each key. Each lifted division against the rows worked
@@ -16,27 +18,27 @@ def R₀ : N ⟶ N := {(0, 0), (0, 1), (1, 0)}
 def S₀ : N ⟶ N := {(0, 0), (1, 1)}
 def R₁ : N ⟶ N := {(1, 1)}
 def S₁ : N ⟶ N := {(0, 1)}
-def rd₀ : N ⟶ N := R₀ / S₀
-def rd₁ : N ⟶ N := R₁ / S₁
-def ld₀ : N ⟶ N := R₀ \ S₀
-def ld₁ : N ⟶ N := R₁ \ S₁
-def sd₀ : N ⟶ N := symDiv R₀ S₀
-def sd₁ : N ⟶ N := symDiv R₁ S₁
+def rd₀ : N ⟶ N := N.U ≫ (R₀ / S₀) ≫ N.U
+def rd₁ : N ⟶ N := N.U ≫ (R₁ / S₁) ≫ N.U
+def ld₀ : N ⟶ N := N.U ≫ (R₀ \ S₀) ≫ N.U
+def ld₁ : N ⟶ N := N.U ≫ (R₁ \ S₁) ≫ N.U
+def sd₀ : N ⟶ N := N.U ≫ symDiv R₀ S₀ ≫ N.U
+def sd₁ : N ⟶ N := N.U ≫ symDiv R₁ S₁ ≫ N.U
 -- the lifted rows, at `K = 0…1`: the families whose fibres are `R₀ S₀` at key 0 and `R₁ S₁` at key 1
 abbrev K : Obj := Obj.long
 def K.U : K ⟶ K := range 0 1
 def Rk : K ⟶ N × N := {(0, (0, 0)), (0, (0, 1)), (0, (1, 0)), (1, (1, 1))}
 def Sk : K ⟶ N × N := {(0, (0, 0)), (0, (1, 1)), (1, (0, 1))}
-def rd (R S : N ⟶ N) : N ⟶ N := R / S
-def ld (R S : N ⟶ N) : N ⟶ N := R \ S
-def sd (R S : N ⟶ N) : N ⟶ N := symDiv R S
+def rd (R S : N ⟶ N) : N ⟶ N := N.U ≫ (R / S) ≫ N.U
+def ld (R S : N ⟶ N) : N ⟶ N := N.U ≫ (R \ S) ≫ N.U
+def sd (R S : N ⟶ N) : N ⟶ N := N.U ≫ symDiv R S ≫ N.U
 def rdK : K ⟶ N × N := rd⟪Rk, Sk⟫
 def ldK : K ⟶ N × N := ld⟪Rk, Sk⟫
 def sdK : K ⟶ N × N := sd⟪Rk, Sk⟫
 -- any body at the key, and a call given a family and a closed relation (`S₀` at every key)
-def rdBody : K ⟶ N × N := fam fun k => fib Rk k / fib Sk k
+def rdBody : K ⟶ N × N := fam fun k => N.U ≫ (fib Rk k / fib Sk k) ≫ N.U
 def rdMix : K ⟶ N × N := fam fun k => rd (fib Rk k) S₀
-def rdMix₁ : N ⟶ N := R₁ / S₀
+def rdMix₁ : N ⟶ N := N.U ≫ (R₁ / S₀) ≫ N.U
 
 #rel_compile prog
 

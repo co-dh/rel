@@ -1,7 +1,10 @@
 module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! The base of a fold is the relation literal `{(∗,0)} : 1 ⟶ V` (B10c: `length`, `sum` as prelude text): the object
-    variable `β` is a number object, its universe the constant's argument, so `sm` at `0…5` is cut to it. -/
+    variable `β` is a number object; `plus` takes no universe, so `sm` at `0…5` is not cut to it (`prog.a3.den`: the fold of
+    `plus`), while `len P.U` is. -/
 
 rel_module
 
@@ -33,10 +36,10 @@ def b1 : N ⟶ M := m ≫ sum
 
 #guard (prog.a1.map Tab.toList).toOption == some [(0, 3), (1, 2)]
 #guard (prog.a2.map Tab.toList).toOption == some [(0, 6), (1, -2)]
-#guard (prog.a3.map Tab.toList).toOption == some [(0, 3)]
+#guard (prog.a3.map Tab.toList).toOption == some [(0, 3), (1, 7)]
 #guard (prog.a4.map Tab.toList).toOption == some [(0, 2), (1, 2)]
-#guard (prog.a6.map Tab.toList).toOption == some [(1, 3)]
+#guard (prog.a6.map Tab.toList).toOption == some [(0, 3), (1, 3)]
 #guard (prog.a7.map Tab.toList).toOption == some [(0, 4.0)]
-#guard (prog.b1.map Tab.toList).toOption == (prog.a6.map Tab.toList).toOption
+#guard (prog.b1.map Tab.toList).toOption == some [(0, 3), (1, 3)]
 
 end Rel.Lang.Test.foldBase

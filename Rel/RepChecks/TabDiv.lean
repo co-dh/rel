@@ -244,10 +244,12 @@ private def ordPs : Tab (.prod .long .long) (.prod .long .long) :=
 
 /-- `arrCells`-style fixtures for the list rows (`Rel/Run/List.lean`): `arrCells` (empty, clamped and repeated cells,
 so repeated rows), a prefix of it, no cells, empty cells over no payload, and cells over `2^63 - 1` and the null whose
-sums overflow or meet the null. -/
+sums overflow or meet the null, and a null before and after such a cell's overflow (both drop it). -/
 private def listFix : List (List (Int64 × Int64 × Int64) × List Int64) :=
   [(arrCells, arrPay), (arrCells.take 3, arrPay), ([], arrPay), ([(0, 0, 1), (0, 0, 1)], []),
-   ([(0, 2, 0), (1, 3, 0), (2, 3, 0), (0, 3, 0), (3, 4, 1)], [9223372036854775807, 1, -1, -9223372036854775807 - 1])]
+   ([(0, 2, 0), (1, 3, 0), (2, 3, 0), (0, 3, 0), (3, 4, 1)], [9223372036854775807, 1, -1, -9223372036854775807 - 1]),
+   ([(0, 1, 0), (0, 3, 0), (1, 2, 0)], [-9223372036854775807 - 1, 9223372036854775807, 1]),
+   ([(0, 3, 0)], [9223372036854775807, 1, -9223372036854775807 - 1])]
 
 /-- The `rowDens` rows `snoc`, `cat`, `cons`, `zip` after `P`; `uncons`, `unsnoc`, `uncat` and `sum` on the arrays
 `xs`, each array to every decomposition of it. -/
@@ -265,10 +267,13 @@ private def unsnocSp {B : Obj} (xs : List (List B.El)) : List (List B.El × List
   xs.filterMap fun x => x.getLast?.map fun b => (x, x.dropLast, b)
 private def uncatSp {B : Obj} (xs : List (List B.El)) : List (List B.El × List B.El × List B.El) :=
   xs.flatMap fun x => (List.range (x.length + 1)).map fun k => (x, x.take k, x.drop k)
+/-- `sum` skips the null (owner decision O, q's `sum`): the row's values, the nulls filtered out -/
 private def sumSp (xs : List (List Int64)) : List (List Int64 × Int64) :=
-  xs.filterMap fun x => if x.all (· != Alg.nul) && (List.range (x.length + 1)).all (fun t =>
-    let s := ((x.take t).map Int64.toInt).sum; decide (-2 ^ 63 < s ∧ s < 2 ^ 63)) then some (x, x.foldl (· + ·) 0)
-    else none
+  xs.map fun x => (x, (x.filter (· != Alg.nul)).foldl (· + ·) 0)
+/-- `sum`'s run fails (owner decision L) on a row whose values, the nulls skipped, have a prefix sum that leaves Int64
+or lands on the null -/
+private def sumOvfSp (x : List Int64) : Bool := let y := x.filter (· != Alg.nul); (List.range (y.length + 1)).any fun t =>
+  let s := ((y.take t).map Int64.toInt).sum; !decide (-2 ^ 63 < s ∧ s < 2 ^ 63)
 
 -- `snoc cat cons zip sum uncons unsnoc uncat` against their `rowDens`, on long and pair elements, as sets (`canon` of
 -- the answer)
@@ -289,17 +294,27 @@ private def sumSp (xs : List (List Int64)) : List (List Int64 × Int64) :=
     specOk (r >>= Tab.canon) sp
   canonOk (Tab.uncat X) &&
   ok (Tab.snoc P₁) (snocSp P₁) && ok (Tab.cat P₂) (catSp P₂) && ok (Tab.cons P₃) (consSp P₃) &&
-  ok (Tab.zip P₄) (zipSp P₄) && ok (Tab.sum X) (sumSp (Vals.rows X)) &&
+  ok (Tab.zip P₄) (zipSp P₄) &&
+  (if (Vals.rows X).any sumOvfSp then (match Tab.sum X with
+    | .error e => e.startsWith "sum: i64 overflow at plus(" | .ok _ => false) else ok (Tab.sum X) (sumSp (Vals.rows X))) &&
   ok (Tab.uncons X) (unconsSp (Vals.rows X)) && ok (Tab.unsnoc X) (unsnocSp (Vals.rows X)) &&
   ok (Tab.uncat X) (uncatSp (Vals.rows X)) &&
   ok (Tab.snoc Q₁) (snocSp Q₁) && ok (Tab.cat Q₂) (catSp Q₂) && ok (Tab.cons Q₃) (consSp Q₃) &&
   ok (Tab.uncons Z) (unconsSp (Vals.rows Z)) && ok (Tab.unsnoc Z) (unsnocSp (Vals.rows Z)) &&
   ok (Tab.uncat Z) (uncatSp (Vals.rows Z))
 
--- `sum` drops `[2^63 - 1, 1]` (a suffix sum past `2^63`) and `[null]`, keeps `[2^63 - 1, 1, -1]` (every suffix sum
--- inside), as `rowDens` states
-#guard specOk (Tab.sum (arrTab (listFix.getD 4 ([], [])).1 (listFix.getD 4 ([], [])).2).key)
-  [([1, -1], 0), ([-1], -1)]
+-- `sum` fails on `[2^63 - 1, 1]` (a prefix sum past `2^63`, owner decision L), naming the two operands
+#guard match Tab.sum (arrTab (listFix.getD 4 ([], [])).1 (listFix.getD 4 ([], [])).2).key with
+  | .error e => e == "sum: i64 overflow at plus(9223372036854775807, 1)" | .ok _ => false
+-- the null is skipped wherever it sits (owner decision O): `[null, 2^63 - 1, 1]`, `[2^63 - 1, 1, null]` and
+-- `[2^63 - 1, null, 1]` are the error of `[2^63 - 1, 1]`
+#guard [5, 6].all fun i => match Tab.sum (arrTab (listFix.getD i ([], [])).1 (listFix.getD i ([], [])).2).key with
+  | .error e => e == "sum: i64 overflow at plus(9223372036854775807, 1)" | .ok _ => false
+#guard match Tab.sum (arrTab [(0, 3, 0)] [9223372036854775807, -9223372036854775807 - 1, 1]).key with
+  | .error e => e == "sum: i64 overflow at plus(9223372036854775807, 1)" | .ok _ => false
+-- `[null]` sums to `0`, `[5, null]` to `5` (q: `sum 0N` is `0`)
+#guard specOk (Tab.sum (arrTab [(0, 1, 0), (1, 3, 0)] [-9223372036854775807 - 1, 5, -9223372036854775807 - 1]).key)
+  [([-9223372036854775807 - 1], 0), ([5, -9223372036854775807 - 1], 5)]
 
 /-- One cell `[0, 1)` over `2^63` positions (`pos`, nothing stored): its row is `[0]`. -/
 private def bigCell : Except String (Vals (.arr .long) 1) := do

@@ -1,5 +1,7 @@
 module   public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile  public meta import Rel.Lang.RelCompile  public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! An operand beside a table runs on that table's sides: `⊓` and `-` hand a table's `dom` and `ran` to the lazy
@@ -35,13 +37,13 @@ def c : M ⟶ M := {(0, 30), (1, 10), (2, 40), (3, 20)}
 def ranK : M × M ⟶ M × M := ran (pair 𝟙 K)
 def kFirst : M ⟶ M × M := pair K 𝟙
 def kTwice : M ⟶ M × M := K ≫ pair 𝟙 𝟙
-def iasc : M ⟶ M := asc 𝟙 (ran (pair c 𝟙)) ≫ π₂
+def iasc : M ⟶ M := asc (ran (pair c 𝟙)) ≫ π₂
 def KF : N ⟶ N := {(1, 7), (3, 5), (3, 8)}
 def cF : N ⟶ N := {(0, 30), (1, 10), (2, 40), (3, 20)}
 def ranKF : N × N ⟶ N × N := ran (pair 𝟙 KF)
 def kFirstF : N ⟶ N × N := pair KF 𝟙
 def kTwiceF : N ⟶ N × N := KF ≫ pair 𝟙 𝟙
-def iascF : N ⟶ N := asc N.U (ran (pair cF 𝟙)) ≫ π₂
+def iascF : Obj.long ⟶ N := asc (ran (pair cF 𝟙)) ≫ π₂
 
 #rel_compile prog
 

@@ -251,9 +251,11 @@ theorem nulStep_words {k : UInt8} {o b : Op} {f : UInt64} (hv : nulVerb k = some
     · exact .inl h
     · exact .inr h
     · rw [h] at hnf; cases hnf
+  have hord : ∀ p, Lang.nulOpt k p = some (Ew.intStep k Alg.nul p.1 p.2) :=
+    Lang.nulOpt_order (hc.elim (fun h => .inl h.2.2.2) (fun h => .inr h.2.2.2))
   rcases hc with ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩ <;> rcases hX with rfl | rfl <;>
     rcases hY with rfl | rfl <;> simp only [Op.eval, Except.ok.injEq] at hz hn <;> subst hn <;> subst hW <;>
-    simp (config := {decide := true}) [optWord, Op.i] at hz hZ ⊢ <;> (try subst hZ) <;> (try subst hz) <;>
+    simp (config := {decide := true}) [optWord, Op.i, hord] at hz hZ ⊢ <;> subst hZ <;> subst hz <;>
     first
     | done
     | (simp only [Verify.Ew.intStep_greater, Verify.Ew.intStep_lesser]; split <;> split <;> grind)
@@ -270,7 +272,7 @@ theorem nulStep_fun {k : UInt8} {p : (Obj.prod (.opt .long) (.opt .long)).El} {w
   rw [hv] at hv'; cases hv'
   obtain ⟨_ | x, _ | y⟩ := p <;> simp only at h h'
   · rw [h, h']
-  all_goals first | rw [h, h'] |
+  all_goals first | rw [h, h'] | exact Option.some.inj (h.symm.trans h') |
     (rcases h with ⟨hb, rfl⟩ | ⟨hb, rfl⟩ <;> rcases h' with ⟨hb', rfl⟩ | ⟨hb', rfl⟩ <;>
       first | rfl | exact absurd hb hb' | exact absurd hb' hb)
 
@@ -385,6 +387,17 @@ theorem fillNulCol_row {n : USize} {x : Opt .i64 n} {z : Arr .i64 n} (h : Tab.fi
     have := Int64.minValue_le_toInt ((Enc.raw .i64 n x.enc)[i.1]?.getD 0).toInt64; simp [nulWord] at hl this; omega
   · simp only [Op.eval, Except.ok.injEq] at h1; rw [← h1]; simp [nulWord]
 
+/-- **`failAt` passing flags no row**: where `failAt X f msg` answers `.ok ()` on a `0`/`1` flag column `f`, every row of
+    `f` is `0` (a row flagged `1` would be kept, and the first kept row throws). -/
+theorem failAt_zero {A : Obj} {n : USize} {X : Vals A n} {f : Enc} {msg : {m : USize} → Vals A m → Fin m.toNat → String}
+    (h : Tab.failAt X f msg = .ok ()) (hb : ∀ j < n.toNat, wd n f j < 2) (i : Fin n.toNat) : wd n f i = 0 := by
+  unfold Tab.failAt at h
+  obtain ⟨T, hT, h⟩ := Except.bind_eq_ok'.1 h
+  have hT0 : ¬ 0 < T.n.toNat := fun h0 => by simp [h0, throw, throwThe, MonadExceptOf.throw] at h
+  refine Classical.byContradiction fun hf1 => hT0 ?_
+  obtain ⟨j, -⟩ := (keep_holds hT hb (X.row i) (X.row i)).2 ⟨i, hf1, rfl, rfl⟩
+  exact Nat.lt_of_le_of_lt (Nat.zero_le _) j.2
+
 /-- **`arithOvf` passing keeps every checked row**: where `arithOvf` answers `.ok ()` on the `i64` pairs `X` and the
     `0`/`1` column `keep`, a row with both words not `nulWord` and the divisor not `0` has keep word `1`. -/
 theorem arithOvf_keep {s : String} {n : USize} {X : Vals (.prod .long .long) n} {keep : Enc}
@@ -400,9 +413,6 @@ theorem arithOvf_keep {s : String} {n : USize} {X : Vals (.prod .long .long) n} 
   obtain ⟨nz, hnz, h⟩ := Except.bind_eq_ok'.1 h
   obtain ⟨a2, ha2, h⟩ := Except.bind_eq_ok'.1 h
   obtain ⟨f, hf, h⟩ := Except.bind_eq_ok'.1 h
-  unfold Tab.failAt at h
-  obtain ⟨T, hT, h⟩ := Except.bind_eq_ok'.1 h
-  have hT0 : ¬ 0 < T.n.toNat := fun h0 => by simp [h0, throw, throwThe, MonadExceptOf.throw] at h
   have hw : ∀ c : Bool, Op.w c = 0 ∨ Op.w c = 1 := fun c => by cases c <;> simp [Op.w]
   -- row `j` of the flag: both words not null, keep `0`, divisor not `0`
   have row : ∀ j < n.toNat, wd n f j = (Op.w (nulWord != wd n X.1.enc j) &&& Op.w (nulWord != wd n X.2.enc j)) &&&
@@ -421,13 +431,12 @@ theorem arithOvf_keep {s : String} {n : USize} {X : Vals (.prod .long .long) n} 
     have hk : wd n keep j = 0 ∨ wd n keep j = 1 := bit2 _ (hb j hj)
     rcases hw (nulWord != wd n X.1.enc j) with e1 | e1 <;> rcases hw (nulWord != wd n X.2.enc j) with e2 | e2 <;>
       rcases hw (0 == wd n X.2.enc j) with e3 | e3 <;> rcases hk with e4 | e4 <;> rw [e1, e2, e3, e4] <;> decide
-  refine Classical.byContradiction fun hk1 => hT0 ?_
+  refine Classical.byContradiction fun hk1 => ?_
   have hk0 : wd n keep i = 0 := (bit2 _ (hb i i.2)).resolve_right hk1
   have hf1 : wd n f i ≠ 0 := by
     rw [row i i.2, hk0]
     simp [Op.w, Ne.symm h1, Ne.symm h2, Ne.symm h3, bne_iff_ne, beq_iff_eq]
-  obtain ⟨j, -⟩ := (keep_holds hT hfb (X.row i) (X.row i)).2 ⟨i, hf1, rfl, rfl⟩
-  exact Nat.lt_of_le_of_lt (Nat.zero_le _) j.2
+  exact hf1 (failAt_zero h hfb i)
 
 /-- **`nulStepCol` denotes `nulStep`** at a verb that propagates null (`+ - *`): a row with a null operand is the null
     (`p`'s flag), else the step's word (`keep` `1`, `stepCols_spec`) or `nulWord` where `Ew.intStep` answers the null
@@ -485,7 +494,7 @@ theorem nulStepCol_den {n : USize} {x y : Opt .i64 n} {s : String} {k : UInt8} {
     simp only [rdFill, hd0, bne_self_eq_false, Bool.false_eq_true, if_false, imax, Except.ok.injEq] at hq1
     -- both operands non-null: the answer word is `d`'s, `Ew.intStep` of the operands
     have hnn : rdNul n x.enc i = 0 → rdNul n y.enc i = 0 →
-        (wd n d i).toInt64 = Ew.intStep k Alg.nul (wd n x.enc i).toInt64 (wd n y.enc i).toInt64 := fun hX hY => by
+        Lang.nulOpt k ((wd n x.enc i).toInt64, (wd n y.enc i).toInt64) = some (wd n d i).toInt64 := fun hX hY => by
       have hfx : wd n x'.enc i = wd n x.enc i := by rw [fillNulCol_row hx' i, hX]; rfl
       have hfy : wd n y'.enc i = wd n y.enc i := by rw [fillNulCol_row hy' i, hY]; rfl
       obtain ⟨hb2, hsp⟩ := hspec i i.2
@@ -523,9 +532,10 @@ theorem nulStepCol_den {n : USize} {x y : Opt .i64 n} {s : String} {k : UInt8} {
             (by show wd n y'.enc i ≠ _; rw [hfy]; exact hym)
             (by show wd n y'.enc i ≠ _; rw [hfy]; exact hy0)
           rw [hk0] at hw1; exact absurd hw1 (by decide)
-      have hs := (Lang.stepDen_iff _ _ _).1 ((hsp _).1 ⟨by rw [hk1]; decide, rfl⟩)
-      rw [hdv, hk1, s1]
-      exact hs.1
+      have hs := (hsp _).1 ⟨by rw [hk1]; decide, rfl⟩
+      have hY' : (wd n y.enc i).toInt64 ≠ Alg.nul := fun h => hym (congrArg Int64.toUInt64 h)
+      rw [Lang.nulOpt, if_neg (not_or.2 ⟨hX', hY'⟩), hdv, hk1, s1]
+      exact (Core.Rel.graph_recip_graph _ _ _ _).1 hs
     obtain ⟨hq3, hq4⟩ := hq34 nofun
     dsimp only [Opt.enc] at hq3 hq4
     have hqe : q.enc = q.1 := rfl
@@ -534,7 +544,8 @@ theorem nulStepCol_den {n : USize} {x y : Opt .i64 n} {s : String} {k : UInt8} {
       simp only [Op.eval, Except.ok.injEq] at hq2 <;> subst hq2 <;> simp (config := {decide := true}) at hp3 <;>
       simp (config := {decide := true}) only [hp3] at hq3 hq4 <;>
       simp (config := {decide := true}) [hX, hY, hq3, hqe, optWord]
-    show (wd n q.1 i).toInt64 = _; rw [hq4 trivial, ← hq1]; exact hnn hX hY
+    show Lang.nulOpt k ((wd n x.enc i).toInt64, (wd n y.enc i).toInt64) = some (wd n q.1 i).toInt64
+    rw [hq4 trivial, ← hq1]; exact hnn hX hY
   exact rz i
 
 /-- **`Tab.arithMap` at `1+i64` maps row `i` by `nulStep`**: a source holding a null is read through
@@ -639,15 +650,25 @@ theorem succMap_rows {K A : Obj} {n : USize} {Y : Vals K n} {X : Vals A n} {T : 
     cases t
     case i64 =>
       simp only [Tab.succMap, bind, Except.bind_eq_ok'] at h
-      obtain ⟨s, hs, h⟩ := h
-      obtain ⟨_, -, h⟩ := h
-      obtain ⟨-, -, h⟩ := h
+      obtain ⟨s, hs, c, hc, ⟨⟩, hfa, h⟩ := h
       cases h
       have hrow := Tab.succCol_row hs
+      have hcr := (colMap_post hc).2
+      -- `c` flags the rows at the largest word; `failAt` passing leaves none, so every row has a successor
+      have hb : ∀ j < n.toNat, wd n c j < 2 := fun j hj => by
+        have e := hcr j hj; simp only [Op.eval, Except.ok.injEq] at e; simp only [wd, ← e]
+        cases (9223372036854775807 == (Enc.raw .i64 n (Arr.enc X))[j]?.getD 0) <;> decide
+      have hmax : ∀ i : Fin n.toNat, X.row i ≠ Int64.maxValue := fun i e => by
+        have e1 := hcr i i.2
+        have hw : wd n X.enc i = 0x7FFFFFFFFFFFFFFF := by
+          rw [← UInt64.toUInt64_toInt64 (wd n X.enc i), ← Arr.get_i64 X i]; exact congrArg Int64.toUInt64 e
+        have hz : (Enc.raw .i64 n c)[i.1]?.getD 0 = 0 := failAt_zero hfa hb i
+        rw [show (Enc.raw .i64 n (Arr.enc X))[i.1]?.getD 0 = 0x7FFFFFFFFFFFFFFF from hw, hz] at e1
+        simp [Op.eval, Op.w] at e1
       simp only [Tab.Holds, Lang.succOn]
       constructor
-      · rintro ⟨i, rfl, rfl⟩; exact ⟨i, rfl, hrow i⟩
-      · rintro ⟨i, rfl, rfl⟩; exact ⟨i, rfl, hrow i⟩
+      · rintro ⟨i, rfl, rfl⟩; exact ⟨i, rfl, (Lang.succStep_iff _ _).2 ⟨hmax i, hrow i⟩⟩
+      · rintro ⟨i, rfl, hw⟩; exact ⟨i, rfl, (hrow i).trans ((Lang.succStep_iff _ _).1 hw).2.symm⟩
     all_goals simp [Tab.succMap] at h
   all_goals simp [Tab.succMap] at h
 

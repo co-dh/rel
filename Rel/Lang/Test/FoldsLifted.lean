@@ -1,5 +1,7 @@
 module   public import Rel.Lang.Laws.Prog public meta import Rel.Lang.Laws.Prog public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! Folds given a family (§e), from `Test/Folds`' `foldLaw` and `foldClosed`: `p⟪Fm⟫` is
     `fam fun k => p (fib Fm k)`, and at each key of the three-key family `Fm` the fibre of the lifted fold is the fold
     of the fibre, compared by value as a set; every fibre has rows. `X = {A,B,C}` as the codes `0 1 2`. -/

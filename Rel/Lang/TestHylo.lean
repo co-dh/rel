@@ -1,5 +1,7 @@
 module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! The Party fold `μX : ⟨𝟙, kids L(X)⟩ S` (the ratings of a subtree summed) on Party-shaped data: a tree, a chain,
@@ -20,7 +22,7 @@ def N.U : N ⟶ N := range 0 40
 -- a tree under a (0), a chain g h i (6 7 8), one employee m (9)
 def boss : E ⟶ E := {(1, 0), (2, 0), (3, 1), (4, 1), (5, 2), (7, 6), (8, 7)}
 def rating : E ⟶ N := {(0, 3), (1, 7), (2, 2), (3, 5), (4, 1), (5, 8), (6, 4), (7, 5), (8, 4), (9, 0)}
-def kids : E ⟶ E.L := Λ boss° ≫ elems
+def kids : E ⟶ E.L := E.U ≫ Λ boss° ≫ elems
 def S : E × N.L ⟶ N := ⟨π₁ ≫ rating, π₂ ≫ sum⟩ ≫ plus
 def totalμ : E ⟶ N := Core.Rel.mu fun X => ⟨𝟙, kids ≫ L X⟩ ≫ S
 def ta : E ⟶ N := {(0, 0)} ≫ totalμ
@@ -40,7 +42,7 @@ def check' : (M.L × M) × M.L ⟶ (M.L × M) × M.L :=
 def split : M.L ⟶ (M.L × M) × M.L := perm ≫ cat° ≫ (snoc° × 𝟙) ≫ check'
 def c : M.L ⟶ Obj.one + ((M.L × M) × M.L) := ran (nil : Obj.one ⟶ M.L) ≫ (⊤ : M.L ⟶ Obj.one) ≫ inl ⊔ split ≫ inr
 /-- one element of `M` more at the end of each list of `g`, or none -/
-def grow (g : Obj.one ⟶ M.L) : Obj.one ⟶ M.L := g ⊔ pair g (⊤ : Obj.one ⟶ M) ≫ snoc
+def grow (g : Obj.one ⟶ M.L) : Obj.one ⟶ M.L := g ⊔ pair g ((⊤ : Obj.one ⟶ M) ≫ M.U) ≫ snoc
 /-- a universe of `[M]` from `M.U` alone: every list of at most three elements of `M` -/
 def L3 : M.L ⟶ M.L := ran (grow (grow (grow nil)))
 /-- the book's `μX : c (𝟙 + ((X×𝟙)×X)) [nil, join]` read on the universe `U` of `[M]`: `split` only shortens a list,

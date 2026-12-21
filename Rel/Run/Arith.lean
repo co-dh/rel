@@ -107,13 +107,23 @@ def fmapCols (t u : QAtomicType) (o : Op) (n : USize) (x y : Arr t n) : Except S
   let w ← colArr o n x.enc y.enc u t (widen t) [(.ofF64 u, 0)] (hF := Or.inr (nulFree₂ x.plain y.plain))
   pure (w, ← nanFlag n w.enc)
 
-/-- The value verb `k` at the atom `t`: `stepCols` at `i64`, `fstepCols` at a float atom, the error naming any other
-    (`stepAt` has no row there). -/
+/-- **`max` `min` at an ordered atom `t`** on the `n` operand rows `x`, `y` (`pickAt`): the flag `f` of `x > y` on the
+    words widened by their value (`widen t`, `iordAt`), then the picked operand's own stored word `a + (b - a)·f`, so no
+    value is re-encoded (the widened word of `t`'s null is `2^63`, no word of `t`); every row kept. -/
+def pickCols (t : QAtomicType) (k : UInt8) (n : USize) (x y : Arr t n) : Except String (Arr t n × Enc) := do
+  let f ← colMap .gt n x.enc y.enc .i64 t (widen t)
+  let a := if k == Ew.greater then y.enc else x.enc
+  let b := if k == Ew.greater then x.enc else y.enc
+  pure (← colArr .add n (← colMap .mul n (← colMap .sub n b a) f) a t, ← colMap .eq n f f .u1)
+
+/-- The value verb `k` at the atom `t`: `stepCols` at `i64`, `fstepCols` at a float atom, `pickCols` for `max` `min`
+    at any other atom with an order, the error naming any other (`stepAt` has no row there). -/
 def stepColsAt : (t : QAtomicType) → UInt8 → (n : USize) → Arr t n → Arr t n → Except String (Arr t n × Enc)
   | .i64, k, n, a, b => stepCols k n a b
   | .f32, k, n, a, b => fstepCols .f32 k n a b
   | .f64, k, n, a, b => fstepCols .f64 k n a b
-  | t, _, _, _, _ => throw s!"arith on objects of {repr t}: no value verb"
+  | t, k, n, a, b => if t.ordNum.isSome && (k == Ew.greater || k == Ew.lesser) then pickCols t k n a b
+    else throw s!"arith on objects of {repr t}: no value verb"
 
 namespace Tab
 variable {K : Obj}
@@ -150,13 +160,6 @@ def nulVerb (k : UInt8) : Option (Op × Op × UInt64) :=
   | none => ([(Ew.add, Op.add), (Ew.sub, .sub), (Ew.mul, .mul)].lookup k).map fun o => (o, .or, nulWord)
 
 namespace Tab
-
-/-- The error `msg x i` at the first row of `X` flagged `1` in `f` (row `i` of the flagged rows `x`; `Tab.keep` keeps
-    row order), none if no row is. `msg` reads that one row by kernel (`Arr.read`), no column decoded. -/
-def failAt {A : Obj} {n : USize} (X : Vals A n) (f : Enc) (msg : {m : USize} → Vals A m → Fin m.toNat → String) :
-    Except String Unit := do
-  let T ← Tab.keep (k := A) (v := A) ⟨n, X, X⟩ f
-  if h : 0 < T.n.toNat then throw (msg T.key ⟨0, h⟩) else pure ()
 
 /-- **An `i64` value verb never wraps** (owner decision): a row `stepCols` drops with both operands non-null and a
     divisor `≠ 0` is a `+ - *` whose answer left `i64` (or is the null word), and the run fails naming the row, the

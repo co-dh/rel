@@ -430,6 +430,10 @@ def Tm.fv : {A B : Obj} → Tm A B → List Nat
   | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi ..
   | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .prim _ | _, _, .call .. => []
 
+/-- A term that needs no keys and reads no fixed-point variable: computed once, its slot of the share table
+    (`Tm.number`), so a copy of it costs nothing. -/
+def Tm.closed {A B : Obj} (t : Tm A B) : Bool := !t.dem Dem.empty [] && t.fv.isEmpty
+
 mutual
 /-- `X`, the variable `k`, occurs in `t` only with sign `s` (`true` positive): the one monotonicity check (D5 = J),
     `den_mono`/`den_anti`. A node with no rule below must not mention `k` at all. `ldiv`'s `R` and `rdiv`'s `S`
@@ -520,5 +524,53 @@ theorem Tm.size_kids (k : Nat) (A : Obj) {C D : Obj} (t : Tm C D) : ((t.kids k A
   induction t
   case arg f x _ _ => cases f <;> unfold Tm.kids <;> (try dsimp only) <;> (repeat' split) <;> simp_all [Tm.size] <;> omega
   all_goals unfold Tm.kids <;> (try dsimp only) <;> (repeat' split) <;> (try subst_vars) <;> simp_all [Tm.size] <;> omega
+
+/-- A substitution: the term `σ k A B` for the variable `k` read at `A ⟶ B`; `none` keeps the variable. -/
+abbrev Subst := (k : Nat) → (A B : Obj) → Option (Tm A B)
+
+/-- `σ` under a binder of `k`, where `k` is the binder's. -/
+def Subst.erase (σ : Subst) (k : Nat) : Subst := fun j A B => if j = k then none else σ j A B
+
+/-- The variables the binders (`μ`, `ν`, `hylo`) of `t` bind, a call's body (closed) not read. -/
+def Tm.bv : {A B : Obj} → Tm A B → List Nat
+  | _, _, .top V | _, _, .conv V | _, _, .lam V => V.bv
+  | _, _, .comp R S => R.bv ++ S.bv
+  | _, _, .meet R S | _, _, .join R S | _, _, .diff R S => R.bv ++ S.bv
+  | _, _, .pair R S => R.bv ++ S.bv
+  | _, _, .ldiv R S U V => R.bv ++ S.bv ++ U.bv ++ V.bv
+  | _, _, .rdiv R S U V => R.bv ++ S.bv ++ U.bv ++ V.bv
+  | _, _, .foldr e S => e.bv ++ S.bv
+  | _, _, .fold e S => e.bv ++ S.bv
+  | _, _, .arg g x => g.bv ++ x.bv
+  | _, _, .nu k S b => k :: (S.bv ++ b.bv)
+  | _, _, .mu k _ _ b => k :: b.bv
+  | _, _, .hylo k _ b => k :: b.bv
+  -- every leaf listed, as `Tm.fv` lists them
+  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi .. | _, _, .var _
+  | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .prim _ | _, _, .call .. => []
+
+/-- `t` with each variable `k` at `A ⟶ B` replaced by `σ k A B` where that is `some`: a binder keeps its own variable,
+    a call's body (closed) is kept. `hd`: `t` is a spine (`Tm.argDen`), where a variable stays, since a spine headed by a
+    variable means `𝟘`. -/
+def Tm.subst (σ : Subst) (hd : Bool) : {A B : Obj} → Tm A B → Tm A B
+  | _, _, .var k => if hd then .var k else (σ k _ _).getD (.var k)
+  | _, _, .top V => .top (V.subst σ false)
+  | _, _, .comp R S => .comp (R.subst σ false) (S.subst σ false)
+  | _, _, .conv R => .conv (R.subst σ hd)
+  | _, _, .meet R S => .meet (R.subst σ false) (S.subst σ false)
+  | _, _, .join R S => .join (R.subst σ false) (S.subst σ false)
+  | _, _, .diff R S => .diff (R.subst σ false) (S.subst σ false)
+  | _, _, .ldiv R S U V => .ldiv (R.subst σ false) (S.subst σ false) (U.subst σ false) (V.subst σ false)
+  | _, _, .rdiv R S U V => .rdiv (R.subst σ false) (S.subst σ false) (U.subst σ false) (V.subst σ false)
+  | _, _, .pair R S => .pair (R.subst σ false) (S.subst σ false)
+  | _, _, .lam R => .lam (R.subst σ false)
+  | _, _, .foldr e S => .foldr (e.subst σ false) (S.subst σ false)
+  | _, _, .fold e S => .fold (e.subst σ false) (S.subst σ false)
+  | _, _, .arg f x => .arg (f.subst σ true) (x.subst σ false)
+  | _, _, .nu k S b => .nu k (S.subst σ false) (b.subst (σ.erase k) false)
+  | _, _, .mu k w n b => .mu k w n (b.subst (σ.erase k) false)
+  | _, _, .hylo k w b => .hylo k w (b.subst (σ.erase k) false)
+  | _, _, t@(.val _) | _, _, t@(.uni _) | _, _, t@.zero | _, _, t@.id | _, _, t@.outl | _, _, t@.outr | _, _, t@(.pi ..)
+  | _, _, t@.mem | _, _, t@.inl | _, _, t@.inr | _, _, t@(.alpha ..) | _, _, t@(.prim _) | _, _, t@(.call ..) => t
 
 end Rel.Lang

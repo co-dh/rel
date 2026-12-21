@@ -1935,17 +1935,19 @@ theorem longGreatest {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (h : ∃ b, S a b
   simp only [Finset.mem_filter, List.mem_toFinset] at hm hmax
   exact ⟨m, hm.2, fun c hc => Int64.le_iff_toInt_le.2 (hmax c ⟨hl c hc, hc⟩)⟩
 
-/-- a simple relation before the choices moves out of the least: `f°f ⊑ 𝟙 ⟹ Λ(f S) est(Q) = f Λ(S) est(Q)` -/
-@[rel law] theorem lamSimpleEst {X Y : Obj} {f : X ⟶ Y} (S : Y ⟶ Obj.long) (Q : Obj.long ⟶ Obj.long) (hf : f° ≫ f ≤ 𝟙) :
+/-- a simple relation before the choices moves out of the least: `f°f ⊑ 𝟙 ⟹ Λ(f S) est(Q) = f Λ(S) est(Q)`, at any
+    target: off `dom f` both sides are empty, since the least of the empty set is none (`lamFusionDom` on `dom f`) -/
+@[rel law] theorem lamSimpleEst {X Y B : Obj} {f : X ⟶ Y} (S : Y ⟶ B) (Q : B ⟶ B) (hf : f° ≫ f ≤ 𝟙) :
     Λ (f ≫ S) ≫ ((elems ≫ «∋») ⊓ ((Q ⊔ 𝟙) / (elems ≫ «∋»))°) = f ≫ Λ S ≫ ((elems ≫ «∋») ⊓ ((Q ⊔ 𝟙) / (elems ≫ «∋»))°) := by
-  funext a m; apply propext
-  rw [lamEstIff]
-  constructor
-  · rintro ⟨⟨b, hb, hm⟩, hmin⟩
-    exact ⟨b, hb, (lamEstIff S Q b m).2 ⟨hm, fun c hc => hmin c ⟨b, hb, hc⟩⟩⟩
-  · rintro ⟨b, hb, he⟩
-    obtain ⟨hm, hmin⟩ := (lamEstIff S Q b m).1 he
-    exact ⟨⟨b, hb, hm⟩, fun c ⟨b', hb', hc⟩ => by obtain rfl := hf _ _ ⟨a, hb, hb'⟩; exact hmin c hc⟩
+  have e a s := congrFun (congrFun (lamFusionDom S hf) a) s
+  funext a m; apply propext; constructor
+  · rintro ⟨s, hs, he⟩
+    obtain ⟨b, hb, -⟩ := ((Rel.Lang.lamSet_iff (f ≫ S) a s).1 hs m).1 ((Lang.elemsDen_memDen s m).mp he.1)
+    obtain ⟨b', hb', h⟩ := (e a s).mp ⟨a, ⟨rfl, b, hb, hb⟩, hs⟩
+    exact ⟨b', hb', s, h, he⟩
+  · rintro ⟨b, hb, s, h, he⟩
+    obtain ⟨_, ⟨rfl, -⟩, hs⟩ := (e a s).mpr ⟨b, hb, h⟩
+    exact ⟨s, hs, he⟩
 
 /-- the least of a 0/1 choice, `0` where `T` is defined and `1` where `S` is: `1` only off `dom T`:
     `Λ(dom(T) ⊤ 0 ⊔ dom(S) ⊤ 1) est(≤) = dom(T) ⊤ 0 ⊔ (𝟙 - dom T) dom(S) ⊤ 1` -/
@@ -2073,6 +2075,14 @@ theorem longGreatest {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (h : ∃ b, S a b
 
 /-- `range lo hi ≤ 𝟙`: every range is a coreflexive. -/
 @[rel law] theorem rangeLeId (lo hi : Int) : range lo hi ≤ 𝟙 := fun _ _ h => h.1
+
+/-- `range lo hi ≫ range lo hi = range lo hi`: a coreflexive is idempotent. `rel`, not `rel law`: read as a word law,
+    its right side `range` would match its own left side again. -/
+@[rel] theorem rangeIdem (lo hi : Int) : range lo hi ≫ range lo hi = range lo hi := Core.Rel.corefl_comp_self _
+
+/-- `ran R ≫ R° = R°`: the converse starts in `R`'s range, the universe a definition reading `R°` writes. -/
+@[rel] theorem ranConv (R : A ⟶ B) : ran R ≫ R° = R° := by
+  funext b a; apply propext; simp [ran, Relation.Comp, flip]; aesop
 
 /-! ### Products and coproducts (Freyd §2.4, AOP §5.2-5.3): `⟨R, S⟩` and `[R, S]` are Core's `rpair` and `junc` -/
 
@@ -2657,11 +2667,13 @@ end
       have w : ((dom f - P) ≫ f) x b := ⟨x, ⟨⟨rfl, b, hx, hx⟩, hnP⟩, hx⟩
       exact hn ⟨rfl, x, w, w⟩
 
-/-- AC-3's `νX : s ∩ A\(X C)` is a fixed point of its body: `X ↦ s ∩ A\(X C)` is monotone, as `A\` is a right adjoint. -/
-@[rel law] theorem nuLdivFix (s : A ⟶ B) (R : A ⟶ A) (S : B ⟶ B) :
-    Core.Rel.nu (fun X => s ⊓ R \ (X ≫ S)) = s ⊓ R \ (Core.Rel.nu (fun X => s ⊓ R \ (X ≫ S)) ≫ S) :=
-  (Core.Rel.nu_fix fun _ _ h => inf_le_inf_left s ((Core.Rel.galois_ldiv R).monotone_u
-    (Core.Rel.comp_mono h le_rfl))).symm
+/-- AC-3's `νX : s ∩ U (A\(X C)) V` is a fixed point of its body: `X ↦ s ∩ U (A\(X C)) V` is monotone, as `A\` is a
+    right adjoint; `U`, `V` the universes the division reads. -/
+@[rel law] theorem nuLdivFix (s : A ⟶ B) (U : A ⟶ A) (V : B ⟶ B) (R : A ⟶ A) (S : B ⟶ B) :
+    Core.Rel.nu (fun X => s ⊓ U ≫ (R \ (X ≫ S)) ≫ V) =
+      s ⊓ U ≫ (R \ (Core.Rel.nu (fun X => s ⊓ U ≫ (R \ (X ≫ S)) ≫ V) ≫ S)) ≫ V :=
+  (Core.Rel.nu_fix fun _ _ h => inf_le_inf_left s (Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono
+    ((Core.Rel.galois_ldiv R).monotone_u (Core.Rel.comp_mono h le_rfl)) le_rfl))).symm
 
 /-- The row `est` at the pair test `cor(R)` is AOP's `min (R ∪ 𝟙) = ∋ ∩ ((R ∪ 𝟙) / ∋)°` (`Prim.den_estRow`). -/
 @[rel law] theorem Row.est_cor (R : B ⟶ B) : Row.est (dom (π₁ ≫ R ⊓ π₂)) = ∋ ⊓ ((R ⊔ 𝟙) / ∋)° := by

@@ -354,7 +354,8 @@ theorem Tm.code_of {η : Code} {A B : Obj} {t : Tm A B} {X : _root_.Rel A.El B.E
     ∀ K, K.WF → (t.code η).Reps K X := by
   unfold Tm.code
   -- the condition held abstract: `split` would split the `matches` inside it
-  suffices ∀ (c : Prop) [Decidable c], ∀ K, K.WF → (if c then GenK.memo A B (t.gen η) else t.gen η).Reps K X from this _
+  suffices ∀ (c : Prop) [Decidable c], ∀ K, K.WF → (if c then GenK.memo A B (t.gen η) else t.gen η).Reps K X from
+    fun K hK => GenK.mapErr_reps (this _ K hK)
   intro c _; split
   all_goals first | exact GenK.memo_sound h | exact h
 
@@ -453,28 +454,6 @@ theorem rowOK_setify : RowOK "setify" := rowOK_of (c := RowCode.setify) rfl rfl 
   cases σ <;> refine ⟨GenK.ofVals_wf fun _ _ _ hX h => Tab.setify_wf h hX, ?_⟩ <;>
     exact ⟨⟨rfl, rfl⟩, GenK.ofVals_row_sound fun _ _ _ hX h => Tab.setify_den h hX⟩
 
-/-- An array is below itself extended by a non-empty one (`Obj.lt` on `[B]`: a proper prefix first). -/
-theorem arr_lt_append (B : Obj) : ∀ (xs ys : List B.El), ys ≠ [] → (Obj.arr B).lt xs (xs ++ ys)
-  | [], [], h => (h rfl).elim
-  | [], y :: ys, _ => Obj.lt_nil_cons B y ys
-  | x :: xs, ys, h => (Obj.lt_cons B x x xs (xs ++ ys)).2 (Or.inr ⟨rfl, arr_lt_append B xs ys h⟩)
-
-/-- A shorter prefix of `xs` is below a longer one (`Obj.lt` on `[B]`). -/
-theorem arr_lt_take (B : Obj) (xs : List B.El) {i j : Nat} (hij : i < j) (hj : j ≤ xs.length) :
-    (Obj.arr B).lt (xs.take i) (xs.take j) := by
-  have h := arr_lt_append B (xs.take i) ((xs.take j).drop i) fun h0 => by
-    have := congrArg List.length h0; simp at this; omega
-  have e : xs.take i ++ (xs.take j).drop i = xs.take j := by
-    have t := List.take_append_drop i (xs.take j)
-    rwa [List.take_take, Nat.min_eq_left (by omega)] at t
-  rwa [e] at h
-
-/-- **`Λ(T)` at `a` is `L`** when `L` ascends strictly in `Obj.lt` and its members are the image of `a` under `T`. -/
-theorem lamDen_eq {A B : Obj} {T : _root_.Rel (Obj.El A) (Obj.El B)} {a : A.El} {L : List B.El} (hL : L.Pairwise B.lt)
-    (hm : ∀ b, b ∈ L ↔ T a b) (zs : List B.El) : lamDen T a zs ↔ zs = L :=
-  ⟨fun h => let ⟨hp, hz⟩ := (lamDen_iff _ _ _).1 h; pairwise_eq_of_mem (Obj.lt_irrefl _) (fun _ _ => Obj.lt_asymm _) hp hL
-    fun b => (hz b).trans (hm b).symm, fun h => (lamDen_iff _ _ _).2 (by subst h; exact ⟨hL, hm⟩)⟩
-
 /-- **`Λ(cat°)` at `xs`**: the one list strictly ascending in `Obj.lt` of the splits `(p₁, p₂)` of `xs` is the splits by
 increasing split point, since a shorter first part is a proper prefix of a longer one. -/
 theorem lamDen_splits {B : Obj} {T : _root_.Rel (Obj.El (.arr B)) (Obj.El (.prod (.arr B) (.arr B)))} (xs : List B.El)
@@ -486,17 +465,6 @@ theorem lamDen_splits {B : Obj} {T : _root_.Rel (Obj.El (.arr B)) (Obj.El (.prod
     constructor
     · rintro ⟨k, -, rfl⟩; exact (List.take_append_drop k xs).symm
     · intro h; subst h; exact ⟨p.1.length, by simp; omega, by simp⟩) zs
-
-/-- **`Λ(prefix)` at `xs`**: the one list strictly ascending in `Obj.lt` of the prefixes of `xs` is its prefixes by
-increasing length. -/
-theorem lamDen_inits {B : Obj} {T : _root_.Rel (Obj.El (.arr B)) (Obj.El (.arr B))} (xs : List B.El) (hT : ∀ ys, T xs ys ↔ ys <+: xs)
-    (zs : List (List B.El)) : lamDen T xs zs ↔ zs = (List.range (xs.length + 1)).map fun k => xs.take k :=
-  lamDen_eq ((pairwise_map_range_iff _ _ _).2 fun _ _ hij hj => arr_lt_take B xs hij (by omega)) (fun ys => by
-    rw [hT, List.mem_map]
-    constructor
-    · rintro ⟨k, -, rfl⟩; exact List.take_prefix k xs
-    · intro h
-      exact ⟨ys.length, List.mem_range.2 (Nat.lt_succ_of_le h.length_le), (List.prefix_iff_eq_take.1 h).symm⟩) zs
 
 /-- The second split column of `lamOf` of any canonicalisation `r` of a table `C` holding the splits of `X`: stated
     apart from `Tab.tails`: `r` is whichever canonicalisation the caller made. -/
@@ -1773,7 +1741,7 @@ theorem primGen_ok (r : Prim) (A B : Obj) (xs : Codes) (hw : ∀ x ∈ xs, x.2.2
 theorem Tm.code_wf {η : Code} {A B : Obj} {t : Tm A B} (h : (t.gen η).Wf) : (t.code η).Wf := by
   unfold Tm.code
   -- the condition held abstract: `split` would split the `matches` inside it
-  suffices ∀ (c : Prop) [Decidable c], (if c then GenK.memo A B (t.gen η) else t.gen η).Wf from this _
+  suffices ∀ (c : Prop) [Decidable c], (if c then GenK.memo A B (t.gen η) else t.gen η).Wf from (this _).mapErr _
   intro c _; split
   all_goals first | exact GenK.memo_wf h | exact h
 
@@ -2377,17 +2345,17 @@ theorem NOut.trans {A B : Obj} {t t1 t2 : Tm A B} {ts : Array Res} (h1 : NOut t 
 def NSpec {A B : Obj} (t : Tm A B) (x : StateM Shares (Tm A B)) : Prop :=
   ∀ s, Shares.Inv s → Shares.Inv (x.run s).2 ∧ Shares.Ext s.1 (x.run s).2.1 ∧ NOut t (x.run s).1 (x.run s).2.1
 
-theorem closed_prim {A B : Obj} (r : Prim) : Expand.closed (Tm.prim (A := A) (B := B) r) = false := by
-  simp [Expand.closed, Tm.dem]
+theorem closed_prim {A B : Obj} (r : Prim) : Tm.closed (Tm.prim (A := A) (B := B) r) = false := by
+  simp [Tm.closed, Tm.dem]
 
 theorem numberSlot_spec {A B : Obj} (t : Tm A B) (s : Shares) (hs : Shares.Inv s) (ht : t.GenHyp (Res.Slot s.1)) :
     Shares.Inv (t.numberSlot.run s).2 ∧ Shares.Ext s.1 (t.numberSlot.run s).2.1 ∧
       NOut t (t.numberSlot.run s).1 (t.numberSlot.run s).2.1 := by
   have refl : NOut t t s.1 := ⟨ht, fun _ h => h, fun _ _ h => h, fun _ _ => rfl⟩
-  have np : Expand.closed t = true → ∀ r, t ≠ .prim r := fun h r e => by
+  have np : Tm.closed t = true → ∀ r, t ≠ .prim r := fun h r e => by
     subst e; rw [closed_prim] at h; cases h
   -- a new slot: `t` pushed
-  have new : ∀ m : Std.HashMap Lean.Expr Nat × Expand.Lits, Expand.closed t = true →
+  have new : ∀ m : Std.HashMap Lean.Expr Nat × Expand.Lits, Tm.closed t = true →
       let s' : Shares := (s.1.push ⟨A, B, t⟩, m)
       Shares.Inv s' ∧ Shares.Ext s.1 s'.1 ∧ NOut t (.slot s.1.size t) s'.1 := fun m h => by
     have he := Shares.Ext.push s.1 ⟨A, B, t⟩
@@ -2398,7 +2366,7 @@ theorem numberSlot_spec {A B : Obj} (t : Tm A B) (s : Shares) (hs : Shares.Inv s
     · subst hx; exact ht.ext he
   obtain ⟨ts, m, l⟩ := s
   simp only [Tm.numberSlot, StateT.run]
-  by_cases h : Expand.closed t = true
+  by_cases h : Tm.closed t = true
   · simp only [h, Bool.not_true, Bool.false_eq_true, if_false]
     split
     · exact new (m, _) h

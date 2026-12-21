@@ -819,11 +819,54 @@ def Tm.ascGen {A B C D : Obj} (f : Tm A B) (x : Tm C D) (xc : Rel C D) (other : 
       | _, _ => other xc
   else other xc
 
+/-- `t` in Rel notation, its parts `d` levels deep (`_` below), a call by its definition's name. -/
+partial def Tm.show {A B : Obj} (d : Nat) (t : Tm A B) : String :=
+  let k {X Y : Obj} (u : Tm X Y) : String := match d with | 0 => "_" | d + 1 => u.show d
+  match t with
+  | .val R => s!"val[{R.n} rows]"
+  | .uni (m := m) _ => s!"uni[{m} rows]"
+  | .zero => "𝟘"
+  | .id => "𝟙"
+  | .top V => s!"⊤({k V})"
+  | .outl => "π₁"
+  | .outr => "π₂"
+  | .pi R i _ _ => s!"π[{(R[i]?.map (·.1)).getD "?"}]"
+  | .comp R S => s!"({k R} ≫ {k S})"
+  | .conv R => s!"({k R})°"
+  | .meet R S => s!"({k R} ⊓ {k S})"
+  | .join R S => s!"({k R} ⊔ {k S})"
+  | .diff R S => s!"({k R} − {k S})"
+  | .ldiv R S _ _ => s!"({k R} \\ {k S})"
+  | .rdiv R S _ _ => s!"({k R} / {k S})"
+  | .pair R S => s!"⟨{k R}, {k S}⟩"
+  | .lam R => s!"Λ({k R})"
+  | .mem => "∋"
+  | .inl => "ι₁"
+  | .inr => "ι₂"
+  | .alpha .. => "α"
+  | .prim r => r.sym
+  | .foldr e S => s!"⦇{k e}, {k S}⦈ʳ"
+  | .fold e S => s!"⦇{k e}, {k S}⦈"
+  | .var i => s!"X{i}"
+  | .call _ c .. => toString c
+  | .arg f x => s!"{f.show d}({k x})"
+  | .nu i S b => s!"νX{i}({k S}, {k b})"
+  | .mu i w _ b => s!"μX{i} {w}({k b})"
+  | .hylo i w b => s!"hylo X{i} {w}({k b})"
+
+/-- `e` from `t`'s code: after `GenK.leafUnknown` the leaf, then each node above it, so the message ends in the path
+    from the leaf to the program (the leaf and its parent three levels deep, the rest one). -/
+def Tm.under {A B : Obj} (t : Tm A B) (e : String) : String :=
+  "\n".intercalate <| (e.splitOn "\n").map fun l => match l.splitOn GenK.leafUnknown with
+    | [pre, post] => pre ++ GenK.leafUnknown ++
+      if post.isEmpty then s!": {t.show 3}" else s!"{post} ← {t.show (if post.contains '←' then 1 else 3)}"
+    | _ => l
+
 mutual
 /-- `Expand.code`, its shared constants the slots of `η.sh` (`Tm.gen`): a `t` that needs no keys memoised
-    (`GenK.memo`), any other its node. -/
+    (`GenK.memo`), any other its node; a message it fails with names `t` (`Tm.under`). -/
 def Tm.code (η : Code) {A B : Obj} (t : Tm A B) : Rel A B :=
-  if !t.dem η.dem [] then GenK.memo A B (t.gen η) else t.gen η
+  (if !t.dem η.dem [] then GenK.memo A B (t.gen η) else t.gen η).mapErr t.under
 termination_by 2 * t.size + 1
 
 /-- `Expand.node`: `t`'s own `GenK` op, its parts by `Tm.code`. A fixed point's variable reads its round's table
@@ -978,7 +1021,7 @@ instance : ToExpr Prim where
     mkAppN (mkConst ``Prim.mk) #[toExpr r.sym, toExpr r.sig, toExpr r.conv, toExpr r.written, toExpr r.prelude,
       match r.aop with | .ok n => ex ``Except.ok (toExpr n) | .error e => ex ``Except.error (toExpr e),
       toExpr r.mono, toExpr r.dem, toExpr r.num, toExpr r.native, toExpr r.pointwise, toExpr r.ord, toExpr r.keyLift,
-      toExpr r.sorted, toExpr r.map]
+      toExpr r.sorted, toExpr r.map, toExpr r.convArg]
   toTypeExpr := mkConst ``Prim
 
 /-- `t` as the `Expr` that builds it, constructor by constructor, its objects by `oE` and a constant by `relE`,
@@ -1046,7 +1089,7 @@ decreasing_by all_goals first | assumption | (simp only [Tm.size]; omega)
 /-- `t` as a slot where it is closed: a slot of an equal part numbered before (its key, `Tm.numberKey`), read as that
     slot's own term, so a `share k R` always holds slot `k`'s term; else a new slot. -/
 def Tm.numberSlot {A B : Obj} (t : Tm A B) : StateM Shares (Tm A B) := fun (ts, m, l) =>
-  if !Expand.closed t then (t, ts, m, l) else
+  if !Tm.closed t then (t, ts, m, l) else
   let new (m : Std.HashMap Lean.Expr Nat) (l : Expand.Lits) : Tm A B × Shares := (.slot ts.size t, ts.push ⟨A, B, t⟩, m, l)
   -- a part `tmE` cannot rebuild (a symbol, general or ALP payload) has no key: a slot of its own, never shared
   match (Expand.tmE #[] t.numberKey).run l with
@@ -1063,7 +1106,7 @@ def Tm.numberSlot {A B : Obj} (t : Tm A B) : StateM Shares (Tm A B) := fun (ts, 
 abbrev Tm.numberWrap (hd : Bool) {A B : Obj} (t : Tm A B) : StateM Shares (Tm A B) :=
   if hd then pure t else t.numberSlot
 
-/-- `t` with each closed part `R` (`Expand.closed`) wrapped as `.share k R`, `k` its slot: a new one appended to the
+/-- `t` with each closed part `R` (`Tm.closed`) wrapped as `.share k R`, `k` its slot: a new one appended to the
     table, or the slot of an equal part numbered before (`Tm.numberSlot`). A call's body is entered, which
     `Tm.mapM` does not, so its closed parts are computed once per program (`Code.shares`), not at each call site
     and fixed-point round. A part's own parts get the lower slots. -/

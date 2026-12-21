@@ -42,14 +42,18 @@ def uni (A : Obj) (m : USize) (U : Vals A m × Except String Unit) : Rel A A :=
   const A A (match U.2 with | .ok _ => Tab.idU U.1 | .error e => .error s!"uni: a universe of {m} rows: {e}")
 def zero (A B : Obj) : Rel A B := const A B Tab.zero
 
+/-- The message of a leaf on demand run where its context knows neither side; `Tm.code` appends the leaf and the
+    nodes above it, up to the program, by finding it in a message. -/
+def leafUnknown : String := "a leaf on demand ran with its domain unknown"
+
 /-- A leaf on demand: `f` on the values its context knows its domain to hold; an error where it is unknown. -/
 def ofVals (A B : Obj) (f : {n : USize} → Vals A n → Except String (Tab A B)) : Rel A B :=
-  .lazy fun K => K.dom.elim (.tab (.error "a leaf on demand ran with its domain unknown")) fun c => .tab (f c.2)
+  .lazy fun K => K.dom.elim (.tab (.error leafUnknown)) fun c => .tab (f c.2)
 
 /-- `𝟙` on the values its context knows of either side: a coreflexive's two sides are one value set (as `dom`), so
     a known range bounds it as a known domain does (`⊤`'s value side runs on the range alone). -/
 def id (A : Obj) : Rel A A :=
-  .lazy fun K => (K.dom <|> K.ran).elim (.tab (.error "a leaf on demand ran with its domain unknown"))
+  .lazy fun K => (K.dom <|> K.ran).elim (.tab (.error leafUnknown))
     fun c => .tab (Tab.idU c.2)
 
 /-- `r ≫ s` (`Tab.compSelM`): its bit matrix kept as `bits` where `Tab.bitsWin` takes it, else its table. -/
@@ -95,10 +99,10 @@ def comp (A B C : Obj) (R : Rel A B) (S : Rel B C) : Rel A C := match R with
     | S => if K.dom.isNone && K.ran.isSome then
         match S.runE ⟨none, K.ran, none⟩ with
         | .ok s => compS (.lazy f) K.dom (.ok s)
-        | .error e => (compT ((Rel.lazy f).runE ⟨K.dom, none, none⟩) S).retried e
+        | .error e => (compT ((Rel.lazy f).runE ⟨K.dom, none, none⟩) S).mapErr (errJoin e)
       else match (Rel.lazy f).runE ⟨K.dom, none, none⟩ with
         | .ok r => compT (.ok r) S
-        | .error e => (compS (.lazy f) K.dom (S.runE ⟨none, K.ran, none⟩)).retried e
+        | .error e => (compS (.lazy f) K.dom (S.runE ⟨none, K.ran, none⟩)).mapErr (errJoin e)
 
 /-- The code of a closed term with `dem = false` computed once: only a `lazy` is replaced, by what it forces to
     closed (`tab` or `bits`, never read back to rows); any other value is already computed and returned as is. -/
@@ -115,8 +119,8 @@ def lift1 {A B C D : Obj} (f : Tab A B → Except String (Tab C D)) (k : Known C
 /-- An op on two tables: a table where both are, else lazy, each run on what `kl`, `kr` make of the context. -/
 def lift2 {A B C D E F : Obj} (f : Tab A B → Tab C D → Except String (Tab E F)) (kl : Known E F → Known A B)
     (kr : Known E F → Known C D) : Rel A B → Rel C D → Rel E F
-  | .tab r, .tab s => .tab do f (← r) (← s)
-  | R, S => .lazy fun K => .tab do f (← R.runE (kl K)) (← S.runE (kr K))
+  | .tab r, .tab s => .tab (both f r s)
+  | R, S => .lazy fun K => .tab (both f (R.runE (kl K)) (S.runE (kr K)))
 
 /-- `R°` reads `R` on the converse of every side the context knows, its pairs too (`T ∩ ≥` tests `T°`'s against
     `≤`). -/
@@ -158,7 +162,7 @@ def meetOn {A B : Obj} (K : Known A B) (T S : Rel A B) : Rel A B := match T with
     or `S` where `R` cannot run on `K` alone. -/
 def meetK {A B : Obj} (K : Known A B) (R S : Rel A B) : Rel A B := match R, S with
   | .lazy _, .lazy _ => match R.force K with
-    | .tab (.error e) => (meetOn K (S.force K) R).retried e
+    | .tab (.error e) => (meetOn K (S.force K) R).mapErr (errJoin e)
     | R' => meetOn K R' S
   | .lazy _, S => meetOn K S R
   | R, S => meetOn K R S
@@ -193,7 +197,7 @@ def pull (A B : Obj) (f : Rel A B) (Q : Rel B B) : Rel A A := match f, Q with
 /-- `X × L`: the known domain values by `V`'s values cut to the known range. `V` runs knowing that range, so
     between two bounded neighbours `P ⊤ Q` reads only `P`'s and `Q`'s values, never `B`'s whole universe. -/
 def top (A B : Obj) (V : Rel B B) : Rel A B := .lazy fun K => match K.dom with
-  | none => .tab (.error "⊤ ran with its domain unknown")
+  | none => .tab (.error leafUnknown)
   | some c => .tab do
     let w ← cut ⟨none, K.ran, none⟩ (← V.runE ⟨none, K.ran, none⟩)
     -- on the pairs `P` a meet hands it: `P`'s rows whose value `V` holds, `n` rows read, never `|K|·|L|`
@@ -214,7 +218,9 @@ def pairK {A B C : Obj} (D : Option ((n : USize) × Vals A n)) (R : Rel A B) (S 
     Except String (Tab A (.prod B C)) := match R, S with
   | .lazy _, .lazy _ => match pairOn D R S with
     | .ok p => p.1.pair p.2
-    | .error e => retryE e do let p ← pairOn D S R; p.2.pair p.1
+    -- a retry only where the context knows more: `R` failed knowing `D`, and after `S` it would know `S`'s domain,
+    -- within `D`, no side it lacked; so a leaf no context knows runs once per level, not `2^depth` times
+    | .error e => if D.isSome then .error e else retryE e do let p ← pairOn D S R; p.2.pair p.1
   | .lazy _, _ => do let p ← pairOn D S R; p.2.pair p.1
   | _, _ => do let p ← pairOn D R S; p.1.pair p.2
 

@@ -1,5 +1,7 @@
 module   public import Rel.Programs.Prelude.Lean public meta import Rel.Programs.Prelude.Lean public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! FIXF-12d: the type functor `T(s) = ⦇L(s, 𝟙) α⦈` on `μ(1 + (A×X))`, a list since LISTFIX (`α = [nil, cons]`):

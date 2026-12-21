@@ -11,7 +11,8 @@ namespace Rel.Programs.csp
 open Rel Rel.Prog Rel.Prelude
 
 /-- AIMA REVISE on every arc of `A` at once, iterated: AC-3 (arc consistency, Mackworth's algorithm 3), the largest
-`X ⊑ s` with every arc supported -/
-def AC3 {B D : Obj} (A : B ⟶ B) (C : D ⟶ D) (s : B ⟶ D) : B ⟶ D := Core.Rel.nu fun X => s ⊓ A \ (X ≫ C)
+`X ⊑ s` with every arc supported; `U`, `V` the universes of `B`, `D` the division reads (owner G) -/
+def AC3 {B D : Obj} (U : B ⟶ B) (V : D ⟶ D) (A : B ⟶ B) (C : D ⟶ D) (s : B ⟶ D) : B ⟶ D :=
+  Core.Rel.nu fun X => s ⊓ U ≫ (A \ (X ≫ C)) ≫ V
 
 end Rel.Programs.csp

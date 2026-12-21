@@ -1,5 +1,8 @@
 module   public import Rel.Programs.Prelude.Lean public meta import Rel.Programs.Prelude.Lean public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
+
 /-! The kernel path, step T9: `kernT9` uses `hylo(c, S)` and the rows `loop`, `merge`, `thinL`.
     `x` holds an empty cell, a cell of one element, and cells with equal elements (so
     `thinL(≤)` keeps both choices: a relation, not a function); `z` is empty (an empty demand).
@@ -48,8 +51,8 @@ def ze : E ⟶ E := boss ≫ ⊥
 def sube : E ⟶ N := ze ≫ sub
 def ch : E ⟶ N := Core.Rel.mu fun X => (ee ≫ inl ⊔ boss ≫ inr) ≫ [inl, X ≫ inr] ≫ [zr, succ N.U]
 def dbl : N ⟶ N := dd ≫ Core.Rel.mu fun X => (z1 ≫ inl ⊔ (succ N.U)° ≫ inr) ≫ [inl, X ≫ inr] ≫ [zr, succ N.U ≫ succ N.U]
--- the rows worked by hand from each definition's relations, not read from a run: `l1` `n` plus the sum of `x(n)`, every
--- partial sum in `N = 0…10` (`5`: 13, `6`: 11 are not); `l2` `n` plus the sum of any subsequence of `x(n)`, at most 10;
+-- the rows worked by hand from each definition's relations, not read from a run: `l1` `n` plus the sum of `x(n)` (`plus`
+-- at `long`: `N.U` cuts no step, as `l1`'s relation names it nowhere, so `l1E` `l2E` are at `long`, past `N`); `l2` `n` plus the sum of any subsequence of `x(n)`;
 -- `merge` takes the head of the first array where it is `Q` the other's head, or the other is empty; `thinL` from the
 -- right: an element `Q` the chain's head replaces it, one the head is `Q` to is dropped, else pushed; `sub` the depth
 -- under `boss`, `6` reaches no root; `ch` `0`, or one more than a value of the boss: every depth up to the node's own
@@ -57,8 +60,8 @@ def xE : N ⟶ N.L := {(1, [3, 1, 2]), (2, []), (3, [1, 2]), (4, [2, 2]), (5, [4
 def xsE : N ⟶ N.L := {(1, [1, 2, 3]), (2, []), (3, [1, 2]), (4, [2, 2]), (5, [4, 4]), (6, [1, 1, 3, 5])}
 def yE : N ⟶ N.L := {(1, [2, 4]), (2, [1, 1]), (3, []), (4, [1, 2, 3]), (5, []), (6, [3, 3])}
 def zrE : Obj.one ⟶ N := {((), 0)}
-def l1E : N ⟶ N := {(1, 7), (2, 2), (3, 6), (4, 8)}
-def l2E : N ⟶ N := {(1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (1, 6), (1, 7), (2, 2), (3, 3), (3, 4), (3, 5), (3, 6), (4, 4), (4, 6), (4, 8), (5, 5), (5, 9), (6, 6), (6, 7), (6, 8), (6, 9), (6, 10)}
+def l1E : N ⟶ Obj.long := {(1, 7), (2, 2), (3, 6), (4, 8), (5, 13), (6, 16)}
+def l2E : N ⟶ Obj.long := {(1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (1, 6), (1, 7), (2, 2), (3, 3), (3, 4), (3, 5), (3, 6), (4, 4), (4, 6), (4, 8), (5, 5), (5, 9), (5, 13), (6, 6), (6, 7), (6, 8), (6, 9), (6, 10), (6, 11), (6, 12), (6, 13), (6, 14), (6, 15), (6, 16)}
 def m1E : N ⟶ N.L := {(1, [1, 2, 2, 3, 4]), (2, [1, 1]), (3, [1, 2]), (4, [1, 2, 2, 2, 3]), (5, [4, 4]), (6, [1, 1, 3, 3, 3, 5])}
 def m2E : N ⟶ N.L := {(1, [2, 3, 1, 2, 4]), (2, [1, 1]), (3, [1, 2]), (4, [1, 2, 2, 2, 3]), (5, [4, 4]), (6, [3, 3, 5, 1, 1, 3])}
 def pE : N ⟶ (N × N).L := {(1, [(1, 5), (2, 3)]), (2, [(3, 1)]), (3, []), (4, [(2, 2), (2, 2), (5, 0)])}
@@ -121,5 +124,6 @@ def dblE : N ⟶ N := {(0, 0), (1, 2), (3, 6), (5, 10)}
 #guard [prog.m4, prog.m5, prog.m6].all fun d => (d.map (·.n.toNat)).toOption == some 4
 #guard [prog.l3, prog.sube].all fun d => (d.map (·.n.toNat)).toOption == some 0
 #guard [prog.m3, prog.t3].all fun d => (d.map (·.n.toNat)).toOption == some 0
+
 
 end Rel.Lang.Test.kernT9

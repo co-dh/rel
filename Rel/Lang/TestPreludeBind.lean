@@ -33,31 +33,12 @@ meta def unbound : MetaM (List String) := do
     | ds => if bound.any fun (s, cs) => s == r.sym && ds.any (cs.contains ·.1) then none else some s!"{r.sym}: no `Prim.den … = {ds.map (·.1)} …`"
 
 /--
-info: τ: no `Prim.den … = [Rel.Prelude.τ] …`
-filter: no `Prim.den … = [Rel.Prelude.filter] …`
-takewhile: no `Prim.den … = [Rel.Prelude.takewhile] …`
-thinL: no `Prim.den … = [Rel.Prelude.thinL] …`
-merge: no `Prim.den … = [Rel.Prelude.merge] …`
-loop: no `Prim.den … = [Rel.Prelude.loop] …`
-length: no `Prim.den … = [Rel.Prelude.length] …`
-sum: no `Prim.den … = [Rel.Prelude.sum] …`
-inits: no `Prim.den … = [Rel.Prelude.inits] …`
-tails: no `Prim.den … = [Rel.Prelude.tails] …`
-prefix: no `Prim.den … = [Rel.Prelude.prefix] …`
-suffix: no `Prim.den … = [Rel.Prelude.suffix] …`
-concat: no `Prim.den … = [Rel.Prelude.concat] …`
-cat: no `Prim.den … = [Rel.Prelude.cat] …`
-snoc: no `Prim.den … = [Rel.Prelude.snoc] …`
+info: length: no `Prim.den … = [Rel.Prelude.length] …`
 positions: no `Prim.den … = [Rel.Prelude.positions] …`
-iasc: no `Prim.den … = [Rel.Prelude.iasc] …`
 distinct: no definition in scope the compiler reads as it (Rel.Programs.FrameGroupCalc.prog.distinct)
 lastBy: no definition in scope the compiler reads as it (Rel.Programs.FrameGroupCalc.prog.lastBy)
 sumBy: no definition in scope the compiler reads as it (Rel.Programs.FrameGroupCalc.prog.sumBy)
 groups: no definition in scope the compiler reads as it (Rel.Programs.FrameGroupCalc.prog.groups)
-flat: no `Prim.den … = [Rel.Prelude.flat] …`
-foldI: no `Prim.den … = [Rel.Prelude.foldI] …`
-star: no `Prim.den … = [Rel.Prelude.star] …`
-front: no `Prim.den … = [Rel.Prelude.front] …`
 lt: no definition in scope the compiler reads as it (Rel.Prelude.prelude.lt)
 le: no definition in scope the compiler reads as it (Rel.Prelude.prelude.le)
 -/

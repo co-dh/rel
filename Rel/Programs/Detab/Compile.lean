@@ -2,6 +2,8 @@ module public import Rel.Lang.RelCompile
 public import Rel.Programs.Detab
  public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Detab  public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 namespace Rel.Programs.Detab
 open Rel Rel.Prog Rel.Prelude
 variable {A F G : Obj}

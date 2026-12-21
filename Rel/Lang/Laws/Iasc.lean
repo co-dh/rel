@@ -39,23 +39,14 @@ private theorem gtRel_iff {I A : Obj} (c : I ⟶ A) (i j : I.El) :
     exact ⟨(a, i), ⟨hci, rfl⟩, (b, j), hlt, hcj, rfl⟩
 
 private theorem succ_toInt_of_le_id {N : Obj.long ⟶ Obj.long} (hN : N ≤ 𝟙) {u w : Int64}
-    (hu0 : 0 ≤ u.toInt) (hu1 : u.toInt + 1 < 2 ^ 63) (h : succ N u w) :
+    (hu0 : 0 ≤ u.toInt) (h : succ N u w) :
     w.toInt = u.toInt + 1 := by
   obtain ⟨u', hu', v, hs, hw⟩ := h
   have hu_eq : u = u' := hN _ _ hu'
   have hv_eq : v = w := hN _ _ hw
   subst hu_eq hv_eq
-  simp only [Lang.succOn, Core.Rel.graph] at hs
-  subst hs
-  have hn : ¬ (u = Alg.nul ∨ (1 : Int64) = Alg.nul) := by
-    rintro (h | h)
-    · have : (Alg.nul : Int64).toInt = -2 ^ 63 := rfl
-      rw [h, this] at hu0; omega
-    · exact absurd h (by decide)
-  simp [Kernel.Ew.intStep, Kernel.Ew.add, hn]
-  have hu_lt := Int64.toInt_lt u
-  rw [Int.bmod]
-  split_ifs <;> omega
+  have : (Alg.nul : Int64).toInt = -2 ^ 63 := rfl
+  exact (Lang.succStep_toInt (fun h => by rw [h] at hu0; omega) _).1 hs
 
 private theorem lengthFold_toInt {X : Obj} {N : Obj.long ⟶ Obj.long} (hN : N ≤ 𝟙)
     {xs : List X.El} (h63 : xs.length < 2 ^ 63) {w : Int64}
@@ -79,7 +70,7 @@ private theorem lengthFold_toInt {X : Obj} {N : Obj.long ⟶ Obj.long} (hN : N �
       simp only [π₁, Core.Rel.graph] at hp
       subst hp
       have ih' := ih (by omega)
-      rw [succ_toInt_of_le_id hN (by omega) (by omega) hsucc, ih']
+      rw [succ_toInt_of_le_id hN (by omega) hsucc, ih']
       push_cast; rfl
   exact key _ le_rfl
 
@@ -101,13 +92,8 @@ private theorem lengthFold_of_le {X : Obj} {N : Obj.long ⟶ Obj.long} {k : Int}
       hNk _ _ (And.intro rfl (And.intro (ht0 ▸ hk0.1) (ht0 ▸ hk0.2))),
       Int64.ofNat (t + 1), ?_,
       hNk _ _ (And.intro rfl (And.intro (ht1 ▸ hk1.1) (ht1 ▸ hk1.2)))⟩
-    simp only [Lang.succOn, Core.Rel.graph]
-    have h1 : Int64.ofNat t ≠ Alg.nul := fun h => by
-      have := congrArg Int64.toInt h
-      have hnul : (Alg.nul : Int64).toInt = -2 ^ 63 := rfl
-      omega
-    have h2 : (1 : Int64) ≠ Alg.nul := by decide
-    simp [Kernel.Ew.intStep, Kernel.Ew.add, h1, h2]
+    have hnul : (Alg.nul : Int64).toInt = -2 ^ 63 := rfl
+    exact (Lang.succStep_toInt (fun h => by rw [h, hnul] at ht0; omega) _).2 (by rw [ht0, ht1]; push_cast; rfl)
 
 /-- The row `<` given `𝟙` at a product, conversed, is `Obj.lt` read backwards: `ordRelDen` off an atom is the key order
     on the universe's domain, here everything. -/
@@ -621,17 +607,7 @@ theorem succ_toInt {N : Obj.long ⟶ Obj.long} {m : Int} (hN : N ≤ range 0 m) 
   simp only [range, Core.Rel.corefl] at h1 h2
   obtain ⟨rfl, h1a, -⟩ := h1
   obtain ⟨rfl, h2a, -⟩ := h2
-  simp only [Lang.succOn, Core.Rel.graph] at hs
-  subst hs
-  have hn : ¬ (u = Alg.nul ∨ (1 : Int64) = Alg.nul) := by
-    rintro (h | h)
-    · rw [h] at h1a; exact absurd h1a (by decide)
-    · exact absurd h (by decide)
-  simp only [Kernel.Ew.intStep, Kernel.Ew.add] at h2a ⊢
-  simp [hn] at h2a ⊢
-  have hl := Int64.toInt_lt u
-  simp only [Int.bmod] at h2a ⊢
-  split_ifs at h2a ⊢ <;> omega
+  exact (Lang.succStep_toInt (fun h => by rw [h] at h1a; exact absurd h1a (by decide)) _).1 hs
 
 /-- the counting fold of `length N`, `N` within `range 0 m`, is the length -/
 theorem lengthFold_toInt_range {X : Obj} {N : Obj.long ⟶ Obj.long} {m : Int} (hN : N ≤ range 0 m) {xs : List X.El}

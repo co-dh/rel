@@ -38,14 +38,14 @@ def bid : Quote ⟶ N := π₂
 
 -- size ≥ 100, then per sym (sum of size, count): keyed by sym
 def big (trades : N ⟶ Trade) : N ⟶ Trade :=
-  filterBy 𝟙 (dom (size ≫ («<» 𝟙)° ≫ ({(99, ())} : N ⟶ Obj.one))) trades
+  filterBy (dom (size ≫ («<» 𝟙)° ≫ ({(99, ())} : N ⟶ Obj.one))) trades
 def bySym (trades : N ⟶ Trade) : K ⟶ N × N :=
   agg (big trades ≫ sym)° ⟨L (big trades ≫ size) ≫ sum, length 𝟙⟩
 -- the two largest prices
 def top2 (trades : N ⟶ Trade) : N ⟶ Trade := topK 𝟙 {((), 2)} price trades
 -- the trades after the first day, and the size traded per day (a `date` filtered by order, then a group key)
 def late (trades : N ⟶ Trade) : N ⟶ Trade :=
-  filterBy 𝟙 (dom (day ≫ («<» 𝟙)° ≫ ({(19737, ())} : D ⟶ Obj.one))) trades
+  filterBy (dom (day ≫ («<» 𝟙)° ≫ ({(19737, ())} : D ⟶ Obj.one))) trades
 def perDay (trades : N ⟶ Trade) : D ⟶ N := agg (trades ≫ day)° (L (trades ≫ size) ≫ sum)
 -- trades per day
 def perDayN (trades : N ⟶ Trade) : D ⟶ N := agg (trades ≫ day)° (length 𝟙)
@@ -55,11 +55,11 @@ def withBid (trades : N ⟶ Trade) (quotes : N ⟶ Quote) : N ⟶ ((K × N) × P
 -- running size within each sym, in position order
 def cumSize (trades : N ⟶ Trade) : N ⟶ K × N := ⟨trades ≫ sym, sumsBy (trades ≫ sym) (trades ≫ size)⟩
 -- every trade with each quote of its sym, or once with the null; the nulls are the trades of an unquoted sym
-def lj (trades : N ⟶ Trade) (quotes : N ⟶ Quote) : N ⟶ Trade × (Obj.one + Quote) := leftJoin 𝟙 sym qsym trades quotes
+def lj (trades : N ⟶ Trade) (quotes : N ⟶ Quote) : N ⟶ Trade × (Obj.one + Quote) := leftJoin sym qsym trades quotes
 def unquoted (trades : N ⟶ Trade) (quotes : N ⟶ Quote) : Obj.one ⟶ N := nulls 𝟙 π₂ (lj trades quotes)
 -- a text column carried through a join: each trade with its sym's venue (C has none)
 def tradeVenue (trades : N ⟶ Trade) (venues : N ⟶ Venue) : N ⟶ (K × N) × C.L :=
-  innerJoin 𝟙 sym π₁ trades venues ≫ ⟨⟨π₁ ≫ sym, π₁ ≫ time⟩, π₂ ≫ π₂⟩
+  innerJoin sym π₁ trades venues ≫ ⟨⟨π₁ ≫ sym, π₁ ≫ time⟩, π₂ ≫ π₂⟩
 -- a nullable input column: its null count, and q's fills on it
 def markNulls (marks : N ⟶ Mark) : Obj.one ⟶ N := nulls 𝟙 π₂ marks
 def filled (marks : N ⟶ Mark) : N ⟶ Mark := ⟨marks ≫ π₁, fills 𝟙 (marks ≫ π₂)⟩
@@ -88,6 +88,6 @@ def filled₁ : N ⟶ K × N := filled mm ≫ ⟨π₁, π₂ ≫ [{((), 0)}, �
 def cumSize₁ : N ⟶ K × N := cumSize tt
 def ljCount₁ : Obj.one ⟶ N := count 𝟙 (lj tt qq)
 def unquoted₁ : Obj.one ⟶ N := unquoted tt qq
-def unquotedRows₁ : N ⟶ K × N := filterNothing 𝟙 π₂ (lj tt qq) ≫ π₁ ≫ ⟨sym, time⟩
+def unquotedRows₁ : N ⟶ K × N := filterNothing π₂ (lj tt qq) ≫ π₁ ≫ ⟨sym, time⟩
 
 end Rel.Lang.TestFrameApp

@@ -3,6 +3,8 @@ public import Rel.Programs.Prelude.Lean.Compile
 public import Rel.Programs.Aop.A5_1
 public import Rel.Lang.PreludeLeanDen public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Aop.A5_1 public meta import Rel.Lang.PreludeLeanDen @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! # Minimum domino rotations for equal row (LeetCode 1007)
 
 Each domino is (top, bottom); turning one swaps its faces. The least number of turns that makes all tops equal or all

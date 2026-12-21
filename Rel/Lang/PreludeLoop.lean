@@ -33,4 +33,5 @@ theorem Prim.den_loopRow {X Y : Obj} (T : _root_.Rel (Obj.El (.prod X Y)) (Obj.E
   rw [hf, ho]; dsimp only; erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
   simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
 
+
 end Rel.Lang

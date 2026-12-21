@@ -1,5 +1,7 @@
 module   public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! A negative literal at the float atom: `Neg` on its word (`Carrier.f64`), `-0` written `0`; a Char literal at the

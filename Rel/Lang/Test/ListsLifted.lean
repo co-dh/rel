@@ -1,4 +1,5 @@
 module   public import Rel.Programs.Prelude.Lean public meta import Rel.Programs.Prelude.Lean public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
+set_option rel_compile.plan true
 
 /-! A list row in a lifted body (§e), from `Test/Lists`' `listsLifted`: at each key of the two-key family
     `Fm` the fibre of `f⟪Fm⟫` is `f` on the fibre, compared by value as a set. `K = {a,b}`, `J = {i,j}` as the codes
@@ -18,7 +19,7 @@ def J.U : J ⟶ J := range 0 1
 def R₀ : K ⟶ N := {(0, 3), (0, 1)}
 def R₁ : K ⟶ N := {(0, 2), (1, 5), (1, 1)}
 def Fm : J ⟶ K × N := {(0, (0, 3)), (0, (0, 1)), (1, (0, 2)), (1, (1, 5)), (1, (1, 1))}
-def f (S : K ⟶ N) : K ⟶ N.L.L := ⟨S, Λ S ≫ elems⟩ ≫ cons ≫ inits ⊔ Λ S ≫ elems ≫ cat° ≫ π₁ ≫ tails
+def f (S : K ⟶ N) : K ⟶ N.L.L := K.U ≫ (⟨S, Λ S ≫ elems⟩ ≫ cons ≫ inits ⊔ Λ S ≫ elems ≫ cat° ≫ π₁ ≫ tails)
 def fF : J ⟶ K × N.L.L := f⟪Fm⟫
 def f₀ : K ⟶ N.L.L := f R₀
 def f₁ : K ⟶ N.L.L := f R₁

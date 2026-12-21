@@ -1,4 +1,5 @@
 module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
+set_option rel_compile.plan true
 
 rel_module
 

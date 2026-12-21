@@ -17,6 +17,8 @@ Rel.Lang.Test.MonoStackCall.specLe
 Rel.Lang.Test.MonoStackCall.specLt
 Rel.Lang.Test.MonoStackCall.st
 Rel.Lang.Test.fixFold.sxyE
+Rel.Lang.Tm.testMeet
+Rel.Lang.Tm.uniRun
 Rel.Lang.Val.fib
 Rel.Lang.cutDen
 Rel.Lang.listMem
@@ -56,3 +58,4 @@ Rel.Programs.knapsack.Qz
 Rel.Programs.knapsack.Rz
 Rel.Programs.knapsack.U
 Rel.Programs.knapsack.Wz
+Rel.Lang.keyIso

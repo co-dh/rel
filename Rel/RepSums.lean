@@ -178,86 +178,140 @@ theorem foldDen_snoc_iff {E V : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El V)} {TS
   · rintro ⟨⟨hb, h1⟩, rfl⟩
     exact ⟨A, (hfold A).2 ⟨hb, rfl⟩, (hq _).2 ⟨h1, rfl⟩⟩
 
-/-- **The float sum of a key's rows, as words** (`sums_fold` at a float atom): `X q` the `f64` word of the value `v q`
-(`fval`), `Z` that of `u`'s `0`; `R t` is `fto u` of the `faddW` fold from `Z` of `X` over the rows `≤ t` of `t`'s
-group, and `bad t` is set exactly where `R t` is `2^63` (a NaN). Then `fsumDen u` of those rows' values is `R t` read at
-`u`, exactly when no bad word among them is set. Words only: no property of `Float` is used. -/
+/-- **`fsumDen u` as a left fold over pairs** (carry, rounding): its seed `(+0, 0)` and its step
+from `(A, r)` at a value of `f64` word `Xx`, the carry `faddW A Xx` and its rounding, none where that is `2^63` (a NaN). -/
+theorem fsumDen_parts (u : QAtomicType) :
+    ∃ (Te : _root_.Rel (Obj.El (.prod (.atom .f64) (.atom u)))
+    (Obj.El (.prod (.atom .f64) (.atom u))))
+    (TS : _root_.Rel (Obj.El (.prod (.prod (.atom .f64) (.atom u)) (.atom u))) (Obj.El (.prod (.atom .f64) (.atom u)))),
+    (∀ xs w, fsumDen u xs w ↔ ∃ y, foldDen Te TS xs y ∧ w = y.2) ∧
+    (∀ y, foldDen Te TS [] y ↔ y = (0, QAtomicType.ofBits u 0)) ∧
+    (∀ (A : UInt64) r x Xx, fval u x = some Xx → ∀ y, TS ((A, r), x) y ↔
+      Op.ftoWord u (faddW A Xx) ≠ 0x8000000000000000 ∧
+        y = (faddW A Xx, QAtomicType.ofBits u (Op.ftoWord u (faddW A Xx)))) := by
+  refine ⟨Core.Rel.graph fun _ => ((0 : UInt64), QAtomicType.ofBits u 0),
+    Core.Rel.rpair (Core.Rel.graph fun p : Obj.El (.prod (.prod (.atom .f64) (.atom u)) (.atom u)) => p.1.1)
+      (Core.Rel.graph Prod.snd ≫ fwideDen u) ≫ faddDen ≫ Core.Rel.rpair (𝟙 _) (froundDen u),
+    fun _ _ => Iff.rfl, fun y => ⟨?_, ?_⟩, fun A r x Xx hx y => ?_⟩
+  · intro h; obtain ⟨_, hs⟩ := (Lang.foldDen_empty _ _ _).1 h; exact ((Lang.fsumDen_seed u _ _).1 hs)
+  · rintro rfl; exact (Lang.foldDen_empty _ _ _).2 ⟨(0, QAtomicType.ofBits u 0), (Lang.fsumDen_seed u _ _).2 rfl⟩
+  · have hfa : ∀ a b, Op.fadd.eval a b = .ok (faddW a b) := fun _ _ => rfl
+    have hfo : ∀ s, (Op.fto u).eval 0 s = .ok (Op.ftoWord u s) := fun _ => rfl
+    obtain ⟨y1, y2⟩ := y
+    constructor
+    · rintro ⟨⟨p1, p2⟩, ⟨rfl, _, rfl, h2⟩, t, hadd, hid, hF⟩
+      obtain rfl : p2 = Xx := Option.some.inj (((Lang.fwideDen_iff _ _ _).1 h2).symm.trans hx)
+      obtain rfl : t = faddW _ _ := (Except.ok.inj (((hfa _ _).symm.trans ((Lang.faddDen_iff _ _).1 hadd)))).symm
+      obtain ⟨R, hR, hn, hy⟩ := (Lang.froundDen_iff u _ _).1 hF
+      obtain rfl : R = Op.ftoWord u (faddW _ _) := (Except.ok.inj ((hfo _).symm.trans hR)).symm
+      subst hid; subst hy; exact ⟨hn, rfl⟩
+    · rintro ⟨hn, he⟩
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+      exact ⟨(A, Xx), ⟨rfl, x, rfl, (Lang.fwideDen_iff _ _ _).2 hx⟩, _, (Lang.faddDen_iff _ _).2 (hfa _ _), rfl, (Lang.froundDen_iff u _ _).2 ⟨_, hfo _, hn, rfl⟩⟩
+
+/-- **`-0` is `fadd`'s identity off a NaN**: `x + (-0)` is `x` at a zero of either sign, an infinity and a finite
+value (`UnpackedFloat.add`), and the model packs `x`'s unpacking back to `x`. -/
+theorem faddW_negZero {c : UInt64} (h : (Float.ofBits c).isNaN = false) : faddW c 0x8000000000000000 = c := by
+  have hc : (Float.Model.UnpackedFloat.unpack .binary64 c.toBitVec).isNaN = false := by rwa [← FloatBits.isNaN_ofBits]
+  have hz : (Float.ofBits 0x8000000000000000).toModel.unpack = .zero .negative := by
+    rw [FloatBits.unpack_ofBits (by decide)]; rfl
+  have hadd : ∀ x : Float.Model.UnpackedFloat, x.isNaN = false →
+      Float.Model.UnpackedFloat.add .binary64 x (.zero .negative) = x := by
+    intro x hx; cases x with
+    | zero s => cases s <;> rfl
+    | notANumber => cases hx
+    | _ => rfl
+  show (Float.ofBits c + Float.ofBits 0x8000000000000000).toBits = c
+  simp only [HAdd.hAdd, Add.add, Float.add, Float.Model.add, hz, FloatBits.unpack_ofBits hc, hadd _ hc]
+  simp only [Float.toBits, Float.ofModel, Float.Model.pack, Float.Model.toBits,
+    FloatBits.pack_unpack_bitvec (FloatBits.valid_of_isNaN hc), UInt64.ofBitVec_toBitVec]
+
+/-- **The float sum of a key's rows, skipping the null, as words** (`sums_fold` at a float atom): `X q` the `f64` word of the
+value `v q` (`fval`), read as `2^63` (`-0`, `faddW_negZero`) at a null (`nulAt`); `R t` is `fto u` of the `faddW` fold from
+`+0` of those words over the rows `≤ t` of `t`'s group, and `bad t` is set exactly where `R t` is `2^63` (a NaN). Then
+`fsumDen u` of those rows' values that are no null is `R t` read at `u`, exactly when no bad word among them is set: every
+carry reached rounds to no `2^63`, so is no NaN, and `-0` leaves it as it is. -/
 theorem fsum_fold {α : Type} [DecidableEq α] {g : Nat → α} {m : Nat}
-    (hrun : ∀ a b c, a ≤ b → b ≤ c → c < m → g a = g c → g b = g a) {u : QAtomicType}
-    (v : Nat → (Obj.atom u).El) (X R bad : Nat → UInt64) (hX : ∀ q < m, fval u (v q) = some (X q)) {Z : UInt64}
-    (hZ : fval u (QAtomicType.ofBits u 0) = some Z)
+    (hrun : ∀ a b c, a ≤ b → b ≤ c → c < m → g a = g c → g b = g a) {u : QAtomicType} (hu : u = .f32 ∨ u = .f64)
+    (v : Nat → (Obj.atom u).El) (X R bad : Nat → UInt64) (hX : ∀ q < m, fval u (v q) = some (X q))
     (hR : ∀ t < m, R t = Op.ftoWord u
-      ((((List.range (t + 1)).filter fun q => Verify.groupOf g m q = Verify.groupOf g m t).map X).foldl faddW Z))
+      ((((List.range (t + 1)).filter fun q => Verify.groupOf g m q = Verify.groupOf g m t).map
+        fun q => if nulAt u (v q) then 0x8000000000000000 else X q).foldl faddW 0))
     (hbad : ∀ t < m, (bad t = 0 ↔ R t ≠ 0x8000000000000000)) :
-    ∀ t < m, ∀ w, fsumDen u (((List.range (t + 1)).filter fun q => Verify.groupOf g m q = Verify.groupOf g m t).map v)
-      w ↔ (∀ q ∈ (List.range (t + 1)).filter (fun q => Verify.groupOf g m q = Verify.groupOf g m t), bad q = 0) ∧
-        w = QAtomicType.ofBits u (R t) := by
-  obtain ⟨Te, TS, hD, hTe, hTS⟩ : ∃ (Te : _root_.Rel (Obj.El (.prod (.atom .f64) (.atom u)))
-      (Obj.El (.prod (.atom .f64) (.atom u))))
-      (TS : _root_.Rel (Obj.El (.prod (.prod (.atom .f64) (.atom u)) (.atom u))) (Obj.El (.prod (.atom .f64) (.atom u)))),
-      (∀ xs w, fsumDen u xs w ↔ ∃ y, foldDen Te TS xs y ∧ w = y.2) ∧
-      (∀ y, foldDen Te TS [] y ↔ y = (Z, QAtomicType.ofBits u 0)) ∧
-      (∀ (A : UInt64) r x Xx, fval u x = some Xx → ∀ y, TS ((A, r), x) y ↔
-        Op.ftoWord u (faddW A Xx) ≠ 0x8000000000000000 ∧
-          y = (faddW A Xx, QAtomicType.ofBits u (Op.ftoWord u (faddW A Xx)))) := by
-    refine ⟨(Core.Rel.graph fun _ => QAtomicType.ofBits u 0) ≫ Core.Rel.rpair (fwideDen u) (𝟙 _),
-      Core.Rel.rpair (Core.Rel.graph fun p : Obj.El (.prod (.prod (.atom .f64) (.atom u)) (.atom u)) => p.1.1)
-        (Core.Rel.graph Prod.snd ≫ fwideDen u) ≫ faddDen ≫ Core.Rel.rpair (𝟙 _) (froundDen u),
-      fun _ _ => Iff.rfl, fun y => ⟨?_, ?_⟩, fun A r x Xx hx y => ?_⟩
-    · intro h
-      obtain ⟨_, hs⟩ := (Lang.foldDen_empty _ _ _).1 h
-      obtain ⟨h1, h2⟩ := (Lang.fsumDen_seed u _ _).1 hs
-      rw [h1] at h2; replace h2 := (Lang.fwideDen_iff _ _ _).1 h2; have h3 : some Z = some _ := hZ.symm.trans h2
-      exact Prod.ext (Option.some.inj h3).symm h1
-    · rintro rfl
-      exact (Lang.foldDen_empty _ _ _).2
-        ⟨(Z, QAtomicType.ofBits u 0), (Lang.fsumDen_seed u _ _).2 ⟨rfl, (Lang.fwideDen_iff _ _ _).2 hZ⟩⟩
-    · have hfa : ∀ a b, Op.fadd.eval a b = .ok (faddW a b) := fun _ _ => rfl
-      have hfo : ∀ s, (Op.fto u).eval 0 s = .ok (Op.ftoWord u s) := fun _ => rfl
-      obtain ⟨y1, y2⟩ := y
+    ∀ t < m, ∀ w, fsumDen u ((((List.range (t + 1)).filter fun q => Verify.groupOf g m q = Verify.groupOf g m t).map
+      v).filter fun x => !nulAt u x) w ↔
+        (∀ q ∈ (List.range (t + 1)).filter (fun q => Verify.groupOf g m q = Verify.groupOf g m t), bad q = 0) ∧
+          w = QAtomicType.ofBits u (R t) := by
+  obtain ⟨Te, TS, hD, hTe, hTS⟩ := fsumDen_parts u
+  have h00 : Op.ftoWord u 0 = 0 := by rcases hu with rfl | rfl <;> decide
+  have hnan : ∀ c, Op.ftoWord u c ≠ 0x8000000000000000 → (Float.ofBits c).isNaN = false := fun c hc => by
+    cases e : (Float.ofBits c).isNaN
+    · rfl
+    · exact absurd (by simp only [Op.ftoWord, e, if_true]) hc
+  -- the words the run folds, and one row more: a null leaves the state, a value steps it (`hTS`)
+  let Y q := if nulAt u (v q) then (0x8000000000000000 : UInt64) else X q
+  have step : ∀ (P : List Nat) q, q < m → R q = Op.ftoWord u (((P ++ [q]).map Y).foldl faddW 0) →
+      ((∀ p ∈ P, bad p = 0) → Op.ftoWord u ((P.map Y).foldl faddW 0) ≠ 0x8000000000000000) →
+      (∀ y, foldDen Te TS ((P.filter fun p => !nulAt u (v p)).map v) y ↔ (∀ p ∈ P, bad p = 0) ∧
+        y = ((P.map Y).foldl faddW 0, QAtomicType.ofBits u (Op.ftoWord u ((P.map Y).foldl faddW 0)))) →
+      ∀ y, foldDen Te TS (((P ++ [q]).filter fun p => !nulAt u (v p)).map v) y ↔ (∀ p ∈ P ++ [q], bad p = 0) ∧
+        y = (((P ++ [q]).map Y).foldl faddW 0, QAtomicType.ofBits u (R q)) := by
+    intro P q hq hRq hok hP y
+    rw [List.map_append, List.foldl_append, List.map_singleton, List.foldl_cons, List.foldl_nil] at hRq ⊢
+    simp only [List.filter_append, List.mem_append, List.mem_singleton, or_imp, forall_and, forall_eq]
+    generalize (P.map Y).foldl faddW 0 = A at hok hP hRq ⊢
+    by_cases hn : nulAt u (v q) = true
+    · have hY : Y q = 0x8000000000000000 := if_pos hn
+      rw [show [q].filter (fun p => !nulAt u (v p)) = [] by simp [hn], List.append_nil]
+      rw [hY] at hRq ⊢
       constructor
-      · rintro ⟨⟨p1, p2⟩, ⟨rfl, _, rfl, h2⟩, t, hadd, hid, hF⟩
-        obtain rfl : p2 = Xx := Option.some.inj (((Lang.fwideDen_iff _ _ _).1 h2).symm.trans hx)
-        obtain rfl : t = faddW _ _ := (Except.ok.inj (((hfa _ _).symm.trans ((Lang.faddDen_iff _ _).1 hadd)))).symm
-        obtain ⟨R, hR, hn, hy⟩ := (Lang.froundDen_iff u _ _).1 hF
-        obtain rfl : R = Op.ftoWord u (faddW _ _) := (Except.ok.inj ((hfo _).symm.trans hR)).symm
-        subst hid; subst hy; exact ⟨hn, rfl⟩
-      · rintro ⟨hn, he⟩
-        obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
-        exact ⟨(A, Xx), ⟨rfl, x, rfl, (Lang.fwideDen_iff _ _ _).2 hx⟩, _, (Lang.faddDen_iff _ _).2 (hfa _ _), rfl, (Lang.froundDen_iff u _ _).2 ⟨_, hfo _, hn, rfl⟩⟩
-  -- the fold over pairs: the carry `C t` and its rounding
+      · intro h; obtain ⟨hb, rfl⟩ := (hP y).1 h
+        have hA := faddW_negZero (hnan A (hok hb)); rw [hA] at hRq ⊢
+        exact ⟨⟨hb, (hbad q hq).2 (hRq ▸ hok hb)⟩, by rw [hRq]⟩
+      · rintro ⟨⟨hb, -⟩, rfl⟩
+        have hA := faddW_negZero (hnan A (hok hb)); rw [hA] at hRq ⊢
+        exact (hP _).2 ⟨hb, by rw [hRq]⟩
+    · have hY : Y q = X q := if_neg hn
+      rw [show [q].filter (fun p => !nulAt u (v p)) = [q] by simp [hn], List.map_append, List.map_singleton,
+        foldDen_snoc, hY]
+      rw [hY] at hRq
+      constructor
+      · rintro ⟨⟨A', r⟩, ha, hs⟩
+        obtain ⟨hb, e⟩ := (hP _).1 ha; obtain ⟨rfl, rfl⟩ := Prod.mk.inj e
+        obtain ⟨hn', rfl⟩ := (hTS _ _ (v q) (X q) (hX q hq) y).1 hs
+        exact ⟨⟨hb, (hbad q hq).2 (hRq ▸ hn')⟩, by rw [hRq]⟩
+      · rintro ⟨⟨hb, h1⟩, rfl⟩
+        exact ⟨_, (hP _).2 ⟨hb, rfl⟩, (hTS A _ (v q) (X q) (hX q hq) _).2 ⟨hRq ▸ (hbad q hq).1 h1, by rw [hRq]⟩⟩
+  have hnil : ∀ y, foldDen Te TS ((([] : List Nat).filter fun p => !nulAt u (v p)).map v) y ↔
+      (∀ p ∈ ([] : List Nat), bad p = 0) ∧ y = ((([] : List Nat).map Y).foldl faddW 0,
+        QAtomicType.ofBits u (Op.ftoWord u ((([] : List Nat).map Y).foldl faddW 0))) := fun y => by
+    rw [List.filter_nil, List.map_nil, hTe]; simp [h00]; exact Iff.rfl
   have hC : ∀ t < m, ∀ y, foldDen Te TS
-      (((List.range (t + 1)).filter fun q => Verify.groupOf g m q = Verify.groupOf g m t).map v) y ↔
+      ((((List.range (t + 1)).filter fun q => Verify.groupOf g m q = Verify.groupOf g m t).filter
+        fun p => !nulAt u (v p)).map v) y ↔
       (∀ q ∈ (List.range (t + 1)).filter (fun q => Verify.groupOf g m q = Verify.groupOf g m t), bad q = 0) ∧
-        y = ((((List.range (t + 1)).filter fun q => Verify.groupOf g m q = Verify.groupOf g m t).map X).foldl faddW Z,
+        y = ((((List.range (t + 1)).filter fun q => Verify.groupOf g m q = Verify.groupOf g m t).map Y).foldl faddW 0,
           QAtomicType.ofBits u (R t)) := by
-    have hq : ∀ q < m, ∀ (A : UInt64) r, (((List.range (q + 1)).filter fun p => Verify.groupOf g m p =
-        Verify.groupOf g m q).map X).foldl faddW Z = faddW A (X q) → ∀ y, TS ((A, r), v q) y ↔ bad q = 0 ∧
-        y = ((((List.range (q + 1)).filter fun p => Verify.groupOf g m p = Verify.groupOf g m q).map X).foldl faddW Z,
-          QAtomicType.ofBits u (R q)) := fun q hq A r e y => by
-      rw [hTS A r (v q) (X q) (hX q hq) y, hbad q hq, hR q hq, e]
-    have h0 : ∀ q < m, ((List.range (q + 1)).filter fun p => Verify.groupOf g m p = Verify.groupOf g m q) = [] ++ [q] →
-        ∀ y, foldDen Te TS (([] ++ [q]).map v) y ↔ (∀ p ∈ [] ++ [q], bad p = 0) ∧
-          y = ((([] ++ [q]).map X).foldl faddW Z, QAtomicType.ofBits u (R q)) := fun q hq' e => by
-      refine foldDen_snoc_iff (A := (Z, QAtomicType.ofBits u 0)) (fun y => by rw [List.map_nil, hTe]; simp) ?_
-      have := hq q hq' Z (QAtomicType.ofBits u 0) (by rw [e]; rfl)
-      rwa [e] at this
     intro t
     induction t with
-    | zero => intro ht; have e : ((List.range 1).filter fun p => Verify.groupOf g m p = Verify.groupOf g m 0) = [] ++ [0] := by simp
-              rw [e]; exact h0 0 ht e
+    | zero =>
+      intro ht
+      have e : ((List.range 1).filter fun p => Verify.groupOf g m p = Verify.groupOf g m 0) = [] ++ [0] := by simp
+      rw [e]; exact step [] 0 ht (by rw [hR 0 ht, e]) (fun _ => by simp [h00]) hnil
     | succ t ih =>
       intro ht
       have e := groupRows_succ hrun ht
       rw [e]
-      split
-      · rename_i hg
-        refine foldDen_snoc_iff (ih (by omega)) ?_
-        have := hq (t + 1) ht _ (QAtomicType.ofBits u (R t)) (by rw [e, if_pos hg, List.map_append, List.foldl_append]; rfl)
-        rwa [e, if_pos hg] at this
-      · rename_i hg; rw [if_neg hg] at e; exact h0 (t + 1) ht e
+      refine step _ (t + 1) ht (by rw [hR _ ht, e]) ?_ ?_
+      · split
+        · intro hb; rw [← hR t (by omega)]
+          exact (hbad t (by omega)).1 (hb t (by simp))
+        · intro _; simp [h00]
+      · split
+        · intro y; rw [ih (by omega) y, ← hR t (by omega)]
+        · exact hnil
   intro t ht w
-  rw [hD]
+  rw [hD, List.filter_map]
   constructor
   · rintro ⟨y, hy, rfl⟩
     obtain ⟨hb, rfl⟩ := (hC t ht y).1 hy
@@ -549,30 +603,31 @@ theorem _root_.Rel.Arr.get_ofBits {u : QAtomicType} (hu : u = .i64 ∨ u = .f32 
 theorem _root_.Rel.Lang.sumDen_nil {u : QAtomicType} (hu : u = .i64 ∨ u = .f32 ∨ u = .f64) (c : (Obj.atom u).El) :
     Lang.sumDen u [] c ↔ c = QAtomicType.ofBits u 0 := by
   rcases hu with rfl | hu
-  · exact Lang.foldDen_nil _ _ _
-  obtain ⟨X, hX⟩ : ∃ X, fval u (QAtomicType.ofBits u 0) = some X := by rcases hu with rfl | rfl <;> exact ⟨_, rfl⟩
-  have hsd : Lang.sumDen u = Lang.fsumDen u := by rcases hu with rfl | rfl <;> rfl
+  · show (∃ ys, Lang.catDen .i64 [] ys ∧ _) ↔ _
+    simp only [Lang.catDen_long, List.filter_nil, exists_eq_left]; exact Lang.foldDen_nil _ _ _
+  have hsd : Lang.sumDen u = Lang.catDen u ≫ Lang.fsumDen u := by rcases hu with rfl | rfl <;> rfl
   rw [hsd]
+  show (∃ ys, Lang.catDen u [] ys ∧ Lang.fsumDen u ys c) ↔ _
+  simp only [Lang.catDen, Core.Rel.graph, List.filter_nil, exists_eq_left]
   constructor
   · rintro ⟨y, hF, rfl⟩
     obtain ⟨_, hs⟩ := (Lang.foldDen_empty _ _ _).1 hF
-    exact ((Lang.fsumDen_seed u _ _).1 hs).1
+    rw [(Lang.fsumDen_seed u _ _).1 hs]
   · rintro rfl
-    exact ⟨(X, _), (Lang.foldDen_empty _ _ _).2
-      ⟨(X, QAtomicType.ofBits u 0), (Lang.fsumDen_seed u _ _).2 ⟨rfl, (Lang.fwideDen_iff _ _ _).2 hX⟩⟩, rfl⟩
+    exact ⟨_, (Lang.foldDen_empty _ _ _).2 ⟨(0, QAtomicType.ofBits u 0), (Lang.fsumDen_seed u _ _).2 rfl⟩, rfl⟩
 
 /-- **`sumTail`'s bad column holds no null**: at either type it is a `colMap .or` (`colMap_plain`). -/
 theorem sumTail_plain {what : String} {u : QAtomicType} {n : USize} {seg v bad : Enc} {W : Arr u n}
     (h : Tab.sumTail what u n seg v = .ok (W, bad)) : hasNul bad = false := by
   cases u <;> simp only [Tab.sumTail, Tab.sumTailF, bind, Except.bind] at h
   all_goals (repeat' split at h)
-  all_goals try cases h
-  all_goals rename_i hb; exact (colMap_closed (by lockstep) hb).2.2
+  all_goals cases h
+  all_goals have hb := ‹colMap _ _ _ _ _ _ _ _ = .ok bad›; exact (colMap_closed (by lockstep) hb).2.2
 
-/-- **`sumTailF` is `Lang.fsumDen` of each run up to each row**: one segmented `kscan .fadd` (`runScanChain_ok`), each
-word of `v` read at `u` and widened (`widen_fval`), the seed `u`'s `0` widened likewise, each row's carry rounded once by
-`fto u`; read whole (`kscan_i64`) a row's word is `2^63` exactly at a NaN, which sets its bad word
-(`Lang.fsum_fold`). -/
+/-- **`sumTailF` is `Lang.sumDen` of each run up to each row**: each word of `v` read at `u` and widened (`widen_fval`),
+a NaN (`Lang.nulAt`, the same chain) read as `-0`; one segmented `kscan .fadd` of those words from `+0`
+(`runScanChain_ok`), each row's carry rounded once by `fto u`; read whole (`kscan_i64`) a row's word is `2^63` exactly at a
+NaN, which sets its bad word (`Lang.fsum_fold`). -/
 theorem sumTailF_fold {α : Type} [DecidableEq α] {u : QAtomicType} (hu : u = .f32 ∨ u = .f64) {n : USize}
     {Kk : Nat → α} (hruns : ∀ a b c, a ≤ b → b ≤ c → c < n.toNat → Kk a = Kk c → Kk b = Kk a) {seg z v bad : Enc}
     {W : Arr u n} (hsu : ∀ i < n.toNat, ((Enc.raw .u1 n seg)[i]?.getD 0 = 0 ↔ i ∉ firstsOf Kk n.toNat))
@@ -585,52 +640,85 @@ theorem sumTailF_fold {α : Type} [DecidableEq α] {u : QAtomicType} (hu : u = .
         (∀ q ∈ (List.range (t + 1)).filter (fun q => Verify.groupOf Kk n.toNat q = Verify.groupOf Kk n.toNat t),
           (Enc.raw .i64 n bad)[q]?.getD 0 = 0) ∧ w = W.get ⟨t, ht⟩ := by
   simp only [Tab.sumTailF, bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨x, hx, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨mc, hm, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨nm, hnm, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨lo, hlo, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨hi, hhi, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨y, hy, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨W0, hW0, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨b, hb, h⟩ := h
   simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
-  obtain ⟨r2, hk⟩ : ∃ r2, kscan .fadd false u u n seg [(n, z), (n, v)] (widen u) [(.fto u, 0)] = .ok (W0.enc, r2) := by
+  obtain ⟨r2, hk⟩ : ∃ r2, kscan .fadd false .i64 u n seg [(n, z), (n, y)] [] [(.fto u, 0)] = .ok (W0.enc, r2) := by
     unfold scanArr at hW0; split at hW0
     · rename_i r hr; cases hW0; exact ⟨r.2, hr⟩
     · cases hW0
   obtain ⟨w0, hw0, hw8⟩ : ∃ w0, u.width = some w0 ∧ w0 ≤ 8 := by rcases hu with rfl | rfl <;> exact ⟨_, rfl, by omega⟩
   have hu1 : u ≠ .u1 := by rcases hu with rfl | rfl <;> decide
-  have hsd : Lang.sumDen u = Lang.fsumDen u := by rcases hu with rfl | rfl <;> rfl
   -- a word read at `u` through `widen u`, and its element's `f64` word
   obtain ⟨pw, hpw⟩ : ∃ pw : UInt64 → UInt64, ∀ a, chain (widen u) a = .ok (pw a) ∧
       fval u (QAtomicType.ofBits u a) = some (pw a) :=
     ⟨fun a => match chain (widen u) a with | .ok x => x | .error _ => 0, fun a => by
       obtain ⟨X, hX, hf⟩ := widen_fval hu a; constructor <;> simp only [hX, hf]⟩
-  -- the seed: `colConst n 0` read at `u` is `0`
-  have hz0 : ∀ i < n.toNat, pw ((Enc.raw u n z)[i]?.getD 0) = pw 0 := fun i hi => by
-    obtain ⟨hfo, -⟩ := raw_scatter 0 .pos .pos n 0 z rfl hz
-    rw [raw_foR_cut hw0 hu1 n hfo, colConst_raw hz, Array.getElem?_map, Array.getElem?_replicate, if_pos hi]
-    rfl
+  -- row `q` of `y`: the widened word, or `2^63` at a NaN
+  have hY : ∀ q < n.toNat, (Enc.raw .i64 n y)[q]?.getD 0 =
+      if Lang.nulAt u (QAtomicType.ofBits u ((Enc.raw u n v)[q]?.getD 0)) then 0x8000000000000000
+      else pw ((Enc.raw u n v)[q]?.getD 0) := fun q hq => by
+    obtain ⟨-, -, -, hX⟩ := colMap_chain hx
+    obtain ⟨a1, a2, a3, a4, h1, h2, h3, h4, h5⟩ := hX q hq
+    obtain ⟨wm, hwm, hmq⟩ := colMap_first_chain hm q hq
+    have hn := (colMap_post hnm).2 q hq; have hh := (colMap_post hhi).2 q hq
+    have hl := (colMap_raw hlo).2.2.2 q hq; have hyq := (colMap_raw hy).2.2.2 q hq
+    rw [(hpw _).1] at h1 h2; cases h1; cases h2; cases h3; cases h4
+    simp only [if_neg (show QAtomicType.i64 ≠ .u1 by decide)] at h5 hmq
+    rw [h5, Option.getD_some] at hwm hl
+    rw [hmq, Option.getD_some] at hn hh
+    simp only [chain, Op.eval, bind, Except.bind, pure, Except.pure] at hwm hn hh hl hyq
+    obtain rfl := Except.ok.inj hwm
+    rw [← Except.ok.inj hyq, ← Except.ok.inj hl, ← Except.ok.inj hh, ← Except.ok.inj hn]
+    simp only [Lang.nulAt, (hpw _).2, Option.any_some]
+    by_cases hc : Op.i 0x7ff0000000000000 < Op.i (0x7fffffffffffffff &&& pw ((Enc.raw u n v)[q]?.getD 0)) <;>
+      rcases hu with rfl | rfl <;> simp [QAtomicType.storeFmt?, QAtomicType.ordNum, QAtomicType.numFmt?, hc, Op.w]
+  -- the seed: `colConst n 0` read as stored is `+0`
+  have hz0 : ∀ i < n.toNat, id ((Enc.raw .i64 n z)[i]?.getD 0) = 0 := fun i hi => by
+    rw [colConst_raw hz, Array.getElem?_replicate, if_pos hi]; rfl
   have hop : ∀ a x, Op.fadd.eval a x = .ok (Lang.faddW a x) := fun _ _ => rfl
   have hpost : ∀ a, chain [(.fto u, 0)] a = .ok (Op.ftoWord u a) := fun _ => rfl
-  have hst : kscanStream .fadd [(n, z), (n, v)] (widen u) [(.fto u, 0)] = false := kscanStream_ne (by decide) _ _ _
-  have hU := (runScanChain_ok hop (by decide) hw0 hruns (fun a => (hpw a).1) hpost (fun i _ hi => hsu i hi) hz0 hst hk).2
+  have hst : kscanStream .fadd [(n, z), (n, y)] [] [(.fto u, 0)] = false := kscanStream_ne (by decide) _ _ _
+  have hU := (runScanChain_ok (pw := id) hop (by decide) hw0 hruns (fun _ => rfl) hpost (fun i _ hi => hsu i hi) hz0 hst hk).2
   obtain ⟨r3, hk64⟩ := kscan_i64 hw0 hu1 (by rcases hu with rfl | rfl <;> rfl) hk
-  have h64 := (runScanChain_ok (w := 8) hop (by decide) rfl hruns (fun a => (hpw a).1) hpost (fun i _ hi => hsu i hi) hz0 hst hk64).2
-  simp only [if_neg hu1, if_neg (show QAtomicType.i64 ≠ .u1 by decide)] at hU h64
+  have h64 := (runScanChain_ok (w := 8) (pw := id) hop (by decide) rfl hruns (fun _ => rfl) hpost (fun i _ hi => hsu i hi) hz0 hst hk64).2
+  simp only [if_neg hu1, if_neg (show QAtomicType.i64 ≠ .u1 by decide), id] at hU h64
+  have hrows : ∀ q < n.toNat, ∀ p ∈ (List.range (q + 1)).filter (fun p => Verify.groupOf Kk n.toNat p =
+      Verify.groupOf Kk n.toNat q), p < n.toNat := fun q hq p hp => by simp at hp; omega
+  have h64y : ∀ q < n.toNat, (Enc.raw .i64 n W0.enc)[q]?.getD 0 = Op.ftoWord u
+      ((((List.range (q + 1)).filter fun p => Verify.groupOf Kk n.toNat p = Verify.groupOf Kk n.toNat q).map
+        fun p => (Enc.raw .i64 n y)[p]?.getD 0).foldl Lang.faddW 0) := fun q hq => by
+    rw [h64 q hq]; exact ofNat_toNat_mod64 _
   have h64' : ∀ q < n.toNat, (Enc.raw .i64 n W0.enc)[q]?.getD 0 = Op.ftoWord u
       ((((List.range (q + 1)).filter fun p => Verify.groupOf Kk n.toNat p = Verify.groupOf Kk n.toNat q).map
-        fun p => pw ((Enc.raw u n v)[p]?.getD 0)).foldl Lang.faddW (pw 0)) := fun q hq => by
-    rw [h64 q hq]; exact ofNat_toNat_mod64 _
+        fun p => if Lang.nulAt u (QAtomicType.ofBits u ((Enc.raw u n v)[p]?.getD 0)) then 0x8000000000000000
+          else pw ((Enc.raw u n v)[p]?.getD 0)).foldl Lang.faddW 0) := fun q hq => by
+    rw [h64y q hq, List.map_congr_left fun p hp => hY p (hrows q hq p hp)]
   have hB : ∀ q < n.toNat, (Enc.raw .i64 n b)[q]?.getD 0 =
       if (0x8000000000000000 : UInt64) = (Enc.raw .i64 n W0.enc)[q]?.getD 0 then 1 else 0 :=
     fun q hq => eval_eq_word ((colMap_post hb).2 q hq)
-  have hF := Lang.fsum_fold hruns (fun q => QAtomicType.ofBits u ((Enc.raw u n v)[q]?.getD 0))
+  have hF := Lang.fsum_fold hruns hu (fun q => QAtomicType.ofBits u ((Enc.raw u n v)[q]?.getD 0))
     (fun q => pw ((Enc.raw u n v)[q]?.getD 0)) (fun q => (Enc.raw .i64 n W0.enc)[q]?.getD 0)
-    (fun q => (Enc.raw .i64 n b)[q]?.getD 0) (fun q _ => (hpw _).2) (hpw 0).2 h64'
+    (fun q => (Enc.raw .i64 n b)[q]?.getD 0) (fun q _ => (hpw _).2) h64'
     (fun q hq => by
       simp only [hB q hq]
       by_cases e : (Enc.raw .i64 n W0.enc)[q]?.getD 0 = 0x8000000000000000
       · simp [e]
       · simp [e, Ne.symm e])
+  have hsd : Lang.sumDen u = Lang.catDen u ≫ Lang.fsumDen u := by rcases hu with rfl | rfl <;> rfl
   intro t ht
   refine ⟨by rw [hB t ht]; split <;> simp, fun w => ?_⟩
-  rw [hsd, hF t ht w, Arr.get_word W0 (by rcases hu with rfl | rfl <;> decide), hU t ht,
-    QAtomicType.ofBits_cut (.inr hu) hw0, ← h64' t ht]
+  rw [hsd]
+  show (∃ ys, Lang.catDen u _ ys ∧ Lang.fsumDen u ys w) ↔ _
+  simp only [Lang.catDen, Core.Rel.graph, exists_eq_left]
+  rw [hF t ht w, Arr.get_word W0 (by rcases hu with rfl | rfl <;> decide), hU t ht,
+    QAtomicType.ofBits_cut (.inr hu) hw0, ← h64y t ht]
 
 /-- **`sumTail` is the left fold `⦇[0, plus]⦈` of each run up to each row** (`sums` per key, `sum` per cell): `Kk`
 names the runs and `seg` marks their first rows (`runScan_ok`); row `t` of `W` is the fold of `stepAt u add` from `0`
@@ -651,6 +739,8 @@ theorem sumTail_fold {α : Type} [DecidableEq α] {what : String} {u : QAtomicTy
   case i64 =>
     simp only [Tab.sumTail, bind] at h
     rw [Except.bind_eq_ok'] at h; obtain ⟨z, hz, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨nn, hnn, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨vf, hvf, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨⟨Ws, W2⟩, hr, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨sv, hsv, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨d, hd, h⟩ := h
@@ -660,21 +750,28 @@ theorem sumTail_fold {α : Type} [DecidableEq α] {what : String} {u : QAtomicTy
     rw [Except.bind_eq_ok'] at h; obtain ⟨q2, hq2, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨ovf, hovf, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨eW, heW, h⟩ := h
-    rw [Except.bind_eq_ok'] at h; obtain ⟨ev, hev, h⟩ := h
-    rw [Except.bind_eq_ok'] at h; obtain ⟨o1, ho1, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨bad', hbad, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨Wa, hWa, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨⟨⟩, -, h⟩ := h
     simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
-    have hbw := badWord_spec hsv hd hsd hq1 hsw hq2 hovf heW hev ho1 hbad
+    have hbw := badWord_spec hnn hvf hsv (colArr_ok hd) hsd hq1 hsw hq2 hovf heW hbad
     have hW := (runScan_ok (op := .add) (fn := (· + ·)) (fun _ _ => rfl) (by decide) hruns hsu hz (kscanStream_ne (by decide) _ _ _) hr).2
-    have hF := Lang.sums_fold hruns (fun q => (Enc.raw .i64 n v)[q]?.getD 0) (fun q => (Enc.raw .i64 n Ws)[q]?.getD 0)
-      (fun q => (Enc.raw .i64 n bad')[q]?.getD 0) hW (fun t ht => (hbw t ht).2)
-    refine ⟨.inl rfl, fun t ht => ⟨(hbw t ht).1, fun w => ?_⟩⟩
+    have hF := Lang.sums_fold hruns (fun q => (Enc.raw .i64 n vf)[q]?.getD 0) (fun q => (Enc.raw .i64 n Ws)[q]?.getD 0)
+      (fun q => (Enc.raw .i64 n bad')[q]?.getD 0) hW (fun t ht => (hbw t ht).2.2)
+    refine ⟨.inl rfl, fun t ht => ⟨(hbw t ht).2.1, fun w => ?_⟩⟩
     have e := (colMap_raw (colArr_ok hWa)).2.2.2 t ht
     rw [colConst_raw hz, Array.getElem?_replicate, if_pos ht, Option.getD_some] at e
     simp only [Op.eval, Except.ok.injEq, UInt64.add_zero] at e
-    rw [Arr.get_i64, ← e]
-    exact hF t ht w
+    rw [Arr.get_i64, ← e, ← hF t ht w]
+    -- the null skipped (`catDen`) is the null read as `0` (`foldAdd_fill`), the column `vf` the run sums
+    have hL : ∀ L : List Nat, (∀ q ∈ L, q < n.toNat) →
+        (L.map fun q => QAtomicType.ofBits .i64 ((Enc.raw .i64 n v)[q]?.getD 0)).map
+          (fun x => if x = Alg.nul then 0 else x) = L.map fun q => ((Enc.raw .i64 n vf)[q]?.getD 0).toInt64 :=
+      fun L hL => by rw [List.map_map]; exact List.map_congr_left fun q hq => ((hbw q (hL q hq)).1).symm
+    show (∃ ys, Lang.catDen .i64 _ ys ∧ _) ↔ _
+    simp only [Lang.catDen_long, exists_eq_left]
+    refine (Lang.foldAdd_fill _ w).trans ?_
+    rw [hL _ (fun q hq => by simp at hq; omega)]
   case f32 =>
     simp only [Tab.sumTail, bind] at h
     rw [Except.bind_eq_ok'] at h; obtain ⟨z, hz, h⟩ := h

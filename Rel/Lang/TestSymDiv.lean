@@ -1,5 +1,7 @@
 module   public import Rel.Lang.Laws.Prog public meta import Rel.Lang.Laws.Prog public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! Symmetric division `R ÷ S`, the definition `R/S ∩ (S/R)°` (`Pre.symDiv`, `Tm.symDiv_den`): `x` to `y` when `R x`
     and `S y` are one image, within the universe of `N`. Expected rows worked by hand; the surface `÷` and the
     hand-written definition give them both. -/
@@ -13,8 +15,8 @@ abbrev N : Obj := Obj.long
 def N.U : N ⟶ N := range 0 3
 def R : N ⟶ N := {(0, 1), (0, 2), (1, 1)}
 def S : N ⟶ N := {(2, 1), (2, 2), (3, 1)}
-def byDef : N ⟶ N := R / S ⊓ (S / R)°
-def sd : N ⟶ N := symDiv R S
+def byDef : N ⟶ N := N.U ≫ (R / S ⊓ (S / R)°) ≫ N.U
+def sd : N ⟶ N := N.U ≫ symDiv R S ≫ N.U
 
 #rel_compile prog
 

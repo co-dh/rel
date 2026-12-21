@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameJoinCalc.Compile public meta import Rel.Programs.FrameJoinCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! One `#guard` per row of `Rel.Programs.FrameJoinCalc` that no theorem describes (`doc/rel-lean-subset.zh.typ` E4):
@@ -32,23 +34,23 @@ def sa : Obj.one ⟶ S := {((), S.a)}
 def sb : Obj.one ⟶ S := {((), S.b)}
 
 def j : Obj.long ⟶ Obj.long := J π₁ π₁ x y
-def sj : Obj.long ⟶ K × Obj.long := semiJoin (𝟙 : Obj.long ⟶ Obj.long) π₁ π₁ x y
-def anj : Obj.long ⟶ K × Obj.long := antiJoin (𝟙 : Obj.long ⟶ Obj.long) π₁ π₁ x y
+def sj : Obj.long ⟶ K × Obj.long := semiJoin π₁ π₁ x y
+def anj : Obj.long ⟶ K × Obj.long := antiJoin π₁ π₁ x y
 def ap : Obj.long ⟶ K × Obj.long := append (𝟙 : Obj.long ⟶ Obj.long) x y
 def ur : Obj.long ⟶ K × Obj.long := unionRows (𝟙 : Obj.long ⟶ Obj.long) x y
-def ix : Obj.long ⟶ K × Obj.long := intersect (𝟙 : Obj.long ⟶ Obj.long) x y2
-def df : Obj.long ⟶ K × Obj.long := difference (𝟙 : Obj.long ⟶ Obj.long) x y2
+def ix : Obj.long ⟶ K × Obj.long := intersect x y2
+def df : Obj.long ⟶ K × Obj.long := difference x y2
 def sd : Obj.long ⟶ K × Obj.long := symmetricDifference (𝟙 : Obj.long ⟶ Obj.long) x y2
 def me : Obj.long ⟶ S × Obj.long := melt (𝟙 : Obj.long ⟶ Obj.long) sa π₁ sb π₂ w
 def pl : Obj.long ⟶ K × (S × Obj.long) := pivotLong (𝟙 : Obj.long ⟶ Obj.long) π₁ sa (π₂ ≫ π₁) sb (π₂ ≫ π₂) t
-def ij : Obj.long ⟶ (K × Obj.long) × (K × Obj.long) := innerJoin (𝟙 : Obj.long ⟶ Obj.long) π₁ π₁ x y
+def ij : Obj.long ⟶ (K × Obj.long) × (K × Obj.long) := innerJoin π₁ π₁ x y
 -- `R × S` is `⟨π₁ ≫ R, π₂ ≫ S⟩`: the product spelling of the join gives `ij`'s rows
-def ijProd : Obj.long ⟶ (K × Obj.long) × (K × Obj.long) := asc (𝟙 : Obj.long ⟶ Obj.long) (ran ⟨𝟙, j⟩) ≫ (x × y)
+def ijProd : Obj.long ⟶ (K × Obj.long) × (K × Obj.long) := asc (ran ⟨𝟙, j⟩) ≫ (x × y)
 -- a pair of columns as the key: x's (k, v) against y3's (k, first value); x's rows 3 and 5 have no match
 def y3 : Obj.long ⟶ K × (Obj.long × Obj.long) := {(0, (K.A, (3, 11))), (1, (K.B, (5, 12))), (2, (K.A, (7, 13))), (3, (K.B, (1, 14)))}
 def ij2 : Obj.long ⟶ (K × Obj.long) × (K × (Obj.long × Obj.long)) :=
-  innerJoin (𝟙 : Obj.long ⟶ Obj.long) ⟨π₁, π₂⟩ ⟨π₁, π₂ ≫ π₁⟩ x y3
-def cj : Obj.long ⟶ Obj.long × Obj.long := crossJoin (𝟙 : Obj.long ⟶ Obj.long) (Row.dom x) (Row.dom y)
+  innerJoin ⟨π₁, π₂⟩ ⟨π₁, π₂ ≫ π₁⟩ x y3
+def cj : Obj.long ⟶ Obj.long × Obj.long := crossJoin (Row.dom x) (Row.dom y)
 
 #rel_compile prog
 

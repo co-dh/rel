@@ -42,20 +42,40 @@ def Rel.force {A B : Obj} : Rel A B → Known A B → Rel A B
   | .lazy f, K => (f K).force K
   | r, _ => r
 
-/-- `t`, computed in the order tried second after the first failed with `e`: its failure names both, since its
-    own message alone hides why the first order could not run (a bound it passed, `crossMax`). -/
-def retryE {α : Type} (e : String) (t : Except String α) : Except String α :=
-  t.mapError fun e' => s!"{e}; run the other operand first: {e'}"
+/-- The failures of two runs, one line each (a failing leaf with its own path to the program, `Tm.under`): `e`'s
+    lines, then those of `e'` not among them, so a message is linear in the failing leaves however often a retry reran
+    them. -/
+def errJoin (e e' : String) : String :=
+  let ls := e.splitOn "\n"
+  "\n".intercalate (ls ++ (e'.splitOn "\n").filter (!ls.contains ·))
 
-/-- `r` as `retryE` makes a table: run in the order tried second after the first failed with `e`. -/
-def Rel.retried {A B : Obj} (e : String) : Rel A B → Rel A B
-  | .tab t => .tab (retryE e t)
-  | .lazy f => .lazy fun K => (f K).retried e
+/-- `f` of two results, both computed: where both fail, both failures (`errJoin`), so one build names every
+    independent failing operand, not only the first. -/
+def both {α β γ : Type} (f : α → β → Except String γ) : Except String α → Except String β → Except String γ
+  | .ok a, .ok b => f a b
+  | .error e, .error e' => .error (errJoin e e')
+  | .error e, .ok _ | .ok _, .error e => .error e
+
+/-- `t`, computed in the order tried second after the first failed with `e`: its failure names `e`, since its own
+    message alone hides why the first order could not run (a bound it passed, `crossMax`). -/
+def retryE {α : Type} (e : String) (t : Except String α) : Except String α :=
+  t.mapError (errJoin e)
+
+/-- `r` with each message it fails with rewritten by `f`, what it computes unchanged: `retryE`'s message
+    (`errJoin`), or the path from a failing leaf up to the program (`Tm.code`). -/
+def Rel.mapErr {A B : Obj} (f : String → String) : Rel A B → Rel A B
+  | .tab t => .tab (t.mapError f)
+  | .lazy g => .lazy fun K => (g K).mapErr f
   | .bits g w o x ra y rc => .bits g w o x ra y rc
 
-/-- The message of the op that could not compute `r` closed; none where it computed. -/
+/-- The failures a program reports at most, one line each, then how many more: one build shows every independent
+    failure without a page per retry. -/
+def errMax : Nat := 20
+
+/-- The message of the op that could not compute `r` closed (at most `errMax` failures); none where it computed. -/
 def Rel.err {A B : Obj} (r : Rel A B) : Option String := match r.runE {} with
-  | .error e => some e
+  | .error e => some (let ls := e.splitOn "\n"
+      if ls.length ≤ errMax then e else "\n".intercalate (ls.take errMax) ++ s!"\nand {ls.length - errMax} more failures")
   | .ok _ => none
 
 end Rel

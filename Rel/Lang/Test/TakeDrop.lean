@@ -1,5 +1,7 @@
 module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! The prelude's list rows `take` `drop` `rtake` `rdrop` (q's `n#x` `n_x` `(-n)#x` `(-n)_x`): `split(n)` and

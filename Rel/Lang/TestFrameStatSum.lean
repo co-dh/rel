@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameStatCalc.Compile public meta import Rel.Programs.FrameStatCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc Rel.Programs.FrameStatCalc
@@ -27,7 +29,7 @@ def s4 : Obj.one ⟶ F := summarize (L (⊥ : Obj.long ⟶ F) ≫ ⦇{((), 0)}, 
 def s5 : Obj.one ⟶ F := summarize (L (v ≫ (Row.«$» : Obj.long ⟶ F)) ≫ ⦇{((), 0)}, plus⦈ʳ) v
 def cnt : Obj.one ⟶ F := count (𝟙 : Obj.long ⟶ Obj.long) f ≫ Row.«$»
 -- groups A (rows 0, 2) and B (row 1): 1.5 + 2 = 3.5, 0.25; per group prefix sums A 1.5, 3.5; B 0.25
-def ag : Obj.long ⟶ K × F := aggregate (𝟙 : Obj.long ⟶ Obj.long) π₁ (L (x ≫ π₂) ≫ ⦇{((), 0)}, plus⦈ʳ) x
+def ag : Obj.long ⟶ K × F := aggregate π₁ (L (x ≫ π₂) ≫ ⦇{((), 0)}, plus⦈ʳ) x
 def sb : Obj.long ⟶ F := sumsBy gk f
 
 #rel_compile prog
