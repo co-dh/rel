@@ -466,18 +466,105 @@ theorem fmapCols_spec {t u : QAtomicType} {o : Op} {n : USize} {x y : Arr t n} {
     rw [hX] at hX₁; cases hX₁; rw [hX'] at hX₂; cases hX₂; rw [hv] at hY'; cases hY'; rw [hW'] at hR; cases hR
     exact ⟨h1, rfl⟩
 
+/-- An ordered atom with no value step: its words widen by `Op.cast r .i64` alone, its orders are `iordAt`'s, its
+    value verbs the order's pick. -/
+theorem ord_widen {t r : QAtomicType} (hr : t.ordNum = some r) (hv : t ≠ .i64 ∧ t ≠ .f32 ∧ t ≠ .f64) :
+    widen t = [(.cast r .i64, 0)] ∧ Lang.leAt t = Lang.iordAt .le t ∧ Lang.ltAt t = Lang.iordAt .lt t ∧
+      ∀ k, Lang.stepAt t k = Lang.pickAt t k := by
+  obtain ⟨h1, h2, h3⟩ := hv
+  cases t <;> first | exact absurd rfl h1 | exact absurd rfl h2 | exact absurd rfl h3 |
+    (simp (config := { decide := true }) only [QAtomicType.ordNum, QAtomicType.numFmt?, QAtomicType.width, Option.isSome, reduceCtorEq, Option.some.injEq, ite_true, ite_false] at hr; subst hr; exact ⟨rfl, rfl, rfl, fun _ => rfl⟩) |
+    (simp (config := { decide := true }) [QAtomicType.ordNum, QAtomicType.numFmt?, QAtomicType.width] at hr)
+
+/-- `iordAt o t` on two words of `t` is `o` on their widened words (`castWord_ofBits`: any words holding the values). -/
+theorem iordAt_word {t r : QAtomicType} (hr : t.ordNum = some r) (o : Op) (X Y : UInt64) :
+    Lang.iordAt o t (QAtomicType.ofBits t X) (QAtomicType.ofBits t Y) ↔
+      o.eval (QAtomicType.castWord r .i64 X) (QAtomicType.castWord r .i64 Y) = .ok 1 :=
+  ⟨fun ⟨r', x, y, hr', hx, hy, h⟩ => by
+    rw [hr] at hr'; cases hr'; rwa [QAtomicType.castWord_ofBits hr hx, QAtomicType.castWord_ofBits hr hy] at h,
+   fun h => ⟨r, X, Y, hr, rfl, rfl, h⟩⟩
+
+/-- **`pickCols t k` computes `pickAt t k` row by row**: the flag is `ltAt` of the operands (`iordAt_word`), and
+`a + (b - a)·f` the word of the picked one. -/
+theorem pickCols_spec {t r : QAtomicType} {k : UInt8} {n : USize} {x y w : Arr t n} {keep : Enc}
+    (hr : t.ordNum = some r) (hv : t ≠ .i64 ∧ t ≠ .f32 ∧ t ≠ .f64) (hk : k = Ew.greater ∨ k = Ew.lesser)
+    (h : pickCols t k n x y = .ok (w, keep)) (i : Fin n.toNat) :
+    wd n keep i < 2 ∧ ∀ v, (wd n keep i ≠ 0 ∧ w.get i = v) ↔ Lang.pickAt t k (x.get i, y.get i) v := by
+  obtain ⟨hwi, hle, hlt, -⟩ := ord_widen hr hv
+  have hS : t.storeFmt?.isSome := by
+    cases t <;> simp (config := { decide := true }) [QAtomicType.ordNum, QAtomicType.storeFmt?] at hr ⊢ <;> subst hr <;> decide
+  obtain ⟨hg, -, hu⟩ := Tab.storeFmt_ne hS
+  simp only [pickCols, bind, Except.bind_eq_ok', pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
+  obtain ⟨f, hf, d, hd, m, hm, w', hw', kp, hkp, rfl, rfl⟩ := h
+  obtain ⟨x0, y0, v0, F, hx0, hy0, hv0, hF0, hFw⟩ := (colMap_chain hf).2.2.2 i i.2
+  rw [hwi] at hx0 hy0
+  simp only [chain, List.foldlM_cons, List.foldlM_nil, Op.eval, bind, Except.bind, pure, Except.pure,
+    Except.ok.injEq] at hx0 hy0 hF0 hv0
+  subst hx0 hy0 hF0 hv0
+  rw [if_neg (by decide)] at hFw
+  -- the picked operand: the answer's stored word is `a + (b - a)·f`, an operand's own word
+  have same : ∀ z : Arr t n, (raw .i64 n w'.enc)[i.1]?.getD 0 = (raw .i64 n z.enc)[i.1]?.getD 0 →
+      w'.get i = z.get i := by
+    intro z hz
+    obtain ⟨a1, h1, -, e1⟩ := Arr.get_raw_atom w' hg i
+    obtain ⟨a2, h2, -, e2⟩ := Arr.get_raw_atom z hg i
+    rw [h1, h2, Option.getD_some, Option.getD_some] at hz; subst hz; rw [e1, e2]
+  obtain ⟨-, -, -, hD⟩ := colMap_raw hd
+  obtain ⟨-, -, -, hM⟩ := colMap_raw hm
+  obtain ⟨-, hO⟩ := colMap_get (colArr_ok hw')
+  obtain ⟨o, ho, hoi⟩ := hO i i.2
+  have hDi := hD i i.2; have hMi := hM i i.2
+  obtain ⟨-, hK⟩ := colMap_get hkp
+  obtain ⟨q, hq, hqi⟩ := hK i i.2
+  simp only [Op.eval, Except.ok.injEq] at hDi hMi ho hq
+  rw [if_neg hu] at hoi
+  rw [hFw, Option.getD_some] at hMi hq
+  rw [hoi, Option.getD_some] at same
+  -- the flag is `ltAt` of the operands, its negation `leAt` (`iordAt_word` on the stored words)
+  have hxw := Arr.get_word x (by rw [hr]; rfl) i
+  have hyw := Arr.get_word y (by rw [hr]; rfl) i
+  have hLe : Lang.leAt t (x.get i) (y.get i) ↔ ¬ Op.i (r.castWord .i64 ((raw t n y.enc)[i.1]?.getD 0)) <
+      Op.i (r.castWord .i64 ((raw t n x.enc)[i.1]?.getD 0)) := by
+    rw [hle, hxw, hyw, iordAt_word hr]; simp [Op.eval, Op.w]
+  have hLt : Lang.ltAt t (y.get i) (x.get i) ↔ Op.i (r.castWord .i64 ((raw t n y.enc)[i.1]?.getD 0)) <
+      Op.i (r.castWord .i64 ((raw t n x.enc)[i.1]?.getD 0)) := by
+    rw [hlt, hxw, hyw, iordAt_word hr]; simp [Op.eval, Op.w]
+  simp only [← hLt, beq_self_eq_true] at hMi hq
+  refine ⟨by rw [wd, hqi, ← hq]; decide, fun v => ?_⟩
+  rw [wd, hqi, ← hq, show Op.w true % 2 = 1 from rfl]
+  have pick : ∀ (a b : UInt64) (c : Prop) [Decidable c], (b - a) * Op.w (decide c) + a = if c then b else a := by
+    intro a b c _; by_cases h : c <;> simp [h, Op.w]
+  rw [← hDi] at hMi; rw [← hMi, pick] at ho
+  unfold Lang.pickAt
+  rw [hLe.trans (not_congr hLt).symm]
+  clear hD hM hO hK hDi hMi hqi hq hFw hLe hle hlt hxw hyw pick hwi
+  have hgl : Ew.lesser ≠ Ew.greater := by decide
+  rcases hk with rfl | rfl <;> split_ifs at ho <;> rw [same _ ho.symm] <;>
+    simp only [hgl, hgl.symm, beq_self_eq_true, Option.getD_some, ite_true, ite_false, true_or, or_true, true_and,
+      not_true_eq_false, not_false_eq_true, false_and, and_false, or_false, false_or, ne_eq] at * <;>
+    exact ⟨fun ⟨_, h⟩ => by subst h; tauto, fun h => ⟨by decide, by rcases h with ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> tauto⟩⟩
+
 /-- **`stepColsAt t k` computes `stepAt t k` row by row**, at every atom: `stepCols_spec` at `i64`, `fstepCols_spec` at
-a float atom, and no answer at any other (`stepColsAt` refuses it). -/
+a float atom, `pickCols_spec` for `max` `min` at any other ordered atom, and no answer at any other (`stepColsAt`
+refuses it). -/
 theorem stepColsAt_spec {t : QAtomicType} {k : UInt8} {n : USize} {x y w : Arr t n} {keep : Enc}
     (h : stepColsAt t k n x y = .ok (w, keep)) (i : Fin n.toNat) :
     wd n keep i < 2 ∧ ∀ v, (wd n keep i ≠ 0 ∧ w.get i = v) ↔ Lang.stepAt t k (x.get i, y.get i) v := by
   cases t <;> simp only [stepColsAt, throw, throwThe, MonadExceptOf.throw, reduceCtorEq] at h
-  · obtain ⟨h2, hv⟩ := stepCols_spec h i.1 i.2
-    refine ⟨h2, fun v => ?_⟩
-    rw [Arr.get_i64, Arr.get_i64, Arr.get_i64]
-    exact (and_congr Iff.rfl eq_comm).trans (hv v)
-  all_goals first | cases h | (obtain ⟨h2, hv⟩ := fstepCols_spec (by decide) h i
-                               exact ⟨h2, fun v => (hv v).trans (Lang.fstepDen_iff _ k (x.get i, y.get i) v).symm⟩)
+  all_goals first
+    | (obtain ⟨h2, hv⟩ := stepCols_spec h i.1 i.2
+       refine ⟨h2, fun v => ?_⟩
+       rw [Arr.get_i64, Arr.get_i64, Arr.get_i64]
+       exact (and_congr Iff.rfl eq_comm).trans (hv v))
+    | (obtain ⟨h2, hv⟩ := fstepCols_spec (by decide) h i
+       exact ⟨h2, fun v => (hv v).trans (Lang.fstepDen_iff _ k (x.get i, y.get i) v).symm⟩)
+    | (split at h
+       · rename_i hc
+         simp only [Bool.and_eq_true, Option.isSome_iff_exists, Bool.or_eq_true, beq_iff_eq] at hc
+         obtain ⟨⟨r, hr⟩, hk⟩ := hc
+         rw [(ord_widen hr ⟨by decide, by decide, by decide⟩).2.2.2 k]
+         exact pickCols_spec hr ⟨by decide, by decide, by decide⟩ hk h i
+       · cases h)
 
 /-! ### The unchecked path: operand bounds no row of `+ - *` can leave `i64` from -/
 

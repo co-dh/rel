@@ -107,13 +107,23 @@ def fmapCols (t u : QAtomicType) (o : Op) (n : USize) (x y : Arr t n) : Except S
   let w ← colArr o n x.enc y.enc u t (widen t) [(.ofF64 u, 0)] (hF := Or.inr (nulFree₂ x.plain y.plain))
   pure (w, ← nanFlag n w.enc)
 
-/-- The value verb `k` at the atom `t`: `stepCols` at `i64`, `fstepCols` at a float atom, the error naming any other
-    (`stepAt` has no row there). -/
+/-- **`max` `min` at an ordered atom `t`** on the `n` operand rows `x`, `y` (`pickAt`): the flag `f` of `x > y` on the
+    words widened by their value (`widen t`, `iordAt`), then the picked operand's own stored word `a + (b - a)·f`, so no
+    value is re-encoded (the widened word of `t`'s null is `2^63`, no word of `t`); every row kept. -/
+def pickCols (t : QAtomicType) (k : UInt8) (n : USize) (x y : Arr t n) : Except String (Arr t n × Enc) := do
+  let f ← colMap .gt n x.enc y.enc .i64 t (widen t)
+  let a := if k == Ew.greater then y.enc else x.enc
+  let b := if k == Ew.greater then x.enc else y.enc
+  pure (← colArr .add n (← colMap .mul n (← colMap .sub n b a) f) a t, ← colMap .eq n f f .u1)
+
+/-- The value verb `k` at the atom `t`: `stepCols` at `i64`, `fstepCols` at a float atom, `pickCols` for `max` `min`
+    at any other atom with an order, the error naming any other (`stepAt` has no row there). -/
 def stepColsAt : (t : QAtomicType) → UInt8 → (n : USize) → Arr t n → Arr t n → Except String (Arr t n × Enc)
   | .i64, k, n, a, b => stepCols k n a b
   | .f32, k, n, a, b => fstepCols .f32 k n a b
   | .f64, k, n, a, b => fstepCols .f64 k n a b
-  | t, _, _, _, _ => throw s!"arith on objects of {repr t}: no value verb"
+  | t, k, n, a, b => if t.ordNum.isSome && (k == Ew.greater || k == Ew.lesser) then pickCols t k n a b
+    else throw s!"arith on objects of {repr t}: no value verb"
 
 namespace Tab
 variable {K : Obj}
