@@ -563,6 +563,11 @@ def cmpRow (s : String) : Prim :=
 def castRow : Prim :=
   { sym := "$", sig := ([], .var {} "N", .var {} "F"), written := false,
     aop := .error "AOP declares no change of a number's representation" }
+/-- `ymd`: a text `[C]` to the day it spells (`Db.Csv.ymd`: `yyyy.mm.dd` or `yyyy-mm-dd`) at a date object `D`; no row
+    where it spells none (`Tab.ymd`). Named so that its law (`Prim.den_ymdRow_on`) reads it. -/
+def ymdRow : Prim :=
+  { sym := "ymd", num := [("C", [.char]), ("D", [.date])], sig := ([], .list (.var {} "C"), .var {} "D"),
+    aop := .error "AOP declares no reading of a text as a day" }
 /-- `sums(x)`: q's `sums` per key, `x : κ×ν ⟶ γ`, the key the source's first component; the fused form of
     `agg(dom(x) (𝟙 × ≥) dom(x), F(x) ⦇[0, plus]⦈)` (`rowDens`). Not `mono`: a larger `x` changes the sums. Its
     definition is, as `asc`'s, no text `build` runs. The positions `P` and the values `V` are two objects: only
@@ -649,11 +654,7 @@ def prims : List Prim :=
    ascRow, iascRow, distinctRow, lastByRow, sumByRow, groupsRow,
    sumsRow,
    flatRow,
-   castRow,
-   -- `ymd`: a text `[C]` to the day it spells (`Db.Csv.ymd`: `yyyy.mm.dd` or `yyyy-mm-dd`) at a date object `D`;
-   -- no row where it spells none (`Tab.ymd`)
-   { sym := "ymd", num := [("C", [.char]), ("D", [.date])], sig := ([], .list (.var {} "C"), .var {} "D"),
-     aop := .error "AOP declares no reading of a text as a day" },
+   castRow, ymdRow,
    foldIRow, starRow, domRow, pullRow, ranRow, nilRow, estRow, frontRow, elemsRow,
    toListRow, toNonEmptyRow, bagifyRow, alphaNonEmpty, alphaNonEmptyConv] ++
   -- `sqrt`, `neg`, …, `xexp`: each a relation `F ⟶ D` (`F×F ⟶ D` where its `Op` reads two operands) from a float

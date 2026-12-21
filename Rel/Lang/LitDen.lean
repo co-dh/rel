@@ -39,6 +39,18 @@ theorem atom_rowsOf {t : QAtomicType} {N : Nat} {ws : List Nat} {hw : t.width.is
   rw [Vals.row_atom, (Gen.atom_get (by rw [hn]; exact h) hg i).1]
   simp
 
+/-- A run of consecutive words past one chunk (`Expand.atomE`'s `Gen.range` node): its rows are `lo + i` at `t`. -/
+theorem range_rowsOf {t : QAtomicType} {N : Nat} {lo : UInt64} {hw : t.width.isSome = true}
+    (hN : N < 4294967296) (hg : t ≠ .general)
+    (h : t = .u1 → ∀ i (h : i < ((Array.range N).map fun k => lo + k.toUInt64).size),
+      ((Array.range N).map fun k => lo + k.toUInt64)[i] < 2) :
+    RowsOf (o := false) (A := .atom t) (Gen.range t (USize.ofNat N) lo hw).1
+      ((List.range N).map fun i => t.ofBits (lo + i.toUInt64)) := by
+  have hn : (USize.ofNat N).toNat = N := USize.toNat_ofNat_of_lt_32 hN
+  refine ⟨by simp [hn], fun i => ?_⟩
+  rw [Vals.row_atom, Gen.range_get (by rw [hn]; exact h) hg i]
+  simp
+
 theorem oneV_rowsOf {o : Bool} {N : Nat} (hN : N < 4294967296) :
     RowsOf (A := .one) (Gen.oneV o (USize.ofNat N)).1 (List.replicate N ()) :=
   ⟨by simp [USize.toNat_ofNat_of_lt_32 hN], fun _ => rfl⟩
@@ -264,13 +276,17 @@ meta partial def decideArgs (f : Lean.Expr) : MetaM Lean.Expr := do
   | _ => return f
 
 open Lean Meta in
-/-- A proof of `RowsOf c xs` for a rebuilt literal column `c` (`Gen.atom`, `oneV`, `pairV`, `arrV`); none for any other. -/
+/-- A proof of `RowsOf c xs` for a rebuilt literal column `c` (`Gen.atom`, `Gen.range`, `oneV`, `pairV`, `arrV`); none
+    for any other. -/
 meta partial def rowsOf (c : Lean.Expr) : MetaM (Option Lean.Expr) := do
   let n? (n : Lean.Expr) := match n with | .app (.const ``USize.ofNat _) k => some k | _ => none
   match c.getAppFn.constName?, c.getAppArgs with
   | some ``Gen.atom, #[t, n, l, hw] =>
     let some N := n? n | return none
     some <$> decideArgs (mkApp4 (mkConst ``atom_rowsOf) t N l hw)
+  | some ``Gen.range, #[t, n, lo, hw] =>
+    let some N := n? n | return none
+    some <$> decideArgs (mkApp4 (mkConst ``range_rowsOf) t N lo hw)
   | some ``Gen.oneV, #[o, n] =>
     let some N := n? n | return none
     some <$> decideArgs (mkApp2 (mkConst ``oneV_rowsOf) o N)
