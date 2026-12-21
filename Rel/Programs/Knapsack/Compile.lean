@@ -5,7 +5,6 @@ public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.RelC
 namespace Rel.Programs.knapsack
 open Rel Rel.Prog Rel.Prelude
 
--- the den simp set closes neither the sum, the list append nor the loop these rows unfold to
 #rel_compile prog from Rel.Programs.Knapsack
 
 -- (8.4.1a) step 1, cata-fusion on the invariant packings: `Rel.Programs.Aop.knapSpec` (A8_4_Knapsack.lean)

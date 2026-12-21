@@ -126,7 +126,6 @@ def yDomino : Obj.long ⟶ Obj.one + Cnt := y ≫ domino
 def ySpec : Obj.long ⟶ Obj.one + Cnt := y ≫ spec
 def ySafe : Obj.long ⟶ Dom.L := y ≫ safe
 
--- the den simp set closes neither the sum, the folds nor the set rows these rows unfold to
 #rel_compile prog
 
 -- f[2 1 2 4 2 2;5 2 6 2 3 2]=2, f[3 5 1 2 3;3 6 3 3 4]=-1, f[1 1;1 1]=0, on the specification and the program

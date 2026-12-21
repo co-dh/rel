@@ -63,7 +63,6 @@ def chosen : K ⟶ Job.L × Job := X ≫ pick
     `[0]` -/
 def schedCost : K ⟶ Num := ({(K.a, [0, 1, 2]), (K.b, [0])} : K ⟶ Job.L) ≫ cost
 
--- the den simp set closes neither the sums, the list append nor the folds these rows unfold to
 #rel_compile prog
 
 #guard prog.pens.map Tab.toList == .ok [(K.a, (0, 3)), (K.a, (1, 2)), (K.a, (2, 0)), (K.b, (0, -1))]

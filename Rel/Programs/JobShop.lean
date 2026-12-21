@@ -48,7 +48,6 @@ def jobs : Obj.one ⟶ Job.L := Λ ⊤ ≫ elems
 def sched : Obj.one ⟶ (Job × N).L := jobs ≫ ⦇nil, step⦈
 def s : Job ⟶ N := π₁° ≫ ran (sched ≫ ∋) ≫ π₂
 
--- the den simp set closes no `est`, `nil`, `plus` or literal bounded by `≤`: these run unproved
 #rel_compile prog
 
 -- the schedule AIMA gives: entire, simple, and no two assignments conflict

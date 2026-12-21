@@ -5,7 +5,6 @@ public import Rel.Programs.CSP
 namespace Rel.Programs.csp
 open Rel Rel.Prog Rel.Prelude
 
--- AC-3's `ν` body runs; the den simp set does not close it yet (an `SDiff` is left over)
 #rel_compile prog from Rel.Programs.CSP
 
 

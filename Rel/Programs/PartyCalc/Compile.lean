@@ -5,7 +5,6 @@ public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.RelC
 namespace Rel.Programs.companyParty
 open Rel Rel.Prog Rel.Prelude
 
--- the den simp set closes neither the sums, the flattens nor est these rows unfold to
 #rel_compile prog from Rel.Programs.PartyCalc
 
 #guard (prog.partySetL.map Tab.toList).toOption.isSome && prog.partySetL.map Tab.toList == prog.partySetR.map Tab.toList

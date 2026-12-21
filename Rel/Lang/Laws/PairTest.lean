@@ -189,7 +189,7 @@ theorem Tm.divTest_back (c : Tm (.prod A C) (.prod A C)) (s : Tm B C) (hc : c.de
 /-- `τ(R\S) = 𝟙 − dom(⟨π₁v, π₂⟩(𝟙 − τ(S)))`, `v` the converse of `R` run on demand, reads back as `v° \ S`. -/
 theorem Tm.ldivTest_back (v : Tm B A) (c : Tm (.prod A C) (.prod A C)) (hc : c.den ρ ≤ 𝟙 _) :
     (graph Prod.fst)° ≫ (Tm.diff .id (.dom (.comp (.pair (.comp .outl v) .outr) (.diff .id c)))).den ρ ≫
-      graph Prod.snd = Core.Rel.ldiv (v.den ρ)° ((graph Prod.fst)° ≫ c.den ρ ≫ graph Prod.snd) := by
+      graph Prod.snd = (v.den ρ)° \ ((graph Prod.fst)° ≫ c.den ρ ≫ graph Prod.snd) := by
   funext b z; apply propext
   rw [back_iff (by simp only [Tm.den]; exact sdiff_le), Core.Rel.ldiv_apply]
   simp only [Tm.dom_den, Tm.den, Relation.Comp, rpair, graph, flip, Function.flip_def,

@@ -1499,46 +1499,6 @@ meta def reifyOne (n : Name) (ps : Parts) (srcs : IO.Ref (NameMap Src)) (objs : 
   unless (← getEnv).contains (d ++ `den) do addDen d src
   srcs.modify (·.insert d src)
 
-/-- Measurement (`REL_PLAN_DIFF=1`, temporary): each reified definition's `(n.d.s).plan` against the body
-    `build` gave it (a statement's term, or a `Once` at its placeholders), the first differing node appended to
-    /data/tmp/densteps/plan-diff.log. -/
-meta def planDiff (n : Name) : MetaM Unit := do
-  let env ← getEnv
-  let reg := Expand.relRegistry.getState env
-  let ctors := (← getConstInfoInduct ``Tm).ctors
-  let some path ← IO.getEnv "REL_PLAN_DIFF" | return
-  let h ← IO.FS.Handle.mk path .append
-  let .ok r ← Expand.reread n (check := false) | h.putStrLn s!"{n}: reread failed"
-  let (ds, _) := r
-  let one (c : Name) (args : List Lean.Expr) (w : Res) : MetaM Unit := do
-    let s := c ++ `s
-    unless env.contains s do h.putStrLn s!"{n} {c}: no s"; return
-    let ar ← forallTelescope (← getConstInfo s).type fun xs _ => pure xs.size
-    let sv := mkAppN (mkConst s) (args.take ar).toArray
-    let (``Tm, #[A, B]) := (← whnfR (← inferType sv)).getAppFnArgs | h.putStrLn s!"{n} {c}: generic, args {args.length}"; return
-    let o' := mkConst ``Obj
-    let e := mkApp4 (mkConst ``Sigma.mk [0, 0]) o' (Expand.sigM ``Tm) A (mkApp4 (mkConst ``Sigma.mk [0, 0]) o'
-      (.lam `B o' (mkApp2 (mkConst ``Tm) A (.bvar 0)) .default) B sv)
-    let v ← try (unsafe evalExpr Res (mkConst ``Res) e) catch ex => do
-      h.putStrLn s!"{n} {c}: eval {← ex.toMessageData.toString}"; return
-    let v : Res := ⟨v.1, v.2.1, Tm.plan v.2.2⟩
-    let nm (i : Nat) := (ctors.getD i .anonymous).lastComponentAsString
-    -- each term to depth 6 as its constructors (a row by its symbol, a call by its constant)
-    let rec sh : Nat → Res → String
-      | 0, _ => "…"
-      | d + 1, ⟨_, _, t⟩ =>
-        let hd := match t with | .prim r => s!"prim {r.sym}" | .call _ c _ _ _ => s!"call {c}" | .var k => s!"var {k}" | t => nm t.ctorIdx
-        if t.inner.isEmpty then hd else s!"({hd} {" ".intercalate (t.inner.map (sh d))})"
-    let line := match Expand.Tm.diffAt id (fun i => toString (ctors.getD i .anonymous)) [] w v with
-      | .ok none => "same"
-      | .ok (some d) => s!"DIFF {d}\n  build {sh 6 w}\n  plan  {sh 6 v}"
-      | .error e => s!"ERR {e}"
-    h.putStrLn s!"{n} {c}: {line}"
-  for (x, w) in ds do one (Parse.constOf n x) [] w
-  for (_, o) in reg.calls do
-    unless n.isPrefixOf o.const do continue
-    one o.const (o.ph.map fun a => Expand.oE (.atom a)) o.res
-
 end Reify
 
 /-- `#rel_compile n`: the program `n` of this `rel_module`'s declarations before it, run as `rel_program n` runs, in the
@@ -1619,7 +1579,6 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
         logErrorAt (← declRef c) m!"#rel_compile: no `{c}.den`: {ex.toMessageData}"
         note "gap" c ex.toMessageData
     for c in keep do if (← getEnv).contains (c ++ `den) then note "den" c m!""
-    if (← IO.getEnv "REL_PLAN_DIFF").isSome then liftTermElabM (Reify.planDiff ((← getCurrNamespace) ++ stx[1].getId))
     return true
   let s ← get
   if ← try compile own catch _ => pure false then return

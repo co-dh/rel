@@ -47,7 +47,6 @@ def es : Obj.one ⟶ N.L := e ≫ sort' D
 def graphSort : Obj.one ⟶ N.L × N.L := (x ⊔ y ⊔ z ⊔ e) ≫ perm ≫ ⟨𝟙, sort' D⟩
 def graphSpec : Obj.one ⟶ N.L × N.L := (x ⊔ y ⊔ z ⊔ e) ≫ perm ≫ ⟨𝟙, perm ≫ pairwise (leq 𝟙)⟩
 
--- the den simp set closes neither the list append nor the left division these rows unfold to
 #rel_compile prog
 
 #guard prog.xs.map Tab.toList == .ok [((), [1, 2, 3])]

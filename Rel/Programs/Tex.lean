@@ -138,7 +138,6 @@ def exT : K ⟶ Obj.one + (Num × Ix) := X ≫ interval ≫ T
 /-- tex-run: the pair the program stops at, `(−1000, 1000)` for `8192` after the digits 1, 2, 5 -/
 def final : K ⟶ Num × Num := X ≫ ⟨⟨start, ⊤ ≫ (nil : Obj.one ⟶ Num.L)⟩, ⊤ ≫ fuel⟩ ≫ loop step ≫ π₁
 
--- the den simp set closes neither the list append nor the prefix and est these rows unfold to
 #rel_compile prog
 
 -- tex-defn: val [1,2,5] = 125/1000, val [] = 0/1; interval 8192 = (16383/w, 16385/w)

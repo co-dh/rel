@@ -24,7 +24,6 @@ def sqc : D ⟶ D := sq°
 def s : V ⟶ D := V.U ≫ ⊤ ≫ D.U
 def z : V ⟶ D := Core.Rel.nu fun Z => s ⊓ A \ (Z ≫ sq) ⊓ Ac \ (Z ≫ sqc)
 
--- the den simp set does not close the left division (`A \ (Z ≫ sq)`, as SudokuAC's `s₀`): `z` runs, its soundness unproved
 #rel_compile prog
 
 #guard match prog.z with

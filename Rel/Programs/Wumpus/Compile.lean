@@ -5,7 +5,6 @@ public import Rel.Programs.Wumpus
 namespace Rel.Programs.wumpus
 open Rel Rel.Prog Rel.Prelude
 
--- the den simp set closes no left division, no `ran` of a meet and no literal bounded by `≤`: these run unproved
 #guard_msgs in
 #rel_compile prog from Rel.Programs.Wumpus
 

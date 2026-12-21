@@ -6,8 +6,6 @@ public import Rel.Programs.CSP.Compile public meta import Rel.Lang.RelCompile pu
 namespace Rel.Programs.sudokuac
 open Rel Rel.Prog Rel.Prelude Rel.Programs.csp
 
--- the den simp set closes no literal this large (`unit`, `sol`, `peer`), nor the left division (`s₀`) or AC-3's `ν`
--- body (`s`): all run, their soundness unproved
 #rel_compile prog from Rel.Programs.SudokuAC
 
 -- the givens survive, and AC-3 alone solves this puzzle
