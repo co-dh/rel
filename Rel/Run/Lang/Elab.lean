@@ -1155,7 +1155,13 @@ partial def pfOfExp (env : Env) (what : String) (xs : List String) (vs : List (S
     let ⟨_, f⟩ ← pfOfExp env what xs vs a; let ⟨_, g⟩ ← pfOfExp env what xs vs b; pure ⟨_, .sum f g rfl⟩
   | o => match o.open xs vs with
     | (p, x) :: _ => throw ⟨p, s!"{what}: the position {x} is under {match o with | .list _ => "[ ]" | _ => "an object application"}, a composite with the list functor T, which is no PF node; the position must be bare"⟩
-    | [] => do pure ⟨_, .const (← oty env vs o)⟩
+    -- the unit is `PF.one`, as Lean's `1 + X` (`.sum .one (.X 0)`, `pfExp`) writes it, never a constant `Obj.one`
+    | [] => do
+      let a ← oty env vs o
+      let objs := (← get).objs
+      let one : Bool := match a with
+        | .base n => ((objs.lookup n).orElse fun _ => env.obj? n).any (·.obj matches .one) | _ => false
+      pure (if one then ⟨_, .one⟩ else ⟨_, .const a⟩)
 
 /-- The words of the elements of the finite object `o` (an object variable's, the call's, at this use): `o` resolved
     and solved to a declared base object, its `ObjInfo.words`. -/
