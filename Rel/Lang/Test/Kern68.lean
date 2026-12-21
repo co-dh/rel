@@ -1,5 +1,8 @@
 module   public import Rel.Programs.Prelude.Lean public meta import Rel.Programs.Prelude.Lean public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
+
 /-! The kernel path, steps T6, T8: `kernT68` uses `inl inr [R,S]` and the folds `⦇e,S⦈`, `⦇e,S⦈ʳ` (on atom, tuple
     and array carriers, a nondeterministic step, a step with no row, an empty demand), and a fold given a family
     (`pF`, the fibres of `p` by `fam`/`fib`), and the rows `prefix`, `suffix` (`pr`, `su`). `x` holds an empty cell and
@@ -49,8 +52,8 @@ def ir2 : N ⟶ N := ir ≫ [⊥, 𝟙]
 def sm1 : N ⟶ N := sm ≫ [𝟙, ⊥]
 def sm2 : N ⟶ N := sm ≫ [⊥, 𝟙]
 -- the rows worked by hand from each definition's relations, not read from a run: left summands by `r°`, right ones by
--- `s` (`j1`); the sum `3+1+2 = 6` is not in `N = 0…5`, so `1` has no row (`f1`); each step keeps the accumulator or
--- takes the element (`f2`, `f3`); every subsequence (`f4`); the reverse (`f5`); (sum, length), `1`'s sum 6 not in `N`
+-- `s` (`j1`); the sum `3+1+2 = 6` (`plus` at `long`, which `N.U` does not cut, so `f1E` `f7E` are at `long`) (`f1`); each step keeps the accumulator or
+-- takes the element (`f2`, `f3`); every subsequence (`f4`); the reverse (`f5`); (sum, length), `1`'s `(6, 3)`
 -- (`f7`); `p(R)` is the identity on `{0} ∪ R({1,2,3})`, the elements of `x` being `1 2 3` (`pF`)
 def rE : N ⟶ N := {(1, 2), (2, 3), (3, 3)}
 def sE : N ⟶ N := {(2, 1), (3, 4), (3, 3)}
@@ -64,13 +67,13 @@ def sm2E : N ⟶ N := {(2, 1), (3, 4), (3, 3)}
 def j1E : N ⟶ N := {(1, 1), (2, 2), (2, 3), (3, 2), (3, 3), (3, 4)}
 def j2E : N ⟶ N × N := {(1, (3, 4)), (2, (5, 5)), (2, (1, 1)), (3, (5, 5)), (3, (4, 4)), (3, (3, 3))}
 def j3E : N ⟶ N := {(2, 1), (3, 4), (3, 3)}
-def f1E : N ⟶ N := {(2, 0), (3, 3), (4, 3), (5, 4)}
+def f1E : N ⟶ Obj.long := {(1, 6), (2, 0), (3, 3), (4, 3), (5, 4)}
 def f2E : N ⟶ N := {(1, 0), (1, 1), (1, 2), (1, 3), (2, 0), (3, 0), (3, 1), (3, 2), (4, 0), (4, 1), (4, 2), (5, 0), (5, 2)}
 def f3E : N ⟶ N := {(1, 0), (1, 1), (1, 2), (1, 3), (2, 0), (3, 0), (3, 1), (3, 2), (4, 0), (4, 1), (4, 2), (5, 0), (5, 2)}
 def f4E : N ⟶ N.L := {(1, []), (1, [3]), (1, [1]), (1, [2]), (1, [3, 1]), (1, [3, 2]), (1, [1, 2]), (1, [3, 1, 2]), (2, []), (3, []), (3, [1]), (3, [2]), (3, [1, 2]), (4, []), (4, [1]), (4, [2]), (4, [1, 2]), (5, []), (5, [2]), (5, [2, 2])}
 def f5E : N ⟶ N.L := {(1, [2, 1, 3]), (2, []), (3, [2, 1]), (4, [2, 1]), (5, [2, 2])}
 def f6E : N ⟶ N.L := {(1, [3, 1, 2]), (2, []), (3, [1, 2]), (4, [1, 2]), (5, [2, 2])}
-def f7E : N ⟶ N × N := {(2, (0, 0)), (3, (3, 2)), (4, (3, 2)), (5, (4, 2))}
+def f7E : N ⟶ Obj.long × Obj.long := {(1, (6, 3)), (2, (0, 0)), (3, (3, 2)), (4, (3, 2)), (5, (4, 2))}
 def f8E : N ⟶ N := {(2, 0)}
 def FmE : K ⟶ N × N := {(0, (1, 2)), (0, (2, 3)), (1, (3, 3)), (2, (1, 1))}
 def pFE : K ⟶ N × N := {(0, (0, 0)), (0, (2, 2)), (0, (3, 3)), (1, (0, 0)), (1, (3, 3)), (2, (0, 0)), (2, (1, 1))}
@@ -113,5 +116,6 @@ def suE : N ⟶ N.L := {(1, [3, 1, 2]), (1, [1, 2]), (1, [2]), (1, []), (2, []),
 #guard [prog.j1, prog.j3, prog.f1, prog.f2, prog.f3, prog.f8].all fun d => (d.map (·.n.toNat != 0)).toOption == some true
 #guard [prog.j2, prog.f7, prog.pF].all fun d => (d.map (·.n.toNat != 0)).toOption == some true
 #guard [prog.f4, prog.f5, prog.f6, prog.pr, prog.su].all fun d => (d.map (·.n.toNat != 0)).toOption == some true
+
 
 end Rel.Lang.Test.kernT68

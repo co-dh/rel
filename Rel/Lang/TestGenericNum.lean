@@ -1,5 +1,8 @@
 module public import Rel.Programs.FrameCalc.Compile public meta import Rel.Programs.FrameCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
+
 rel_module
 
 /-! Number verbs and `$` at an object variable of a generic definition (§e): each use instantiates the variable, and
@@ -117,13 +120,13 @@ error: #rel_compile: `Rel.Lang.TestGenericNum.avgK`: `avg` at this call, where H
 -- by hand: (1+2+3+4)/4 = 2.5, 5/1 = 5
 #guard (prog.m.map (·.toList.isPerm [(0, 2.5), (1, 5.0)])).toOption == some true
 #guard (prog.g.map (·.toList.isPerm [(0, 2.5), (1, 5.0)])).toOption == some true
--- by hand: 1.5+2.5 = 4, 4/2 = 2; 1+2+3 = 6, 5−7 = −2; at P = 0…5, 1+2 = 3 and 4+3 = 7 ∉ P, so row 1 has no sum
+-- by hand: 1.5+2.5 = 4, 4/2 = 2; 1+2+3 = 6, 5−7 = −2; 1+2 = 3, 4+3 = 7 (`sum` at `long`: `P.U` cuts no step)
 #guard (prog.sTx.map (·.toList.isPerm [(0, 4.0), (1, 0.25)])).toOption == some true
 #guard (prog.sNx.map (·.toList.isPerm [(0, 4.0), (1, 0.25)])).toOption == some true
 #guard (prog.aSx.map (·.toList.isPerm [(0, 2.0), (1, 0.25)])).toOption == some true
 #guard (prog.sTy.map (·.toList.isPerm [(0, 6), (1, -2)])).toOption == some true
 #guard (prog.sNy.map (·.toList.isPerm [(0, 6), (1, -2)])).toOption == some true
-#guard (prog.sNz.map Tab.toList).toOption == some [(0, 3)]
+#guard (prog.sNz.map Tab.toList).toOption == some [(0, 3), (1, 7)]
 -- by hand: 1.5 + 0.5 = 2, 2.25 + 0.5 = 2.75, both exact in f32
 #guard (prog.incX.map Tab.toList).toOption == some [((), 2.0)]
 #guard (prog.incY.map Tab.toList).toOption == some [((), 2.75)]
@@ -140,5 +143,6 @@ Hint: Type class instance resolution failures can be inspected with the `set_opt
 -/
 #guard_msgs in
 example : Obj.one ⟶ N := inc k
+
 
 end Rel.Lang.TestGenericNum
