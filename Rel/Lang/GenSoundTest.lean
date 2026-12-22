@@ -20,30 +20,36 @@ run_cmd do
     ({reg.again.size} registrations after the first), each the same definition as its first"
   -- every definition: each program's, and each one elaborated once, by its constant: the registry's (which the
   -- re-read finds, so builds no other) and any the re-read builds
-  let mut defs : List (String × Res) := []
+  -- each with the call table it reads its calls in (`Tm.hasCode`): its program's; a registered definition no program
+  -- re-read reads every program's, each key the one body `call?` checked
+  let mut defs : List (String × Res × Defs) := []
+  let mut all : Defs := []
   for (n, _, _) in reg.progs do
     match ← liftTermElabM (reread n) with
     | .error e => throwError "GenSoundTest: re-reading {n}: {e}"
-    | .ok (ds, _, _, _, _, fs, _) =>
-      defs := defs ++ ds.map (fun (x, r) => (s!"{n}.{x}", r)) ++ fs.map fun o => (toString o.const, o.res)
+    | .ok r =>
+      -- a program run on the plan is counted as it ran: its read's terms planned, calls by key (`Reify.planRun`)
+      let (ds, _, _, _, _, fs, _, _, _, _, D) ← liftTermElabM (Compile.Reify.planAsRan n r)
+      all := all ++ D
+      defs := defs ++ ds.map (fun (x, r) => (s!"{n}.{x}", r, D)) ++ fs.map fun o => (toString o.const, o.res, D)
   for c in (reg.calls.map (·.2.const)).eraseDups do
     if let some (_, o) := reg.calls.find? (·.2.const == c) then
-      unless defs.any (·.1 == toString c) do defs := defs ++ [(toString c, o.res)]
+      unless defs.any (·.1 == toString c) do defs := defs ++ [(toString c, o.res, all)]
   let mut ok : List String := []
   let mut noCode : List String := []
   let mut nonmono : List String := []
-  -- the counted terms' largest `Tm.size`, every call's body unfolded in it
+  -- the counted terms' largest `Tm.size`, a call one node (its body is its table entry)
   let mut big := 0
-  for (x, ⟨_, _, t⟩) in defs do
+  for (x, ⟨_, _, t⟩, D) in defs do
     -- an error table represents every meaning, and `monoOK` false makes `GenHyp` false (`Tm.monoOK_iff`):
     -- in either case `gen_sound` says nothing about a run
-    if !t.hasCode then noCode := noCode ++ [x]
+    if !t.hasCode (Defs.hasCode D) then noCode := noCode ++ [x]
     else if t.monoOK then
       ok := ok ++ [x]
       big := max big t.size
     else nonmono := nonmono ++ [x]
   logInfo m!"{ok.length} of {defs.length} definitions of {reg.progs.size} programs have code at every node and pass \
-    Tm.monoOK; the largest has {big} nodes, call bodies unfolded"
+    Tm.monoOK; the largest has {big} nodes"
   logInfo m!"{noCode.length} have an error table at some node (Tm.hasCode): {noCode}"
   logInfo m!"{nonmono.length} with code fail Tm.monoOK (a fixed point's body not positive): {nonmono}"
   for x in ["Rel.Programs.blocks.prog.r", "Rel.Programs.blocks.prog.plan", "Rel.Programs.Edit.prog.ne", "Rel.Programs.Edit.prog.column"] do
@@ -76,18 +82,19 @@ def rowsOf {A B : Obj} (R : Tab A B) : List (List Nat) :=
     (`n.expanded`). -/
 run_cmd do
   let reg := Expand.relRegistry.getState (← getEnv)
-  let mut cands : Array (Nat × String × Res × Gen.Gv) := #[]
+  let mut cands : Array (Nat × String × Res × Gen.Gv × Defs) := #[]
   for (n, _, _) in reg.progs do
     let gs ← unsafe IO.ofExcept ((← getEnv).evalConst (List (String × Gen.Gv)) (← getOptions) (n ++ `expanded))
-    let (ds, _, _, _, _, _) ← match ← liftTermElabM (reread n) with
+    let r ← match ← liftTermElabM (reread n) with
       | .ok r => pure r
       | .error e => throwError "GenSoundTest: re-reading {n}: {e}"
+    let (ds, _, _, _, _, _, _, _, _, _, D) ← liftTermElabM (Compile.Reify.planAsRan n r)
     for (x, v@⟨A, B, c⟩) in gs do
       if let some r@⟨_, _, t⟩ := ds.lookup x then
-        if t.hasCode && keyed A && keyed B && c matches .ok _ then cands := cands.push (t.size, s!"{n}.{x}", r, v)
+        if t.hasCode (Defs.hasCode D) && keyed A && keyed B && c matches .ok _ then cands := cands.push (t.size, s!"{n}.{x}", r, v, D)
   -- a constant whose payload `valsE` cannot rebuild (symbol, general, ALP) is counted, not sampled
-  let (built, refused) := (cands.qsort (·.1 < ·.1)).toList.partitionMap fun (k, nm, r, v) =>
-    match (Expand.tmE #[] r.2.2).run' {} with | .ok e => .inl (k, nm, r, v, e) | .error m => .inr s!"`{nm}`: {m}"
+  let (built, refused) := (cands.qsort (·.1 < ·.1)).toList.partitionMap fun (k, nm, r, v, D) =>
+    match (Expand.tmE r.2.2).run' {} with | .ok e => .inl (k, nm, r, v, D, e) | .error m => .inr s!"`{nm}`: {m}"
   logInfo m!"Expand.tmE rebuilds {built.length} of {cands.size} definitions; refuses {refused.length}: {refused.take 3}"
   let has (p : Lean.Expr → Bool) (e : Lean.Expr) := (e.find? p).isSome
   let objs (i : Nat) (x : Lean.Expr) := x.getAppArgs[i]?.any fun o => !o.isAppOf ``List.nil
@@ -104,7 +111,7 @@ run_cmd do
      ("a call to a generic definition", has fun x =>
        x.isAppOfArity ``Tm.call callN && objs callOs x)]
   for (what, p) in wants do
-    let some (k, nm, ⟨A, B, t⟩, ⟨A', B', c⟩, e) := built.find? (p ·.2.2.2.2)
+    let some (k, nm, ⟨A, B, t⟩, ⟨A', B', c⟩, D, e) := built.find? (p ·.2.2.2.2.2)
       | throwError "GenSoundTest: no definition with code and a keyed ok table holds {what}"
     unless A == A' && B == B' do throwError "GenSoundTest: `{nm}` is re-read at other objects than it is generated at"
     let t' ← liftTermElabM do unsafe Meta.evalExpr (Tm A B) (Expand.g ``Tm #[Expand.oE A, Expand.oE B]) e
@@ -112,7 +119,10 @@ run_cmd do
     | .ok none => pure ()
     | .ok (some d) => throwError "GenSoundTest: `{nm}` rebuilt from `Expand.tmE` is not its term: {d}"
     | .error e => throwError "GenSoundTest: comparing `{nm}` with its rebuilt term: {e}"
-    match c, (Tm.code Code.empty t').runE {} with
+    -- run under its program's table, each call its entry's code (`Code.ofDefs`)
+    let η ← if hw : Defs.wf D = true then pure (Code.ofDefs D hw) else
+      throwError "GenSoundTest: the call table of `{nm}` is not `Defs.wf`: {Defs.wfErr D}"
+    match c, (Tm.code η t').runE {} with
     | .ok T, .ok T' => unless rowsOf T == rowsOf T' do
         throwError "GenSoundTest: `{nm}` rebuilt runs to other rows than its generated constant"
     | _, .error m => throwError "GenSoundTest: `{nm}` rebuilt fails: {m}"
