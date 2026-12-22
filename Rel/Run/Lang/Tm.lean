@@ -181,6 +181,11 @@ def _root_.Lean.Name.slot? : Lean.Name → Option Nat
   | .num `_slot k => some k
   | _ => none
 
+/-- The entry an entry derived by cutting its repeated parts (`Entry.cut`) was cut from: its name is `c._part`. -/
+def _root_.Lean.Name.part? : Lean.Name → Option Lean.Name
+  | .str c "_part" => some c
+  | _ => none
+
 /-- The closed part numbered `k`: a nullary call of its slot, whose term is the share table's entry `k`. -/
 def Tm.slot {A B : Obj} (k : Nat) : Tm A B := .call (slotName k) none []
 
@@ -836,5 +841,23 @@ def Tm.subst (σ : Subst) (hd : Bool) : {A B : Obj} → Tm A B → Tm A B
   | _, _, .hylo k w b => .hylo k w (b.subst (σ.erase k) false)
   | _, _, t@(.val _) | _, _, t@(.uni _) | _, _, t@.zero | _, _, t@.id | _, _, t@.outl | _, _, t@.outr | _, _, t@(.pi ..)
   | _, _, t@.mem | _, _, t@.inl | _, _, t@.inr | _, _, t@(.alpha ..) | _, _, t@(.prim _) | _, _, t@(.call ..) => t
+
+/-- `f` given the arguments `xs` in order, the first innermost: `Tm.argDen` reads their meanings first to last. -/
+def Tm.applyAll {A B : Obj} (f : Tm A B) : List Res → Tm A B
+  | [] => f
+  | ⟨_, _, x⟩ :: xs => (Tm.arg f x).applyAll xs
+
+/-- Each variable of `bs` replaced by its term at that term's objects, the first of a variable's: a call's arguments
+    as `Val.args` binds them, written as a substitution. -/
+def Subst.ofList : List (Nat × Res) → Subst
+  | [] => fun _ _ _ => none
+  | (k, ⟨X, Y, x⟩) :: bs => fun j A B =>
+    if j = k then (if h : X = A ∧ Y = B then some (h.1 ▸ h.2 ▸ x) else none) else Subst.ofList bs j A B
+
+/-- `𝟘` for each variable of `bs` read at objects other than its first term's: `t.subst (Subst.off bs) false = t` says
+    `t` reads each only where `Val.args` binds it. -/
+def Subst.off : List (Nat × Res) → Subst
+  | [] => fun _ _ _ => none
+  | (k, ⟨X, Y, _⟩) :: bs => fun j A B => if j = k then (if X = A ∧ Y = B then none else some .zero) else Subst.off bs j A B
 
 end Rel.Lang

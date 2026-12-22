@@ -2049,6 +2049,95 @@ where
       | none => simp only [Val.bind_ne e]
       | some x => exact (x.den_congr _ _ _ (Tm.callAll_true _) (fun _ _ _ _ _ _ => by rfl) fun j hj => Val.bind_ne fun ejk => hσ i C D x hs j hj (by subst ejk; exact hk)).1
 
+/-- A spine headed by an argument means its head given every argument after it (`Tm.argDen`). -/
+theorem Tm.applyAll_den_arg (ρ : Val) : ∀ {A B C D : Obj} (f : Tm A B) (x : Tm C D) (ys : List Res),
+    ((Tm.arg f x).applyAll ys).den ρ = (Tm.arg f x).argDen ρ (ys.map fun y => ⟨y.1, y.2.1, y.2.2.den ρ⟩)
+  | _, _, _, _, f, x, [] => by simp only [Tm.applyAll, Tm.den, Tm.argDen, List.map_nil]
+  | _, _, _, _, f, x, ⟨_, _, y⟩ :: ys => by
+    rw [Tm.applyAll, Tm.applyAll_den_arg ρ (.arg f x) y ys]; simp only [Tm.argDen, List.map_cons]
+
+/-- A call given the arguments `ys` reads the table at its key given their meanings. -/
+theorem Tm.applyAll_den_call (ρ : Val) {A B : Obj} (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) :
+    ∀ ys : List Res, ((Tm.call (A := A) (B := B) c cv os).applyAll ys).den ρ =
+      ρ.δ c os (ys.map fun y => ⟨y.1, y.2.1, y.2.2.den ρ⟩) _ _
+  | [] => by simp only [Tm.applyAll, Tm.den, List.map_nil]
+  | ⟨_, _, y⟩ :: ys => by rw [Tm.applyAll, Tm.applyAll_den_arg]; simp only [Tm.argDen, List.map_cons]
+
+/-- A term `Subst.ofList bs` puts reads only the variables of the terms of `bs`. -/
+theorem Subst.ofList_fv : ∀ (bs : List (Nat × Res)) {j : Nat} {C D : Obj} {x : Tm C D}, Subst.ofList bs j C D = some x →
+    ∀ i ∈ x.fv, ∃ b ∈ bs, i ∈ b.2.2.2.fv
+  | [], _, _, _, _, h => by simp [Subst.ofList] at h
+  | (k, ⟨X, Y, y⟩) :: bs, j, C, D, x, h => by
+    intro i hi
+    simp only [Subst.ofList] at h
+    split_ifs at h with e e'
+    · obtain ⟨rfl, rfl⟩ := e'; cases h; exact ⟨_, List.mem_cons_self, hi⟩
+    · obtain ⟨b, hb, hb'⟩ := Subst.ofList_fv bs h i hi; exact ⟨b, List.mem_cons_of_mem _ hb, hb'⟩
+
+theorem Subst.off_fv : ∀ (bs : List (Nat × Res)) {j : Nat} {C D : Obj} {x : Tm C D}, Subst.off bs j C D = some x →
+    x.fv = []
+  | [], _, _, _, _, h => by simp [Subst.off] at h
+  | (k, ⟨X, Y, y⟩) :: bs, j, C, D, x, h => by
+    simp only [Subst.off] at h
+    split_ifs at h with e e'
+    · cases h; rfl
+    · exact Subst.off_fv bs h
+
+/-- `Subst.off` puts only `𝟘`. -/
+theorem Subst.off_zero : ∀ (bs : List (Nat × Res)) {j : Nat} {C D : Obj} {x : Tm C D}, Subst.off bs j C D = some x →
+    x = .zero
+  | [], _, _, _, _, h => by simp [Subst.off] at h
+  | (k, ⟨X, Y, y⟩) :: bs, j, C, D, x, h => by
+    simp only [Subst.off] at h
+    split_ifs at h with e e'
+    · cases h; rfl
+    · exact Subst.off_zero bs h
+
+/-- Where `Subst.off bs` keeps a variable of `bs`, the call's arguments bound (`Val.args`) and the terms put for
+    them (`Subst.ofList`) read the same. -/
+theorem Subst.off_args (ρ : Val) : ∀ (bs : List (Nat × Res)) (j : Nat) (A B : Obj), j ∈ bs.map (·.1) →
+    Subst.off bs j A B = none →
+    (Val.args (bs.map (·.1)) ((bs.map (·.2)).map fun y => ⟨y.1, y.2.1, y.2.2.den ρ⟩)).v j A B =
+      (Subst.ofList bs).den ρ j A B
+  | [], _, _, _, h, _ => by simp at h
+  | (k, ⟨X, Y, x⟩) :: bs, j, A, B, hj, ho => by
+    by_cases e : j = k
+    · subst e
+      by_cases h : X = A ∧ Y = B
+      · obtain ⟨rfl, rfl⟩ := h
+        simp [Subst.den, Subst.ofList, Val.args, Val.bind]
+      · simp [Subst.off, h] at ho
+    · have hj' : j ∈ bs.map (·.1) := by simpa [e] using hj
+      have ho' : Subst.off bs j A B = none := by simpa [Subst.off, e] using ho
+      have ih := Subst.off_args ρ bs j A B hj' ho'
+      simp only [Subst.den, Subst.ofList, e, ite_false, List.map_cons, Val.args, Val.bind] at ih ⊢
+      exact ih
+
+/-- **A derived entry means the body it was cut from**: the call of an entry `c` whose parameters are `bs`'s
+    variables, given `bs`'s terms (the caller's own parameters, then the parts cut out), means the entry's body `t` with
+    those terms put back (`Subst.ofList`), where `t` reads only `bs`'s variables (`hfv`), each at its term's objects
+    (`hz`), and no binder of `t` binds a variable a term reads (`hb`). -/
+theorem Tm.derived_den {ρ : Val} {A B : Obj} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj}
+    (bs : List (Nat × Res)) {t : Tm A B} (h : Callee.Has ρ.δ ⟨c, os, bs.map (·.1), A, B, t⟩)
+    (hfv : ∀ i ∈ t.fv, i ∈ bs.map (·.1)) (hz : t.subst (Subst.off bs) false = t)
+    (hb : ∀ b ∈ bs, ∀ i ∈ b.2.2.2.fv, i ∉ t.bv) :
+    ((Tm.call c cv os).applyAll (bs.map (·.2))).den ρ = (t.subst (Subst.ofList bs) false).den ρ := by
+  have hof : ∀ j C D x, Subst.ofList bs j C D = some x → ∀ i ∈ x.fv, i ∉ t.bv := fun _ _ _ _ hx i hi => by
+    obtain ⟨b, hb', hi'⟩ := Subst.ofList_fv bs hx i hi; exact hb b hb' i hi'
+  have hoff : ∀ j C D x, Subst.off bs j C D = some x → ∀ i ∈ x.fv, i ∉ t.bv := fun _ _ _ _ hx i hi => by
+    simp [Subst.off_fv bs hx] at hi
+  rw [Tm.applyAll_den_call, h, (t.den_subst _ ρ ((Subst.ofList bs).den ρ) hof rfl fun _ _ => rfl).1]
+  conv => lhs; rw [← hz]
+  conv => rhs; rw [← hz]
+  have key : ∀ ρ' : Val, (t.subst (Subst.off bs) false).den ρ' = t.den ((Subst.off bs).den ρ') :=
+    fun ρ' => (t.den_subst _ ρ' ((Subst.off bs).den ρ') hoff rfl fun _ _ => rfl).1
+  rw [key, key]
+  refine (t.den_congr _ _ _ (Tm.callAll_true _) (fun _ _ _ _ _ _ => by rfl) fun i hi => ?_).1
+  funext C D
+  cases ho : Subst.off bs i C D with
+  | some x => simp only [Subst.den, ho, Subst.off_zero bs ho, Tm.den]
+  | none => simp only [Subst.den, ho]; exact Subst.off_args ρ bs i C D (hfv i hi) ho
+
 /-- Inside a keyed `μX` the family reads of `X` read its fibres: the valuation `Subst.unkeyed` reads under `X` bound
     keyed is, at each key, the fibre valuation with `X`'s fibre bound. -/
 theorem Subst.unkeyed_fib (ρ : Val) (I : Obj) (k : Nat) {A B : Obj} (Y : _root_.Rel (Obj.El (.prod I A)) (Obj.El B))
