@@ -2196,10 +2196,18 @@ meta def addSound (n : Name) (ds : List (String × Option Name)) (src : SrcTab) 
     unless ← pure (a == b) <||> withReducibleAndInstances (isDefEq a b) do throwError "the emitted term's value is not the plan's: {a} against {b}"
     mkExpectedTypeHint (← mkEqTrans ha (← mkEqSymm (← mkExpectedTypeHint hb (← mkEq r a)))) (← mkEq l r)
   -- both sides nested right: `Code.sharePre` brackets a shared run of first factors its own way
-  let nested (D : Lean.Expr) : MetaM Lean.Expr := return mkApp (mkConst ``Defs.nestR) (← testsOf D)
-  let U := mkApp (mkConst ``Defs.nestR) (mkApp (mkConst ``Defs.unnumber) N)
-  let (a, ha) ← cbvVal U
-  let (b, hb) ← cbvVal (← nested V)
+  let nestR := mkConst ``Defs.nestR
+  let nested (D : Lean.Expr) : MetaM Lean.Expr := return mkApp nestR (← testsOf D)
+  let U := mkApp nestR (mkApp (mkConst ``Defs.unnumber) N)
+  -- the value of `fs` applied to `e` in turn, each function to the value before it on its own heartbeats
+  let stages (e : Lean.Expr) (fs : List Lean.Expr) : MetaM (Lean.Expr × Lean.Expr) := do
+    fs.foldlM (init := ← cbvVal e) fun (v, h) f => do
+      let (w, h') ← cbvVal (mkApp f v)
+      withCurrHeartbeats do return (w, ← mkEqTrans (← mkCongrArg f h) h')
+  -- `Defs.unnumber`'s own stages
+  let keep := (← unfoldDefinition (mkApp (mkConst ``Defs.unnumber) N)).appFn!
+  let (a, ha) ← stages (mkApp (mkConst ``Defs.unslot) N) [mkConst ``Defs.unpart, keep, nestR]
+  let (b, hb) ← stages (← testsOf V) [nestR]
   withCurrHeartbeats do
     let hU ← join U (← nested P) a b ha (← atP nested (← mkExpectedTypeHint hb (← mkEq (← nested W) b)))
     addT (pn ++ `tab) (mkApp2 (mkConst ``Callee.Tab) (mkApp (mkConst ``Defs.den) N) S) (← mkAppM ``And.right #[← mkAppM ``Defs.emit_tab #[mkConst (n ++ `wf), hS, hU]])
