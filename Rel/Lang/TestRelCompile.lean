@@ -59,8 +59,8 @@ example := six.den
 example := @twice.den
 
 -- the table each definition runs to is its relation, with no premise left on a valuation
-example : ∀ T, prog.above = .ok T → T.WF ∧ Rep.rep T = prog.above.rel := prog.above.sound
-example : ∀ T, prog.six = .ok T → T.WF ∧ Rep.rep T = prog.six.rel := prog.six.sound
+example : ∀ T, prog.above = .ok T → T.WF ∧ Rep.rep T = above := prog.above.sound
+example : ∀ T, prog.six = .ok T → T.WF ∧ Rep.rep T = six := prog.six.sound
 
 -- refused: `Relation.TransGen` is no Rel vocabulary, by the linter and by `#rel_compile`, each naming `bad`
 /--
@@ -113,7 +113,7 @@ example := xs.den
 example := summed.den
 
 -- refused: `Row.elems` is the row `elems : P(B) ⟶ [B]`, which `wrongRow` uses at `Num ⟶ Num`
-def _root_.Rel.Prog.Row.elems : Num ⟶ Num := 𝟙
+def _root_.Rel.Prog.Row.elems : Num ⟶ Num := U ≫ 𝟙
 def wrongRow : Num ⟶ Num := Row.elems
 
 /--
@@ -124,5 +124,20 @@ error: #rel_compile: `Rel.Lang.TestRelCompile.Opened.wrongRow`: `Rel.Prog.Row.el
 -/
 #guard_msgs in
 #rel_compile progRow
+example : ∀ T, progRow.elems = .ok T → T.WF ∧ Rep.rep T = Rel.Prog.Row.elems := progRow.elems.sound
+
+-- `𝟙` holds at every number and runs on `U` alone: its run is not `same`, so it has no `sound`
+def same : Num ⟶ Num := 𝟙
+
+/--
+error: #rel_compile: `Rel.Lang.TestRelCompile.bad`: no Rel term reads Relation.TransGen
+  (leq TestRelCompile.U): `Relation.TransGen` is neither a law nor a `rel_module` declaration
+---
+error: #rel_compile: `Rel.Lang.TestRelCompile.Opened.wrongRow`: `Rel.Prog.Row.elems` is used at Num ⟶ Num, but its rows [elems : P(B) ⟶ [B]] take other objects
+---
+error: #rel_compile: no `same.sound`: `Rel.Lang.TestRelCompile.Opened.same` holds on all of Num, and its run only on the universe of Num: write that universe `U` in its body, `U ≫ …`, at the start
+-/
+#guard_msgs in
+#rel_compile progUni
 
 end Rel.Lang.TestRelCompile.Opened

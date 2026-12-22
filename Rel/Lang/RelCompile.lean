@@ -1838,7 +1838,8 @@ meta def reifyDef (srcs : NameMap Src) (leaves : NameMap (List Name)) (ps : Part
       if s.hasExprMVar then throwError "#rel_compile reify: `{d}`: no object of the term {s} is fixed by the Lean term"
       let sv ← mkLambdaFVars fixed s
       let sty ← mkForallFVars fixed (← inferType s)
-      addDecl <| .defnDecl <| mkDefinitionValEx sName [] sty sv .abbrev .safe []
+      -- exposed: an importer's program reads both bodies (`entriesOf`, `addSound`), and an unexposed one reaches it as an axiom
+      addDecl (forceExpose := true) <| .defnDecl <| mkDefinitionValEx sName [] sty sv .abbrev .safe []
       -- `n.d.defs`: each call's entry once, newest first (a family before the calls its body reads), each callee's
       -- own table after its entry, so every entry's calls are among the entries after it (`Defs.wf`)
       let entry := mkConst ``Entry
@@ -1851,7 +1852,7 @@ meta def reifyDef (srcs : NameMap Src) (leaves : NameMap (List Name)) (ps : Part
         throwError "#rel_compile reify: `{d}`: a call's entry is fixed by no object of the definition: {T}"
       let defsName := n ++ `defs
       let (dty, dv) := (← mkForallFVars fixed (← inferType T), ← mkLambdaFVars fixed T)
-      addDecl <| .defnDecl <| mkDefinitionValEx defsName [] dty dv .abbrev .safe []
+      addDecl (forceExpose := true) <| .defnDecl <| mkDefinitionValEx defsName [] dty dv .abbrev .safe []
       -- `addSound` unfolds both by their equation lemmas
       for c in [sName, defsName] do enableRealizationsForConst c
       -- compiled now, in reading order and on this thread, so the run evaluates `(n.d.s).plan` and a later definition's

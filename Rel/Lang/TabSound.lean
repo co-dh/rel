@@ -269,20 +269,24 @@ attribute [cbv_opaque] Gen.atom Gen.range Gen.opt Gen.pairV Gen.arrV Gen.setV Ge
   Gen.optV Gen.oneV Gen.relV
 
 open Lean Meta Sym.Simp in
-/-- The object arguments `A B` of a table read (`f c os A B …`) as their values, by reflexivity, before `cbv` rewrites
-    under them: the reads' types are `(fun _ _ => T) A B` (`Tm.Entries`), where `cbv`'s own congruence proof for an
-    argument `A` keeps a loose variable. -/
+/-- The object arguments of a table read, or of a value held for one, as their values, by reflexivity, before `cbv`
+    rewrites under them: a later argument or the read itself has type `(fun _ _ => T) A B` (`Calls`, `Held`), where
+    `cbv`'s own congruence proof for an argument `A` keeps a loose variable. -/
 meta def objArgs : Simproc := fun e => do
   let as := e.getAppArgs
-  let (some A, some B) := (as[3]?, as[4]?) | return .rfl
-  let val (a : Lean.Expr) : Sym.Simp.SimpM Lean.Expr := return match ← Sym.Simp.simp a with | .step a' .. => a' | .rfl .. => a
-  let (A', B') := (← val A, ← val B)
-  if A' == A && B' == B then return .rfl
-  let e' ← Sym.share (mkAppN e.getAppFn ((as.setIfInBounds 3 A').setIfInBounds 4 B'))
+  let as' ← as.mapM fun a => do
+    unless (← inferType a).isConstOf ``Obj do return a
+    return match ← Sym.Simp.simp a with | .step a' .. => a' | .rfl .. => a
+  if as' == as then return .rfl
+  let e' ← Sym.share (mkAppN e.getAppFn as')
   return .step e' (← Sym.mkEqRefl e')
 
 cbv_simproc ↓ demObjs (Dem.cd _ _ _ _ _) := objArgs
 cbv_simproc ↓ slotObjs (Defs.slots _ _ _ _ _) := objArgs
+cbv_simproc ↓ heldObjs (Held.mk _ _ _ _ _) := objArgs
+cbv_simproc ↓ findObjs (Held.find _ _ _ _ _) := objArgs
+cbv_simproc ↓ lookObjs (Held.look _ _ _ _ _ _) := objArgs
+cbv_simproc ↓ heldDemObjs (Held.dem _ _ _ _ _) := objArgs
 
 /-- Terms of two constructors are not equal, whatever their objects. -/
 theorem Tm.idx_ne {A B A' B' : Obj} {s : Tm A B} {t : Tm A' B'} (h : s ≍ t) (hA : A = A') (hB : B = B')
