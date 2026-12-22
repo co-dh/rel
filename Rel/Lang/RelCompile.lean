@@ -1127,8 +1127,8 @@ meta def otyOf : OExp → Option OTy
   | _ => none
 
 /-- The objects `Xs` of the definition `d` as the elaborator's `oty` reads them, at the program's objects `objs` and the
-    base objects `Xs` name, which it returns with them. -/
-meta def objsAt (d : Name) (objs : Objs) (Xs : List Lean.Expr) : MetaM (Objs × List OTy) := do
+    base objects `Xs` name, which it returns with them; one `otyOf` does not name (`Line W`, `N.tipTree`) is none. -/
+meta def objsAt (d : Name) (objs : Objs) (Xs : List Lean.Expr) : MetaM (Objs × List (Option OTy)) := do
   -- a declared alias (`abbrev N : Obj := Obj.long`, `obj N = long`) is read at the object it stands for, as the
   -- elaborator's `oty` reads it
   -- an object an opened `rel_module` declares is kept under its program's name `m.prog.X` (the registry's `Ext.const`,
@@ -1158,10 +1158,7 @@ meta def objsAt (d : Name) (objs : Objs) (Xs : List Lean.Expr) : MetaM (Objs × 
     match ← (objInfo {} n od).run with
     | .ok i => os := (n, i) :: os
     | .error ε => throwError "#rel_compile reify: `{d}`: the base object {n}: {ε.msg}"
-  let tys ← Xs.mapM fun X => do
-    let some o := otyOf (← oexp d [] X) | throwError "#rel_compile reify: `{d}`: no object reads {X}"
-    pure (unalias (os.length + 1) o)
-  return (os, tys)
+  return (os, ← Xs.mapM fun X => return (otyOf (← oexp d [] X)).map (unalias (os.length + 1)))
 
 /-- The literal `e = {p, …}` at `A ⟶ B`, read from its Lean pairs `ps` as the elaborator reads a written one (`tup`,
     `litCol` with the program's objects `objs`): `Tm.val (Gen.relV …).1`, `rep T = lits (ks.zip vs)` (`relV_lits`) and
@@ -1175,8 +1172,8 @@ meta def lit (d : Name) (ps : Parts) (objs : Objs) (e A B : Lean.Expr) (pairs : 
     | (``Prod.mk, #[_, _, a, v]) => return (← tup ps d a, ← tup ps d v)
     | _ => fail m!"the literal row {p} is no pair `(a, v)`"
   let (objs, oA, oB) ← match ← objsAt d objs [A, B] with
-    | (objs, oA :: oB :: _) => pure (objs, oA, oB)
-    | _ => fail "two objects read as no two"
+    | (objs, some oA :: some oB :: _) => pure (objs, oA, oB)
+    | _ => fail m!"no object reads {A} or {B}"
   let ok {α : Type} (x : Except Err α) : MetaM α := match x with
     | .ok r => pure r
     | .error ε => fail m!"{ε.msg}"
@@ -2025,7 +2022,8 @@ meta def planRun (n : Name) (r : Expand.Read) (keep : List Name) : MetaM Expand.
     let p ← if !p.2.2.dem (Dem.empty cd) [] then pure p else do
       let (``Hom, #[X, _]) := (← getConstInfo d).type.consumeMData.getAppFnArgs
         | throwError "#rel_compile: `{x}`: {d}'s type is no `Hom X Y`"
-      let (objs, a :: _) ← objsAt d objs [X] | throwError "#rel_compile: `{x}`: its source read as no object"
+      -- a source `otyOf` does not name (`Line W`, a fixed point) has no universe (`uniOf`)
+      let (objs, some a :: _) ← objsAt d objs [X] | pure p
       if (uniOf objs a).isNone then pure p else
       match uniTm objs (← getMCtx) default false (Dem.empty cd) default a p.1 s!"`{x}`'s source" with
       | .ok U => pure ⟨p.1, p.2.1, .comp U p.2.2⟩
