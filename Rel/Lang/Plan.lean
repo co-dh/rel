@@ -298,7 +298,8 @@ def Tm.closedBy (cd : CallDem) {A B : Obj} (t : Tm A B)
     (g : Option ((g : Tm A A) ×' (∀ ρ, g.den ρ ≫ t.den ρ = t.den ρ) ∧ (t.WF → g.WF))) :
     Option ((u : Tm A B) ×' (∀ ρ, u.den ρ = t.den ρ) ∧ (t.WF → u.WF)) :=
   if t.dem (Dem.empty cd) [] then
-    g.bind fun ⟨g, h, w⟩ => if (Tm.comp g t).dem (Dem.empty cd) [] then none else some ⟨.comp g t, h, fun k => ⟨w k, k⟩⟩
+    -- projections, not `⟨g, h, w⟩`: a match's motive shows `make pointfree` the certificate as a pointwise body
+    g.bind fun g => if (Tm.comp g.1 t).dem (Dem.empty cd) [] then none else some ⟨.comp g.1 t, g.2.1, fun k => ⟨g.2.2 k, k⟩⟩
   else some ⟨t, fun _ => rfl, fun h => h⟩
 
 /-- The guard of `R × S`, `ran⟨dom R, ⊤(dom S)⟩`, from its operands closed (`Tm.closedBy`); apart from `Tm.guard`, whose

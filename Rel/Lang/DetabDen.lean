@@ -35,7 +35,7 @@ theorem succRange {lo hi : Int} (hlo : -9223372036854775808 < lo) (a b : Int64) 
 theorem hDom (p q : ((Col × Col) × Ch).El) (hq : Detab.h p q) : p = q ∧ dom (π₂ ≫ bl) p q := by
   obtain ⟨m, hU, hd, -⟩ := hq
   obtain rfl : p = m := by
-    simp [prod, Core.Rel.rprodMap, Core.Rel.rpair, Core.Rel.graph, Relation.Comp, Col.U, Ch.U, range, Core.Rel.corefl, π₁, π₂] at hU
+    simp [prod, Core.Rel.rprodMap, Col.U, Ch.U, range, Core.Rel.corefl] at hU
     aesop
   exact And.intro (domLeId _ _ _ hd) hd
 
