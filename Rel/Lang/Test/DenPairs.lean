@@ -20,7 +20,7 @@ def thrice (R : N ⟶ N) : N ⟶ N := R ≫ R ≫ R
 def two : Obj.one ⟶ N := a ≫ twice step
 def three : Obj.one ⟶ N := two ≫ step
 /-- read by nothing below -/
-def other : N ⟶ N := step ⊔ 𝟙
+def other : N ⟶ N := N.U ≫ (step ⊔ 𝟙)
 
 #rel_compile prog
 

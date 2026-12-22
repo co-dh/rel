@@ -31,28 +31,24 @@ theorem succRange {lo hi : Int} (hlo : -9223372036854775808 < lo) (a b : Int64) 
   rintro a b rfl
   simp [z, lit, Singleton.singleton, Relation.Comp]
 
-/-- `tc`'s column is `count`'s: `c + 1`, or 0 after a newline. -/
-@[rel law] theorem tcCount : tc ≫ π₂ ≤ (π₂ × 𝟙) ≫ count := by
-  rintro ⟨⟨t, c⟩, a⟩ r h
-  have hs := succRange (lo := 0) (hi := 24) (by omega)
-  simp [tc, Detab.h, k, count, z, dom, Col.U, Ch.U, bl, nl, π₁, π₂, pair, prod, Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.graph, lit, Singleton.singleton, Relation.Comp, Function.flip_def, hs] at h ⊢
-  simp [range, Core.Rel.corefl] at h ⊢
-  rcases h with ⟨_, ((⟨⟨rfl, -⟩, -, h⟩ | ⟨⟨rfl, -⟩, -, h⟩) | ⟨rfl, -, rfl⟩) | ⟨⟨⟨ha, -⟩, hn⟩, -, h⟩⟩
-  · exact .inr (And.intro (by decide) h)
-  · exact .inr (And.intro (by decide) h)
-  · exact .inl (And.intro rfl rfl)
-  · exact .inr (And.intro (And.intro ha hn) h)
+/-- `h` is a test on its universe: its two `dom`s at the state it relates. -/
+theorem hDom (p q : ((Col × Col) × Ch).El) (hq : Detab.h p q) : p = q ∧ dom (π₂ ≫ bl) p q := by
+  obtain ⟨m, hU, hd, -⟩ := hq
+  obtain rfl : p = m := by
+    simp [prod, Core.Rel.rprodMap, Core.Rel.rpair, Core.Rel.graph, Relation.Comp, Col.U, Ch.U, range, Core.Rel.corefl, π₁, π₂] at hU
+    aesop
+  exact And.intro (domLeId _ _ _ hd) hd
 
 /-- `h` is a test: it relates a state only to itself, and only one whose character is a blank. -/
 theorem hCorefl (p q : ((Col × Col) × Ch).El) : Detab.h p q ↔ q = p ∧ Detab.h p p := by
   constructor
   · intro hq
-    obtain rfl : p = q := (inf_le_left.trans (domLeId _) : Detab.h ≤ 𝟙) p q hq
+    obtain rfl : p = q := (hDom p q hq).1
     exact And.intro rfl hq
   · rintro ⟨rfl, hq⟩; exact hq
 
 theorem hBL (p : ((Col × Col) × Ch).El) (hp : Detab.h p p) : p.2 = Ch.BL := by
-  have := (inf_le_left : Detab.h ≤ dom (π₂ ≫ bl)) p p hp
+  have := (hDom p p hp).2
   simp [dom, bl, π₂, Core.Rel.graph, lit, Singleton.singleton, Relation.Comp, Function.flip_def] at this
   exact this
 
@@ -62,15 +58,36 @@ theorem hBL (p : ((Col × Col) × Ch).El) (hp : Detab.h p p) : p.2 = Ch.BL := by
   have hs := succRange (lo := 0) (hi := 24) (by omega)
   obtain ⟨H, hH, hHB⟩ : ∃ H : ((Col × Col) × Ch).El → Prop, (∀ p q, Detab.h p q ↔ q = p ∧ H p) ∧
       ∀ p, H p → p.2 = Ch.BL := ⟨_, hCorefl, hBL⟩
-  simp [tc, k, z, dom, Col.U, Ch.U, bl, nl, π₁, π₂, pair, Core.Rel.rpair, Core.Rel.graph, lit, Singleton.singleton, Relation.Comp, Function.flip_def, hs, hH] at *
+  simp [tc, k, z, dom, Col.U, Ch.U, bl, nl, π₁, π₂, pair, prod, Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.graph, lit, Singleton.singleton, Relation.Comp, Function.flip_def, hs, hH] at *
   simp [range, Core.Rel.corefl] at *
   have hBN : Ch.BL ≠ Ch.NL := by decide
+  obtain ⟨-, h1⟩ := h1
+  obtain ⟨-, h2⟩ := h2
   rcases h1 with ((h1 | h1) | h1) | h1 <;> rcases h2 with ((h2 | h2) | h2) | h2 <;>
     first
     | (simp only [← Int64.toInt_inj, Int64.toInt_zero] at *; omega)
     | (exfalso; have := hHB _ _ _ h1.1; simp_all)
     | (exfalso; have := hHB _ _ _ h2.1; simp_all)
     | (exfalso; simp_all)
+
+/-- `tc`'s column is `count`'s: `c + 1`, or 0 after a newline. -/
+@[rel law] theorem tcCount : tc ≫ π₂ ≤ (π₂ × 𝟙) ≫ count := by
+  rintro ⟨⟨t, c⟩, a⟩ r h
+  have hs := succRange (lo := 0) (hi := 24) (by omega)
+  obtain ⟨H, hH, hHB⟩ : ∃ H : ((Col × Col) × Ch).El → Prop, (∀ p q, Detab.h p q ↔ q = p ∧ H p) ∧
+      ∀ p, H p → p.2 = Ch.BL := ⟨_, hCorefl, hBL⟩
+  simp [tc, k, count, z, dom, Col.U, Ch.U, bl, nl, π₁, π₂, pair, prod, Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.graph, lit, Singleton.singleton, Relation.Comp, Function.flip_def, hs, hH] at h ⊢
+  simp [range, Core.Rel.corefl] at h ⊢
+  obtain ⟨hU, _, h⟩ := h
+  refine And.intro (And.intro hU.1.2 hU.2) ?_
+  rcases h with ((h | h) | ⟨rfl, -, rfl⟩) | h
+  · obtain rfl : a = Ch.BL := hHB _ h.1
+    exact .inr (And.intro (by decide) h.2.2.2)
+  · obtain ⟨⟨rfl, -⟩, -, -, h⟩ := h
+    exact .inr (And.intro (by decide) h)
+  · exact .inl (And.intro rfl rfl)
+  · obtain ⟨⟨⟨ha, -⟩, hn⟩, -, -, h⟩ := h
+    exact .inr (And.intro (And.intro ha hn) h)
 
 /-- the seed `(0, 0)` is inside the invariant -/
 @[rel law] theorem zInv : (z : Obj.one ⟶ Col) ≤ ⟨z, z⟩ ≫ cor (leq Col.U) ≫ π₂ := by
@@ -91,18 +108,19 @@ theorem hBL (p : ((Col × Col) × Ch).El) (hp : Detab.h p p) : p.2 = Ch.BL := by
   simp [tc, k, count, z, dom, Col.U, Ch.U, bl, nl, π₁, π₂, pair, prod, Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.graph, lit, Singleton.singleton, Relation.Comp, Function.flip_def, hs, hH] at *
   simp [range, Core.Rel.corefl] at *
   simp [cor, leq, Lang.ordRelDen, Lang.leAt, dom, Relation.Comp, π₁, π₂, Core.Rel.graph, Core.Rel.corefl, Function.flip_def] at *
-  obtain ⟨⟨⟨ht0, ht24⟩, htc, -, hc24⟩, h⟩ := h
+  obtain ⟨⟨⟨ht0, ht24⟩, htc, -, hc24⟩, ⟨hc, ha6⟩, h⟩ := h
+  have hU := And.intro (And.intro (And.intro ht0 ht24) hc) ha6
   rw [Int64.le_iff_toInt_le] at htc
   rcases h with ⟨rfl, rfl⟩ | ⟨⟨ha, hn⟩, hc0, hc24, hr⟩
-  · exact Exists.intro 0 (And.intro (.inl (.inr (And.intro rfl (And.intro rfl rfl)))) (by decide))
+  · exact Exists.intro 0 (And.intro (And.intro hU (.inl (.inr (And.intro rfl (And.intro rfl rfl))))) (by decide))
   · by_cases hB : a = Ch.BL
     · subst hB
       by_cases hh : H ((t, c), Ch.BL)
-      · refine Exists.intro (t + 1) (And.intro (.inl (.inl (.inl (And.intro hh ?_)))) ?_) <;>
+      · refine Exists.intro (t + 1) (And.intro (And.intro hU (.inl (.inl (.inl (And.intro hh ?_))))) ?_) <;>
           simp [Int64.le_iff_toInt_le, Int64.toInt_add, Int.bmod] <;> split <;> omega
-      · refine Exists.intro 0 (And.intro (.inl (.inl (.inr (And.intro (And.intro rfl hh) ?_)))) ?_) <;>
+      · refine Exists.intro 0 (And.intro (And.intro hU (.inl (.inl (.inr (And.intro (And.intro rfl fun _ => hh) ?_))))) ?_) <;>
           simp [Int64.le_iff_toInt_le] <;> omega
-    · refine Exists.intro 0 (And.intro (.inr (And.intro (And.intro (And.intro ha hB) hn) ?_)) ?_) <;>
+    · refine Exists.intro 0 (And.intro (And.intro hU (.inr (And.intro (And.intro (And.intro ha hB) hn) ?_))) ?_) <;>
         simp [Int64.le_iff_toInt_le] <;> omega
 
 end Rel.Programs.Detab

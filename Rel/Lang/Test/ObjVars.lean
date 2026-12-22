@@ -32,7 +32,7 @@ def F₂ : X ⟶ X := {(0, 0), (1, 0), (1, 1), (2, 0)}
 def Fm : K ⟶ X × X := {(0, (0, 1)), (0, (0, 2)), (1, (0, 1)), (1, (1, 2)), (2, (0, 0)), (2, (1, 0)), (2, (1, 1)), (2, (2, 0))}
 -- `d` at `X` within its universe, which its division reads (owner G: written once, here)
 def dX (R : X ⟶ X) : X ⟶ X := X.U ≫ d R ≫ X.U
-def dF : K ⟶ X × X := dX⟪Fm⟫
+def dF : K ⟶ X × X := K.U ≫ dX⟪Fm⟫
 def d₀ : X ⟶ X := dX F₀
 def d₁ : X ⟶ X := dX F₁
 def d₂ : X ⟶ X := dX F₂

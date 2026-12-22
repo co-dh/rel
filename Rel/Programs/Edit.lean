@@ -67,7 +67,7 @@ def shorter {B : Obj} : B.L × B.L ⟶ B.L × B.L :=
 /-- companion `edit-tabulation` (p.121): `bmin(R)(p,q)`: `p` when `p` is no longer than `q`, else `q` (`bmin r = cond r (outl, outr)`). -/
 def bmin {B : Obj} : B.L × B.L ⟶ B.L := shorter ≫ π₁ ⊔ (π₂ - shorter ≫ π₂)
 /-- companion `edit-tabulation` (p.121): The test "otherwise" of `step` (`a ≠ b`); the book has no name for it. -/
-def ne : A × A ⟶ A × A := (A.U × A.U) - dom (π₁ ⊓ π₂)
+def ne : A × A ⟶ A × A := (A.U × A.U) ≫ (𝟙 - dom (π₁ ⊓ π₂))
 /-- companion `edit-tabulation` (p.121): `step'(b)` takes `(ws,(a,(u,v)))`: `u` with `a` copied when `a = b`, else the shorter of the last entry of `ws`
     then `del a`, and `v` then `ins b`. -/
 def step' (b : Obj.one ⟶ A) : Op.L.L × (A × (Op.L × Op.L)) ⟶ Op.L.L :=

@@ -75,14 +75,16 @@ def D : Ch.L ⟶ Ch.L := ran (C ≫ detab) ≫ C
 /-- The derived program (triple_fold 10:247, entab_triple 10:259): triple ≜ ⦇base,op⦈ on snoc-lists from
     base = ([],(0,0)); h: the character a is a blank off a tab stop, on ((t,c),a); tc: ⟨tbc,col⟩'s step. -/
 def h : (Col × Col) × Ch ⟶ (Col × Col) × Ch :=
-  dom (π₂ ≫ bl) ⊓ dom (π₁ ≫ π₂ ≫ succ Col.U ≫ ⟨Col.U, ⊤ ≫ m⟩ ≫ Row.mod ≫ (Col.U - {(0, 0)}))
-def k : (Col × Col) × Ch ⟶ Col := π₁ ≫ π₂ ≫ succ Col.U
+  ((Col.U × Col.U) × Ch.U) ≫
+    (dom (π₂ ≫ bl) ⊓ dom (π₁ ≫ π₂ ≫ succ Col.U ≫ ⟨Col.U, ⊤ ≫ m⟩ ≫ Row.mod ≫ (Col.U - {(0, 0)})))
+def k : (Col × Col) × Ch ⟶ Col := ((Col.U × Col.U) × Ch.U) ≫ π₁ ≫ π₂ ≫ succ Col.U
 def tc : (Col × Col) × Ch ⟶ Col × Col :=
-  h ≫ ⟨π₁ ≫ π₁ ≫ succ Col.U, k⟩ ⊔ (dom (π₂ ≫ bl) - h) ≫ ⟨z, k⟩ ⊔ dom (π₂ ≫ nl) ≫ ⟨z, z⟩ ⊔
-  dom (π₂ ≫ (Ch.U - bl - nl)) ≫ ⟨z, k⟩
+  ((Col.U × Col.U) × Ch.U) ≫ (h ≫ ⟨π₁ ≫ π₁ ≫ succ Col.U, k⟩ ⊔ (dom (π₂ ≫ bl) - h) ≫ ⟨z, k⟩ ⊔
+    dom (π₂ ≫ nl) ≫ ⟨z, z⟩ ⊔ dom (π₂ ≫ (Ch.U - bl - nl)) ≫ ⟨z, k⟩)
 
 /-- count(c,a) = (a=NL → 0, c+1): the step of col ≜ ⦇[zero,count]⦈ (entab-defn, B&dM p.247) -/
-def count : Col × Ch ⟶ Col := dom (π₂ ≫ nl) ≫ z ⊔ dom (π₂ ≫ (Ch.U - nl)) ≫ π₁ ≫ succ Col.U
+def count : Col × Ch ⟶ Col :=
+  (Col.U × Ch.U) ≫ (dom (π₂ ≫ nl) ≫ z ⊔ dom (π₂ ≫ (Ch.U - nl)) ≫ π₁ ≫ succ Col.U)
 /-- col: the column the string ends at, 0…24 only (owner decision M: `Col` stays bounded) -/
 def col : Ch.L ⟶ Col := ⦇z, count⦈
 /-- tbc: the trailing blanks held back, the first of ⟨tbc,col⟩ = ⦇⟨z,z⟩,tc⦈ (B&dM p.251) -/

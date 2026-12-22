@@ -293,16 +293,35 @@ def Tm.planConv (cd : CallDem) {A B : Obj} (r : Tm A B) : Tm B A :=
     | .ok u => u
     | .error _ => .conv r
 
+/-- `t` run with no key: itself where it needs none, else behind its guard `g` (`Tm.guard`) where that closes it. -/
+def Tm.closedBy (cd : CallDem) {A B : Obj} (t : Tm A B)
+    (g : Option ((g : Tm A A) ×' (∀ ρ, g.den ρ ≫ t.den ρ = t.den ρ) ∧ (t.WF → g.WF))) :
+    Option ((u : Tm A B) ×' (∀ ρ, u.den ρ = t.den ρ) ∧ (t.WF → u.WF)) :=
+  if t.dem (Dem.empty cd) [] then
+    g.bind fun ⟨g, h, w⟩ => if (Tm.comp g t).dem (Dem.empty cd) [] then none else some ⟨.comp g t, h, fun k => ⟨w k, k⟩⟩
+  else some ⟨t, fun _ => rfl, fun h => h⟩
+
+/-- The guard of `R × S`, `ran⟨dom R, ⊤(dom S)⟩`, from its operands closed (`Tm.closedBy`); apart from `Tm.guard`, whose
+    equation lemmas a match here would block. -/
+def Tm.prodGuard {A B C D : Obj} {R : Tm A B} {S : Tm C D}
+    (r? : Option ((u : Tm A B) ×' (∀ ρ, u.den ρ = R.den ρ) ∧ (R.WF → u.WF)))
+    (s? : Option ((u : Tm C D) ×' (∀ ρ, u.den ρ = S.den ρ) ∧ (S.WF → u.WF))) :
+    Option ((g : Tm (.prod A C) (.prod A C)) ×' (∀ ρ, g.den ρ ≫ (Tm.pair (.comp .outl R) (.comp .outr S)).den ρ =
+      (Tm.pair (.comp .outl R) (.comp .outr S)).den ρ) ∧ ((Tm.pair (.comp .outl R) (.comp .outr S)).WF → g.WF)) :=
+  r?.bind fun ⟨r, hr, wr⟩ => s?.map fun ⟨s, hs, ws⟩ => ⟨(Tm.dom r).prodUni (Tm.dom s), fun ρ => by
+      have e : (Tm.pair (.comp .outl r) (.comp .outr s)).den ρ = (Tm.pair (.comp .outl R) (.comp .outr S)).den ρ := by
+        simp only [Tm.den, hr, hs]
+      rw [← e]; exact Tm.prodUni_dom_comp_den rfl rfl rfl ρ r s,
+    fun h => ⟨rfl, ⟨rfl, wr h.1.2⟩, rfl, ws h.2.2⟩⟩
+
 /-- A closed coreflexive `g` with `g t = t` that bounds `t`'s source, read down `t`'s left spine, with the evidence:
-    `R × S` of two closed operands behind `ran⟨dom R, ⊤(dom S)⟩`, the closed universe of `dom R × dom S`
-    (`Tm.prodUni_dom_comp_den`), where the source writes `R × S` as the universe of a product (`Z.U × Z.U`). -/
+    `R × S` of two operands closed, or closed by their own guard (a nested product, `(U × V) × W`), behind
+    `ran⟨dom R, ⊤(dom S)⟩`, the closed universe of `dom R × dom S` (`Tm.prodUni_dom_comp_den`), where the source writes `R × S` as the universe of a product (`Z.U × Z.U`). -/
 def Tm.guard (cd : CallDem) : {A B : Obj} → (t : Tm A B) → Option ((g : Tm A A) ×' (∀ ρ, g.den ρ ≫ t.den ρ = t.den ρ) ∧ (t.WF → g.WF))
   | _, _, .comp R S => (R.guard cd).map fun ⟨g, h, w⟩ => ⟨g, fun ρ => by
     show g.den ρ ≫ (R.den ρ ≫ S.den ρ) = R.den ρ ≫ S.den ρ; rw [← Relation.comp_assoc, h ρ], fun h => w h.1⟩
   | _, _, .pair (.comp p R) (.comp q S) => match p, q with
-    | .outl, .outr => if R.dem (Dem.empty cd) [] || S.dem (Dem.empty cd) [] then none
-      else some ⟨(Tm.dom R).prodUni (Tm.dom S), fun ρ => Tm.prodUni_dom_comp_den rfl rfl rfl ρ R S,
-        fun h => ⟨rfl, ⟨rfl, h.1.2⟩, rfl, h.2.2⟩⟩
+    | .outl, .outr => Tm.prodGuard (R.closedBy cd (R.guard cd)) (S.closedBy cd (S.guard cd))
     | _, _ => none
   | _, _, _ => none
 

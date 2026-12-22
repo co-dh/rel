@@ -28,18 +28,18 @@ abbrev Dom : Obj := Num × Num
 def zero : Obj.one ⟶ Cnt := {((), 0)}
 def one : Obj.one ⟶ Cnt := {((), 1)}
 /-- a domino turned over -/
-def swap : Dom ⟶ Dom := ⟨π₂, π₁⟩
+noncomputable def swap : Dom ⟶ Dom := ⟨π₂, π₁⟩
 /-- the faces of a domino -/
-def face : Dom ⟶ Num := π₁ ⊔ π₂
+noncomputable def face : Dom ⟶ Num := π₁ ⊔ π₂
 /-- a domino left as it is, tagged with no turn: (d, 0) -/
-def stay : Dom ⟶ Dom × Cnt := ⟨𝟙, ⊤ ≫ zero⟩
+noncomputable def stay : Dom ⟶ Dom × Cnt := ⟨𝟙, ⊤ ≫ zero⟩
 /-- a domino turned over, tagged with one turn: (swap d, 1) -/
-def turn : Dom ⟶ Dom × Cnt := ⟨swap, ⊤ ≫ one⟩
+noncomputable def turn : Dom ⟶ Dom × Cnt := ⟨swap, ⊤ ≫ one⟩
 /-- rot ≜ 𝟙 ⊔ swap, each choice tagged with its turn count -/
-def rot : Dom ⟶ Dom × Cnt := stay ⊔ turn
+noncomputable def rot : Dom ⟶ Dom × Cnt := stay ⊔ turn
 /-- the least turns that bring v on top of one domino: 0 where its top is v, 1 where only its bottom is, none where
     neither face is v (the least over its choices rot whose top is v) -/
-def up : Dom × Num ⟶ Cnt := Λ ((rot × 𝟙) ≫ dom (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ π₂) ≫ est (· ≤ ·)
+noncomputable def up : Dom × Num ⟶ Cnt := Λ ((rot × 𝟙) ≫ dom (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ π₂) ≫ est (· ≤ ·)
 /-- the least turns that make every top v: each domino's, summed -/
 def tops : Dom.L × Num ⟶ Cnt := cpl ≫ L up ≫ sum
 /-- the least turns that make every top, or every bottom, one value v, over the faces v of the row -/
@@ -54,7 +54,7 @@ def has : Obj.one + Num.P ⟶ Num := [⊤, elems ≫ ∋]
 def common : Dom.L ⟶ Obj.one + Num.P := ⦇inl, Λ (π₂ ≫ face ⊓ π₁ ≫ has) ≫ inr⦈
 
 /-- one match: 1 where the face equals v, 0 where it does not (a test on two faces, whose universe the run enumerates) -/
-def hit1 : Num × Num ⟶ Cnt := dom (π₁ ⊓ π₂) ≫ ⊤ ≫ one ⊔ (𝟙 - dom (π₁ ⊓ π₂)) ≫ ⊤ ≫ zero
+noncomputable def hit1 : Num × Num ⟶ Cnt := dom (π₁ ⊓ π₂) ≫ ⊤ ≫ one ⊔ (𝟙 - dom (π₁ ⊓ π₂)) ≫ ⊤ ≫ zero
 /-- q's sum v =/: f each: the f-faces equal to v, a 0/1 per domino summed at Cnt -/
 def count (f : Dom ⟶ Num) : Dom.L × Num ⟶ Cnt := (L f × 𝟙) ≫ cpl ≫ L hit1 ≫ sum
 /-- step 3 on the program: the bottoms of the dominoes are the tops of the turned ones -/
