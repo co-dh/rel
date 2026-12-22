@@ -67,7 +67,7 @@ def sxy : N.P ⟶ N.P := sx° ≫ sy
 def sxyE : N.P ⟶ N.P := sx° ≫ sy ⊓ egli (· ≤ ·)
 -- a division two calls down, its parameter read twice, so no call on the way is expanded
 def egli2 (S : N ⟶ N) : N.P ⟶ N.P := egli (S ⊓ S)
-def sxyG : N.P ⟶ N.P := sx° ≫ sy ⊓ egli2 (· ≤ ·)
+def sxyG : N.P ⟶ N.P := sx° ≫ sy ⊓ egli2 (leq N.U)
 
 set_option rel_compile.plan true
 #guard_msgs in

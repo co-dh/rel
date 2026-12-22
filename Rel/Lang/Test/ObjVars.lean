@@ -39,6 +39,12 @@ def d₂ : X ⟶ X := dX F₂
 def e₁ : N ⟶ X := N.U ≫ uq (R₂ ≫ X.U) ≫ X.U
 def rq {A B : Obj} (R : B ⟶ A) : A ⟶ B := R° ⊓ (𝟙 / R)
 def e₂ : N ⟶ X := N.U ≫ rq R₁ ≫ X.U
+-- a bare division over object variables: one universe argument per object variable (owner G: written once, here), so the
+-- body knows its domain where the call stays a call (`R` is read twice)
+def bd {A B : Obj} (UA : A ⟶ A) (UB : B ⟶ B) (R : A ⟶ B) : A ⟶ B := (UA ≫ (R° \ 𝟙) ≫ UB) ⊔ (UA ≫ (R° \ 𝟙) ≫ UB) ≫ R° ≫ R
+def bX (R : X ⟶ N) : X ⟶ N := (X.U ≫ (R° \ 𝟙) ≫ N.U) ⊔ (X.U ≫ (R° \ 𝟙) ≫ N.U) ≫ R° ≫ R
+def g₁ : X ⟶ N := bd X.U N.U R₁
+def g₂ : X ⟶ N := bX R₁
 
 set_option rel_compile.plan true
 #rel_compile prog
@@ -48,6 +54,9 @@ set_option rel_compile.plan true
 #guard (do pure ((← prog.a₂.map Tab.toList).isPerm (← prog.b₂.map Tab.toList))).toOption == some true
 #guard (prog.a₁.map Tab.toList).toOption == some [(1, 2)]
 #guard (prog.a₂.map (·.n)).toOption == some 2
+#guard (do pure ((← prog.g₁.map Tab.toList).isPerm (← prog.g₂.map Tab.toList))).toOption == some true
+-- `0` has two targets, `1` the target `2`, and `2`, with none, is related to all three
+#guard (prog.g₁.map (·.toList.isPerm [(1, 2), (2, 0), (2, 1), (2, 2)])).toOption == some true
 -- a closed argument expands as a value does; the `𝟙` of `𝟙 / R` is bounded as the one of `R° \ 𝟙`
 #guard (do pure ((← prog.e₁.map Tab.toList).isPerm (← prog.a₂.map Tab.toList))).toOption == some true
 #guard (prog.e₂.map Tab.toList).toOption == some [(2, 1)]

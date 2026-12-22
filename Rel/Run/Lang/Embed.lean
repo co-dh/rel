@@ -1613,7 +1613,9 @@ def genPairs (I : DenInput) (cs : List Name) : TermElabM (List (Name × String))
     let osE ← Meta.mkListLit (mkConst ``Rel.Obj) (e.os.map Expand.oE)
     let bE ← ofExcept ((Expand.tmE e.t).run' {})
     return (e, osE, bE, mkAppN (mkConst `Rel.Lang.Entry.mk) #[toExpr e.c, osE, toExpr e.ks, Expand.oE e.A, Expand.oE e.B, bE])
-  let lits ← (List.range (es.length + 1)).mapM fun i => Meta.mkListLit entry ((es.drop i).map (·.2.2.2))
+  -- every suffix of the entries, longest first, by one right fold: `lits[i]` is the literal of `es.drop i`
+  let lits ← (es.foldr (fun (_, _, _, y) acc => match acc with | s :: _ => (y :: s) :: acc | [] => [[y]]) [[]]).mapM
+    fun l => Meta.mkListLit entry l
   let Dl := lits.headD (mkConst ``List.nil [0])
   Meta.withLocalDeclD `hT (mkApp2 (mkConst `Rel.Lang.Callee.Tab) δ Dl) fun hT => do
   let mut rules : Meta.SimpTheorems := {}

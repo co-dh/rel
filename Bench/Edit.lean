@@ -1,4 +1,4 @@
-module public import Rel.Programs.Edit.Compile @[expose] public section
+module public import Rel.Programs.Edit.Compile public meta import Rel.Programs.Edit.Compile @[expose] public section
 set_option rel_compile.plan true
 
 rel_module

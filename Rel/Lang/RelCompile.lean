@@ -34,12 +34,13 @@ meta initialize compiledExt : SimplePersistentEnvExtension (Name × Name) (NameM
     -- per module: an imported module's declarations are its programs', reached by `open`
     addImportedFn := fun _ => {} }
 
-/-- The programs `#rel_compile` ran on the plan (`rel_compile.plan`), imports included: a reader of a program's terms
-    (the differential test) reads them as it ran (`Reify.planRun`), until every module runs the plan. -/
-meta initialize plannedExt : SimplePersistentEnvExtension Name NameSet ←
+/-- The programs `#rel_compile` ran on the plan (`rel_compile.plan`), each with the declarations it kept, imports
+    included: a reader of a program's terms (the differential test) reads them as it ran (`Reify.planAsRan`), until
+    every module runs the plan. -/
+meta initialize plannedExt : SimplePersistentEnvExtension (Name × List Name) (NameMap (List Name)) ←
   registerSimplePersistentEnvExtension {
-    addEntryFn := fun s n => s.insert n
-    addImportedFn := fun as => as.foldl (fun s a => a.foldl (·.insert ·) s) {} }
+    addEntryFn := fun s (n, k) => s.insert n k
+    addImportedFn := fun as => as.foldl (fun s a => a.foldl (fun s (n, k) => s.insert n k) s) {} }
 
 /-- Per module, until every module runs the plan: `#rel_compile` runs each closed definition's `(n.d.s).plan`. -/
 meta register_option rel_compile.plan : Bool := {
@@ -319,7 +320,8 @@ meta partial def uniPos (k : Name) : MetaM (List Nat) := (go k).run' {} where
       let mut out := []
       for (x, j) in xs.toList.zipIdx do
         unless (← getFVarLocalDecl x).binderInfo.isExplicit && !(← inferType x).isConstOf ``Rel.Obj do continue
-        if body.containsFVar x.fvarId! && !rest.containsFVar x.fvarId! then out := out ++ [j]
+        let some xi := x.fvarId? | throwError "uniPos: `{k}`: its parameter {x} is no local variable"
+        if body.containsFVar xi && !rest.containsFVar xi then out := out ++ [j]
       return out
 
 /-- The Rel term of the body `e` of `d`, `vars` its parameters and `let` items by name; a subterm no rule
@@ -770,9 +772,8 @@ meta def convLawsOf (own : List Name) (cs : Name → Bool) : MetaM (List Name) :
 meta partial def coreflLe? (x : Lean.Expr) : MetaM (Option Lean.Expr) := do
   let x := x.consumeMData
   if x.isAppOfArity ``Eq 1 then return some (← mkAppM ``le_refl #[x])
-  if x.isAppOfArity ``Rel.Core.Rel.corefl 2 then return some (← mkAppM ``Rel.Core.Rel.corefl_le_id #[x.appArg!])
-  if x.isAppOfArity ``Min.min 4 then
-    let (a, b) := (x.appFn!.appArg!, x.appArg!)
+  if let (``Rel.Core.Rel.corefl, #[_, P]) := x.getAppFnArgs then return some (← mkAppM ``Rel.Core.Rel.corefl_le_id #[P])
+  if let (``Min.min, #[_, _, a, b]) := x.getAppFnArgs then
     if let some h ← coreflLe? a then return some (← mkAppOptM ``inf_le_of_left_le #[none, none, a, b, none, h])
     if let some h ← coreflLe? b then return some (← mkAppOptM ``inf_le_of_right_le #[none, none, a, b, none, h])
     return none
@@ -867,12 +868,12 @@ where
     let q ← one memo P
     memo.modify (·.insert P q); return q
   one (memo : IO.Ref (Std.HashMap Lean.Expr Lean.Expr)) (P : Lean.Expr) : MetaM Lean.Expr := do
-    if P.isAppOfArity ``Tm.WF 3 then
-      if let some s := P.appArg!.getAppFn.constName? then
+    if let (``Tm.WF, #[_, _, t]) := P.getAppFnArgs then
+      if let some s := t.getAppFn.constName? then
         if srcs.any (fun _ r => r.s == s) || (← getEnv).contains (s.getPrefix ++ `wf) then
-          return mkAppN (mkConst (s.getPrefix ++ `wf)) P.appArg!.getAppArgs
+          return mkAppN (mkConst (s.getPrefix ++ `wf)) t.getAppArgs
       -- a family's body (`fam`): by its theorem, never computed
-      if let (``Tm.famBody, #[T, I, A, B, t, h]) := P.appArg!.getAppFnArgs then
+      if let (``Tm.famBody, #[T, I, A, B, t, h]) := t.getAppFnArgs then
         return mkAppN (mkConst ``Tm.famBody_WF) #[T, I, A, B, t, ← pf memo (mkApp3 (mkConst ``Tm.WF) A B t), h]
       -- a node by its equation (`Tm.WF.eq_N`), not by `Tm.WF`'s recursor: matching a body kept symbolic
       -- (a family's `Tm.famBody`), the kernel would compute it
@@ -962,10 +963,11 @@ meta def Ctx.prem (c : Ctx) (n : Name) (fixed : Array Lean.Expr) (e sub : Lean.E
     throwError "#rel_compile reify: `{c.d}`: the call of {n} is at an object bound inside the definition: {e}"
   let ty := mkApp2 (mkConst ``And) (mkApp2 (mkConst ``Callee.Has) c.δ e) (mkApp2 (mkConst ``Callee.Tab) c.δ sub)
   let m ← mkFreshExprMVarAt c.lctx c.insts ty
+  let .mvar mi := m | throwError "#rel_compile reify: `{c.d}`: the premise {m} of the call of {n} is no metavariable"
   let a ← c.calls.get
   match a.findIdx? fun r => r.c == n && r.fixed == fixed with
-  | some j => c.calls.set (a.modify j fun r => { r with ms := r.ms.push m.mvarId! })
-  | none => c.calls.set (a.push ⟨n, fixed, e, sub, #[m.mvarId!]⟩)
+  | some j => c.calls.set (a.modify j fun r => { r with ms := r.ms.push mi })
+  | none => c.calls.set (a.push ⟨n, fixed, e, sub, #[mi]⟩)
   return m
 
 /-- The row laws that read `e`, a word `h` at its arguments. In a family's body a word whose arguments read the family's
@@ -1270,7 +1272,9 @@ where
       let k ← mkConstWithFreshMVarLevels n
       let (ms, _, ty) ← forallMetaTelescope (← inferType k)
       let some (_, l, r) := ty.eq? | st.restore; return none
-      unless heads l == heads e && (← isDefEq (← inferType l) (← inferType e)) && (← isDefEq l e) && (← ms.allM (·.mvarId!.isAssigned)) do
+      unless heads l == heads e && (← isDefEq (← inferType l) (← inferType e)) && (← isDefEq l e) && (← ms.allM fun m => do
+          let .mvar mi := m | fail m!"the law {n} has the argument {m}, no metavariable"
+          mi.isAssigned) do
         st.restore; return none
       let o ← go c (← instantiateMVars r) A B
       let law ← mkEqSymm (mkAppN k (← ms.mapM instantiateMVars))
@@ -1288,9 +1292,9 @@ where
     if h == ``flip then if let a :: List.nil := ex then
       -- `x°° = x` (`flip (flip x)` is `x` by unfolding, also through a definition whose body is a converse),
       -- read before an inner converse is pushed apart
-      if a.isAppOfArity ``flip 4 then return ← go c a.appArg! A B
+      if let (``flip, #[_, _, _, x]) := a.getAppFnArgs then return ← go c x A B
       if let some a' ← unfoldDefinition? a then
-        if a'.isAppOfArity ``flip 4 then return ← go c a'.appArg! A B
+        if let (``flip, #[_, _, _, x]) := a'.getAppFnArgs then return ← go c x A B
       if let some hc := a.getAppFn.constName? then
         for n in ← callLaws hc do
           if let some o ← byLaw n then return o
@@ -1302,20 +1306,19 @@ where
       -- `(x ≫ y)° = y° ≫ x°`, `(x ⊓ y)° = x° ⊓ y°` (by unfolding, as `⊔`) where every factor has such a law
       -- (`(perm ≫ perm)°`, `(perm ⊓ perm)°`); one without stays whole, its converse run from the side the context knows
       let rec hasLaw (x : Lean.Expr) : MetaM Bool := do
-        if x.isAppOfArity ``Min.min 4 || x.isAppOfArity ``Max.max 4 then
-          return (← hasLaw x.appFn!.appArg!) || (← hasLaw x.appArg!)
+        if let (hm, #[_, _, y, z]) := x.getAppFnArgs then
+          if hm == ``Min.min || hm == ``Max.max then return (← hasLaw y) || (← hasLaw z)
         -- a factor's converse is named: a law onto a call (`perm° = perm`), a row's converse row (`uncons° = cons`),
         -- or a converse's (`x°° = x`)
         (compSpine x).allM fun x => do
           let some c := x.getAppFn.constName? | return false
           return c == ``flip || ((Prim.find? c.lastComponentAsString).bind (·.conv)).isSome || !(← callLaws c).isEmpty ||
             (← coreflLe? x).isSome
-      if (a.isAppOfArity ``Min.min 4 || a.isAppOfArity ``Max.max 4) && (← hasLaw a) then
-        let (x, y) := (a.appFn!.appArg!, a.appArg!)
-        return ← go c (← mkAppM a.getAppFn.constName! #[← mkAppM ``flip #[x], ← mkAppM ``flip #[y]]) A B
-      if a.isAppOfArity ``Relation.Comp 5 then
+      if let (hm, #[_, _, x, y]) := a.getAppFnArgs then
+        if (hm == ``Min.min || hm == ``Max.max) && (← hasLaw a) then
+          return ← go c (← mkAppM hm #[← mkAppM ``flip #[x], ← mkAppM ``flip #[y]]) A B
+      if let (``Relation.Comp, #[_, _, _, x, y]) := a.getAppFnArgs then
         if ← hasLaw a then
-          let (x, y) := (a.appFn!.appArg!, a.appArg!)
           let o ← go c (← mkAppM ``Relation.Comp #[← mkAppM ``flip #[y], ← mkAppM ``flip #[x]]) A B
           let law ← mkEqSymm (← mkAppOptM ``Relation.flip_comp #[none, none, none, x, y])
           return { s := o.s, p := some (← match o.p with | none => pure law | some q => mkEqTrans q law) }
@@ -1443,7 +1446,7 @@ where
           let s ← mkAppM ``Rel.Lang.PF.map #[mkConst ``Rel.Lang.PF.tmAlg, F, lam o.s]
           let el (Z : Lean.Expr) : MetaM Lean.Expr := mkEqRefl (mkApp (mkConst ``Obj.El) Z)
           let law := mkAppN (mkConst ``Rel.Lang.PF.map_den_cast) #[b, F, X, Y, o.s, c.ρ, ← el FX, ← el FY]
-          let e' := mkAppN f (as.set! 5 (mkAppN (mkConst ``Tm.den) #[c.ρ, X, Y, o.s]))
+          let e' := mkAppN f (as.pop.push (mkAppN (mkConst ``Tm.den) #[c.ρ, X, Y, o.s]))
           let law ← mkExpectedTypeHint law (← mkEq (tm ``Tm.den #[c.ρ, FX, FY, s]) e')
           return { s, p := some (← trans? law (← cong e (kidsAt [(R, o)]))) }
     -- a universe `range lo hi` is the `i64` run `Gen.range` read as `uni`, its rows decided (`uni_range_run`)
@@ -1457,7 +1460,8 @@ where
       let U ← mkAppM ``Prod.fst #[mkAppN (mkConst ``Gen.range) #[mkConst ``QAtomicType.i64, mkApp (mkConst ``USize.ofNat) N, w, hw]]
       -- `Tm.uni` at the objects of the node: `Vals ?A n` against `Arr i64 n` names no `?A`
       let (ms, _, r) ← forallMetaTelescope (← inferType (mkConst ``Tm.uni))
-      unless (← isDefEq r (mkApp2 (mkConst ``Tm) A A)) && (← isDefEq ms.back! U) do fail m!"its run {U} is no universe of {A}"
+      let some u := ms.back? | fail "`Tm.uni` takes no argument"
+      unless (← isDefEq r (mkApp2 (mkConst ``Tm) A A)) && (← isDefEq u U) do fail m!"its run {U} is no universe of {A}"
       return { s := ← instantiateMVars (mkAppN (mkConst ``Tm.uni) ms), p := some (← decideArgs (mkApp2 (mkApp3 (mkConst ``uni_range_run) N w hw) lo hi)) }
     -- `μX : φ`, `νX : φ`: `φ` read under a binder, before the `Rel.Core` definitions unfold below
     if h == ``Rel.Core.Rel.mu || h == ``Rel.Core.Rel.nu then if let φ :: List.nil := ex then
@@ -1521,7 +1525,8 @@ where
           let r ← (← conj b).mapM fun (x, p) => do return (x, ← mkAppM ``le_trans #[← mkAppOptM ``inf_le_right #[none, none, a, b], p])
           return l ++ r
         | _ => return [(t, ← mkAppM ``le_refl #[t])]
-      let (s₀, p₀) :: cs := (← conj body).filter (!·.1.containsFVar X.fvarId!)
+      let some Xi := X.fvarId? | fail m!"its bound {X} is no local variable"
+      let (s₀, p₀) :: cs := (← conj body).filter (!·.1.containsFVar Xi)
         | fail m!"νX needs a bound, a conjunct S of its body not mentioning X (⊤ for the whole object): {body}"
       -- the meet of the free conjuncts by the body's own `⊓` (a conjunct past the first makes `body` a meet)
       let (S, hle) ← cs.foldlM (init := (s₀, p₀)) fun (s, p) (x, q) => do
@@ -1554,18 +1559,22 @@ where
       if run && (← ms.anyM onRel) then st.restore; continue
       let as := l.getAppArgs
       -- the objects first: `Obj.El ?B` against a carrier is no unification problem, `?B` against `B` is
-      let tyOk ← if prim then pure ((← isDefEq as[1]! A) && (← isDefEq as[2]! B)) else isDefEq (← inferType l) (← inferType e)
+      let tyOk ← match prim, as with
+        | true, #[_, X, Y, _] => do pure ((← isDefEq X A) && (← isDefEq Y B))
+        | true, _ => fail m!"the law {t}: its side {l} is no `Prim.den` of four arguments"
+        | false, _ => isDefEq (← inferType l) (← inferType e)
       unless tyOk && (← isDefEq r e) do st.restore; continue
       -- a law's side conditions (`hd : d = domRow`, `hf : rowDens.find? … = some …`) decided, or the next law
       let mut ok := true
       for m in ms do
-        if (← m.mvarId!.isAssigned) || !(← isProp (← inferType m)) then continue
+        let .mvar mi := m | fail m!"the law {t} has the argument {m}, no metavariable"
+        if (← mi.isAssigned) || !(← isProp (← inferType m)) then continue
         let t ← instantiateMVars (← inferType m)
         -- an equation between closed terms no `Decidable` instance decides (`hf` on `rowDens`, `ho` on `Prim.objs`) is
         -- cited as `rfl`: Meta's unifier does not unfold string and list tests that far, the kernel checks it at `d.src`
         let byRfl : MetaM Bool := do
           let some (_, a, _) := t.eq? | return false
-          m.mvarId!.assign (← mkExpectedTypeHint (← mkEqRefl a) t); return true
+          mi.assign (← mkExpectedTypeHint (← mkEqRefl a) t); return true
         -- an equation of two different constructors (`A = .long` at a product object) is false: the next law, since the
         -- proofs below are checked only by the kernel
         if let some (_, a, b) := t.eq? then
@@ -1580,7 +1589,7 @@ where
         let law := mkAppN k (← ms.mapM instantiateMVars)
         let law ← if run then mkEqSymm law else pure law
         return { s := o.s, p := some (← match o.p with | none => pure law | some q => mkEqTrans q law) }
-      let (row, ss) := (as[0]!, as[3]!)
+      let #[row, _, _, ss] := as | fail m!"the law {t}: its side {l} is no `Prim.den` of four arguments"
       let args ← sems (← instantiateMVars ss)
       let os ← args.mapM fun (X, Y, T) => do return (X, Y, T, ← go c T X Y)
       let s := os.foldl (fun f (X, Y, _, o) => mkAppN (mkConst ``Tm.arg) #[A, B, X, Y, f, o.s])
@@ -1621,6 +1630,7 @@ where
   parts (c : Ctx) (i ρ : Lean.Expr) (ps : IO.Ref (Array (Lean.Expr × Lean.Expr × Lean.Expr × Bool))) (e : Lean.Expr) :
       MetaM Lean.Expr := do
     let e := e.consumeMData.headBeta
+    let some iv := i.fvarId? | throwError "#rel_compile reify: `{c.d}`: the key {i} is no local variable"
     let slot (P U V : Lean.Expr) (fib : Bool) : MetaM Lean.Expr := do
       let a ← ps.get
       let j ← match a.findIdx? fun (P', _, _, f) => f == fib && P' == P with
@@ -1628,12 +1638,12 @@ where
         | none => ps.set (a.push (P, U, V, fib)); pure a.size
       return mkApp4 (mkConst ``Val.v) ρ (mkNatLit j) U V
     if let some (F, U, V) := fibre? i e then return ← slot F U V true
-    if !e.containsFVar i.fvarId! && !e.hasLooseBVars then
+    if !e.containsFVar iv && !e.hasLooseBVars then
       if let (``_root_.Rel, #[a, b]) := (← whnfR (← inferType e)).getAppFnArgs then
         if let (some U, some V) := (elObj? a, elObj? b) then return ← slot e U V false
     let .app .. := e | return e
     let (f, as) := (e.getAppFn, e.getAppArgs)
-    if let some n := f.constName? then if (← c.src? n).isSome && e.containsFVar i.fvarId! then
+    if let some n := f.constName? then if (← c.src? n).isSome && e.containsFVar iv then
       if let some u ← unfoldDefinition? e then return ← parts c i ρ ps u
     return mkAppN f (← as.mapM (parts c i ρ ps))
   /-- `fam fun i => φ : I ⟶ X×Y`: the parts of `φ` (`parts`) the arguments of a call over `I`, each a family `I ⟶ U×V`
@@ -1653,7 +1663,8 @@ where
       let ρb := mkApp2 (mkConst ``Val.mk) v c.δ
       let ps ← IO.mkRef #[]
       let φ ← parts c i ρb ps (b.instantiate1 i)
-      if φ.containsFVar i.fvarId! then fail m!"the key {x} is used other than in a fibre `fib F {x}` or an own definition"
+      let some iv := i.fvarId? | fail m!"the key {x} is no local variable"
+      if φ.containsFVar iv then fail m!"the key {x} is used other than in a fibre `fib F {x}` or an own definition"
       -- `φ` reads its parts at `ρb` alone: each a slot of `ρb` (`base`), no binder around, new binders past the parts
       let o ← go { c with fam := true, ρ := ρb, base := ρb, binds := [], next := (← ps.get).size, memo := ← IO.mkRef {} } φ X Y
       let t ← instantiateMVars o.s
@@ -1806,6 +1817,7 @@ meta def reifyDef (srcs : NameMap Src) (leaves : NameMap (List Name)) (ps : Part
       let δ := mkApp (mkConst ``Val.δ) ρ
       -- the table the body's calls read, known once they are all read: each read's premise is given from `hT` then
       let tab ← mkFreshExprMVar (mkConst ``Defs)
+      let .mvar tabId := tab | throwError "#rel_compile reify: `{d}`: its table {tab} is no metavariable"
       withLocalDeclD `hT (mkApp2 (mkConst ``Callee.Tab) δ tab) fun hT => do
       let slots ← pars.toList.zipIdx.mapM fun (p, k) => do
         let (``Hom, #[X, Y]) := (← inferType p).consumeMData.getAppFnArgs
@@ -1838,7 +1850,7 @@ meta def reifyDef (srcs : NameMap Src) (leaves : NameMap (List Name)) (ps : Part
       -- code finds this one's (compiled later, on demand, a callee had no code: "Failed to find LCNF signature")
       try withOptions (fun o => Elab.async.set o false) <| compileDecls #[sName, defsName]
       catch ex => throwError "#rel_compile reify: `{d}`: {sName} does not compile: {ex.toMessageData}"
-      tab.mvarId!.assign (mkAppN (mkConst defsName) fixed)
+      tabId.assign (mkAppN (mkConst defsName) fixed)
       -- each read's premise: its entry the head of its suffix of the table, its callee's table next; `h` the suffix's
       let mem (x l : Lean.Expr) : MetaM Lean.Expr := mkAppM ``Membership.mem #[l, x]
       let mut h := hT
@@ -1944,6 +1956,9 @@ meta partial def heads : Res → List String
   | ⟨_, _, t⟩ => (match t with | .prim r => [s!"prim {r.sym}"] | .call c _ _ => [s!"call {c.lastComponentAsString}"] | _ => [])
     ++ t.inner.flatMap heads
 
+/-- The kept declaration a program's definition `x` is, by its short name: `planRun`'s `lean`. -/
+meta def leanOf (keep : List Name) (x : String) : Option Name := keep.find? (short · == x)
+
 /-- The terms that run (den-functor design §0, arrow (2)): each closed definition `x`, `lean x` the Lean one, runs `s.plan`,
     `s` its reified term (`srcOf?`), the term `x.den` is about, closed on its source's universe where the read closes its own
     (`closeRes`); one reify does not read keeps the read's term. A plan that still needs keys computes no whole table:
@@ -1992,6 +2007,14 @@ meta def planRun (n : Name) (r : Expand.Read) (lean : String → Option Name) : 
       throwError "#rel_compile: `{x}` is output whole, but its term needs keys: write the universe of its source \
         before it (`X.U ≫ …`)"
   return (ds, pr, cs, th, objs, os, io, ks ++ kd, dens, srcs, P.tests cd)
+
+
+/-- The read `r` of the program `n` as it ran: planned (`planRun`) where `#rel_compile` ran it on the plan, with the
+    declarations it kept (`plannedExt`), else `r` itself. -/
+meta def planAsRan (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
+  match (plannedExt.getState (← getEnv)).find? n with
+  | some keep => planRun n r (leanOf keep)
+  | none => pure r
 
 end Reify
 
@@ -2078,7 +2101,7 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
   let run (keep : List Name) (gaps : IO.Ref (List (Name × MessageData))) (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
     gaps.set (← Reify.reifyAll n ps r.2.2.2.2.1 keep)
     -- on its own heartbeats, as each read is: the reads' sum is no cost of the plan
-    if plan then withCurrHeartbeats (Reify.planRun n r fun x => keep.find? (short · == x)) else pure r
+    if plan then withCurrHeartbeats (Reify.planRun n r (Reify.leanOf keep)) else pure r
   let compile (keep : List Name) : CommandElabM Bool := do
     let n := (← get).messages.toList.length
     let prog ← liftTermElabM (program keep known)
@@ -2092,7 +2115,7 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
         note "gap" c why
     for c in keep do if (← getEnv).contains (c ++ `den) then note "den" c m!""
     for c in keep do modifyEnv (compiledExt.addEntry · (c, (← getCurrNamespace) ++ stx[1].getId))
-    if plan then modifyEnv (plannedExt.addEntry · ((← getCurrNamespace) ++ stx[1].getId))
+    if plan then modifyEnv (plannedExt.addEntry · ((← getCurrNamespace) ++ stx[1].getId, keep))
     return true
   let s ← get
   if ← try compile own catch _ => pure false then return
