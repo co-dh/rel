@@ -1313,7 +1313,7 @@ def Code.program (D : Defs) (ds : List Res) : Defs × List Res :=
       -- cut again until no part is read twice: a part read inside another cut one and once more outside is an
       -- argument twice in the new body; each round's derived entry pushed first, its caller reads it
       let mut t := e.t
-      for r in List.range (e.t.size + 1) do
+      for r in [0:e.t.size + 1] do
         let cut ← modifyGet fun (s : Shares) =>
           let (c, l) := (cutE (Held.dem s.2.1) r ⟨e.c, e.os, e.ks, e.A, e.B, t⟩).run s.2.2.2; (c, s.1, s.2.1, s.2.2.1, l)
         match cut with
