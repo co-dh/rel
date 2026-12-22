@@ -1253,18 +1253,20 @@ def Tm.cuttable (D : Defs) (hw : Defs.wf D = true) (fm : Calls fun A B => Option
     given `e`'s parameters (each at the one pair its body reads it at) then the parts: within one call of `e` each
     such part is computed once (`Tm.derived_den`). -/
 def Entry.cut (D : Defs) (hw : Defs.wf D = true) (fm : Calls fun A B => Option (FiltFn A B))
-    (cf : Calls fun _ _ => Bool) (cd : CallDem) (e : Entry) : StateM Expand.Lits (Except (Option String) (Entry × Tm e.A e.B)) := do
+    (cf : Calls fun _ _ => Bool) (cd : CallDem) (r : Nat) (e : Entry) : StateM Expand.Lits (Except (Option String) (Entry × Tm e.A e.B)) := do
   if e.ks.isEmpty then return .error none
   let t := e.t
   let ok {C D' : Obj} (p : Tm C D') := Tm.cuttable D hw fm cf cd e.ks t.bv p
   let key {C D' : Obj} (p : Tm C D') : StateM Expand.Lits (Option Lean.Expr) := fun l =>
     match (Expand.tmE p).run l with | .ok (k, l) => (some k, l) | .error _ => (none, l)
   -- each cuttable part's copies, by its key, nested ones included
-  let (_, l, n) := (t.walkCut (σ := Expand.Lits × Std.HashMap Lean.Expr Nat) (fun p => fun (l, n) =>
-      if !ok p then (none, l, n) else match key p l with
-        | (some k, l) => (none, l, n.insert k (n.getD k 0 + 1))
-        | (none, l) => (none, l, n))).run (← get, {})
+  let (_, l, n, bad) := (t.walkCut (σ := Expand.Lits × Std.HashMap Lean.Expr Nat × List String) (fun p => fun (l, n, bad) =>
+      if !ok p then (none, l, n, bad) else match (Expand.tmE p).run l with
+        | .ok (k, l) => (none, l, n.insert k (n.getD k 0 + 1), bad)
+        | .error m => (none, l, n, bad ++ [s!"{(p.headArgs.map (·.1)).getD .anonymous}: {m}"]))).run (← get, {}, [])
   set l
+  -- a part with no key cannot be matched with its copies: reported, never left inline unheard
+  unless bad.isEmpty do return .error (some s!"a part has no key (Expand.tmE): {bad}")
   if !n.toList.any (·.2 ≥ 2) then return .error none
   let base := (t.fv ++ t.bv ++ e.ks).foldl max 0 + 1
   -- outermost first: a part inside a cut copy is computed with it
@@ -1284,16 +1286,16 @@ def Entry.cut (D : Defs) (hw : Defs.wf D = true) (fm : Calls fun A B => Option (
     | _ => return .error (some s!"parameter {k} read at two pairs of objects")
   let bs := vs ++ ps.map fun (_, i, p) => (i, p)
   if !t'.fv.all (bs.map (·.1)).contains then return .error (some "the body reads a variable that is no parameter")
-  let c := Lean.Name.str e.c "_part"  -- read back by `Lean.Name.part?`
+  let c := Lean.Name.num (.str e.c "_part") r  -- read back by `Lean.Name.part?`
   return .ok (⟨c, e.os, bs.map (·.1), e.A, e.B, t'⟩, (Tm.call c none e.os).applyAll (bs.map (·.2)))
 
-/-- The entries of `D` with parameters that `Entry.cut` leaves whole, and why: a parameter at two pairs is the one
-    reason that leaves a part read twice computed twice. -/
+/-- The entries of `D` that `Entry.cut` leaves whole although a part is read twice, and why (a parameter read at two
+    pairs, a variable that is no parameter, a part with no key). -/
 def Defs.uncut (D : Defs) : List (Lean.Name × String) :=
   if hw : Defs.wf D = true then
     let cd := Held.dem (D.reverse.foldl (fun d e => Held.push Entry.demFn e d) [])
     (Id.run ((D.filterMapM fun e => do
-      match ← Entry.cut D hw (Defs.filt D hw) (Defs.corefl D) cd e with
+      match ← Entry.cut D hw (Defs.filt D hw) (Defs.corefl D) cd 0 e with
       | .error m => pure (m.map (e.c, ·))
       | .ok _ => pure none).run {})).1
   else [(.anonymous, "the table is not Defs.wf")]
@@ -1303,22 +1305,25 @@ def Defs.uncut (D : Defs) : List (Lean.Name × String) :=
     once per program: `emit` builds it once per program, as the constant `n.shares`. -/
 def Code.program (D : Defs) (ds : List Res) : Defs × List Res :=
   -- the matchers' readings of `D` built once, not per entry
-  let cutE : CallDem → (e : Entry) → StateM Expand.Lits (Except (Option String) (Entry × Tm e.A e.B)) :=
-    if hw : Defs.wf D = true then let fm := Defs.filt D hw; let cf := Defs.corefl D; fun cd e => Entry.cut D hw fm cf cd e
-    else fun _ _ => pure (.error none)
+  let cutE : CallDem → Nat → (e : Entry) → StateM Expand.Lits (Except (Option String) (Entry × Tm e.A e.B)) :=
+    if hw : Defs.wf D = true then let fm := Defs.filt D hw; let cf := Defs.corefl D; fun cd r e => Entry.cut D hw fm cf cd r e
+    else fun _ _ _ => pure (.error none)
   let go : StateM Shares (List Res) := do
     for e in D.reverse do
-      let cut ← modifyGet fun (s : Shares) => let (r, l) := (cutE (Held.dem s.2.1) e).run s.2.2.2; (r, s.1, s.2.1, s.2.2.1, l)
-      match cut with
-      | .ok (c, b) =>
-        -- the derived entry first: its caller reads it
-        let t ← c.t.number true
-        modify (Shares.push ⟨c.c, c.os, c.ks, c.A, c.B, t⟩)
-        let b ← b.number true
-        modify (Shares.push ⟨e.c, e.os, e.ks, e.A, e.B, b⟩)
-      | .error _ =>
-        let t ← e.t.number true
-        modify (Shares.push ⟨e.c, e.os, e.ks, e.A, e.B, t⟩)
+      -- cut again until no part is read twice: a part read inside another cut one and once more outside is an
+      -- argument twice in the new body; each round's derived entry pushed first, its caller reads it
+      let mut t := e.t
+      for r in List.range (e.t.size + 1) do
+        let cut ← modifyGet fun (s : Shares) =>
+          let (c, l) := (cutE (Held.dem s.2.1) r ⟨e.c, e.os, e.ks, e.A, e.B, t⟩).run s.2.2.2; (c, s.1, s.2.1, s.2.2.1, l)
+        match cut with
+        | .ok (c, b) =>
+          let u ← c.t.number true
+          modify (Shares.push ⟨c.c, c.os, c.ks, c.A, c.B, u⟩)
+          t := b
+        | .error _ => break
+      let b ← t.number true
+      modify (Shares.push ⟨e.c, e.os, e.ks, e.A, e.B, b⟩)
     ds.mapM fun (r : Res) => do pure (⟨r.1, r.2.1, ← r.2.2.number⟩ : Res)
   let (r, D', _) := go.run ([], [], {}, {})
   (D', r)

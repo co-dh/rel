@@ -181,9 +181,10 @@ def _root_.Lean.Name.slot? : Lean.Name → Option Nat
   | .num `_slot k => some k
   | _ => none
 
-/-- The entry an entry derived by cutting its repeated parts (`Entry.cut`) was cut from: its name is `c._part`. -/
+/-- The entry an entry derived by cutting its repeated parts (`Entry.cut`) was cut from: its name is `c._part.r`, `r`
+    the round of the cut. -/
 def _root_.Lean.Name.part? : Lean.Name → Option Lean.Name
-  | .str c "_part" => some c
+  | .num (.str c "_part") _ => some c
   | _ => none
 
 /-- The closed part numbered `k`: a nullary call of its slot, whose term is the share table's entry `k`. -/
