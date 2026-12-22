@@ -564,10 +564,10 @@ def once (env : Env) (p : Pos) (n : String) (qs : List Param) (e : Expr) (ty : O
     let mc ← Lean.getMCtx
     -- a universe the call gives at an unbounded number object (`num`) is its `𝟙`, run on demand (`callArgs`): the body
     -- is built under that bit, as the expansion at the call's object is (`uniPart` reads `u.dem`)
-    let dv := q.demVars; let δ : Dem := ⟨fun j => dv.contains j || ub.getD j false, noCalls⟩
+    let δ := q.demBits ub
     -- the denotation reads the body that runs: the build path makes no call (`build`'s `.call` is its expansion)
     let whole := build objs mc p false δ q
-    let keyedB := kq.map fun kx => let kδ : Dem := ⟨(kx.demVars.contains ·), noCalls⟩; build objs mc p false kδ kx
+    let keyedB := kq.map fun kx => build objs mc p false kx.demBits kx
     let tst := (test objs mc p false δ q).map fun ⟨A, B, t⟩ => (⟨.prod A B, .prod A B, t⟩ : Res)
     match ← fits whole, ← keyedB.mapM fits, ← fits tst with
     | .ok res, _, _ => pure (mk res (.ok res) false false)
@@ -633,7 +633,7 @@ def callDef (env : Env) (dp : Pos) (n : String) (qs : List Param) (e : Expr) (ty
         -- the first form the argument (a family: its relation from the index) builds in: closed, run on demand,
         -- tested on pairs; else closed, whose build reports why
         let st ← get; let mc ← Lean.getMCtx
-        let δ : Dem := ⟨(xe.demVars.contains ·), noCalls⟩
+        let δ := xe.demBits
         let bx := build st.objs mc p false δ xe
         let f : Option Bool :=
           if (build st.objs mc p false δ (Pre.close p xe a why)).toOption.isSome then none
@@ -706,7 +706,7 @@ def callDef (env : Env) (dp : Pos) (n : String) (qs : List Param) (e : Expr) (ty
 def top (env : Env) (mc : Lean.MetavarContext) (p : Pos) (e : Expr) (r : Arg) (den : Bool := false)
     (part : Bool := false) : Except Err Top := do
   let (q, s, t) := r.plain
-  let δ : Dem := ⟨(q.demVars.contains ·), noCalls⟩
+  let δ := q.demBits
   -- a denotation-only term is never run, so where its source has no universe it has no left context to key on
   let generic := (zonk mc s).bases.any fun n => (env.objs.lookup n).any (·.fullUniverse)
   let open_ := den && (part || generic || (uniOf env.objs (zonk mc s)).isNone)
@@ -1177,7 +1177,7 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
         if s.poly || t.poly || aliased then env := { env with defs := (n, each) :: env.defs }; continue
         let q := if (uniOf env.objs s).isSome then Pre.close p q s noLeft else q
         if (uniOf env.objs s).isSome then srcs := srcs ++ [(n, p, s)]
-        let δ : Dem := ⟨(q.demVars.contains ·), noCalls⟩
+        let δ := q.demBits
         let c := Parse.constOf own n
         let res@⟨_, _, tm⟩ ← match build env.objs mc p false δ q, test env.objs mc p false δ q with
           | .ok r, _ => pure r

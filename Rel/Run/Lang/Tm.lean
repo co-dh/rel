@@ -218,15 +218,59 @@ theorem nameEq_iff {a b : Lean.Name} : nameEq a b = true ↔ a = b := by
 /-- The table's key comparison: `nameEq`, which the kernel reduces. -/
 local instance (priority := high) : DecidableEq Lean.Name := fun _ _ => decidable_of_iff _ nameEq_iff
 
+/-- What one entry reads as, computed, at its key: a table's reading is a list of these. Data, because the compiler
+    eta-expands a recursion that returns a function, and then every call runs the entries below it again. -/
+structure Held (γ : Obj → Obj → Type) where
+  c : Lean.Name
+  os : List Obj
+  A : Obj
+  B : Obj
+  v : γ A B
+
+/-- `e`'s value computed from those of the entries after it, put before them. -/
+def Held.push {γ : Obj → Obj → Type} (f : (e : Entry) → List (Held γ) → γ e.A e.B) (e : Entry) (m : List (Held γ)) :
+    List (Held γ) := ⟨e.c, e.os, e.A, e.B, f e m⟩ :: m
+
+/-- Each entry's value, computed once. -/
+def Held.all {γ : Obj → Obj → Type} (f : (e : Entry) → List (Held γ) → γ e.A e.B) : Defs → List (Held γ)
+  | [] => []
+  | e :: ds => Held.push f e (Held.all f ds)
+
+/-- The value at a key. -/
+def Held.find {γ : Obj → Obj → Type} : List (Held γ) → Calls fun A B => Option (γ A B)
+  | [], _, _, _, _ => none
+  | e :: m, c, os, A, B => if h : e.c = c ∧ e.os = os ∧ e.A = A ∧ e.B = B then some (h.2.2.1 ▸ h.2.2.2 ▸ e.v)
+      else Held.find m c os A B
+
+/-- The value at a key, `z` where there is none. -/
+def Held.look {β : Obj → Obj → Type} (z : (A B : Obj) → β A B) (m : List (Held β)) : Calls β :=
+  fun c os A B => (Held.find m c os A B).getD (z A B)
+
+/-- A value given arguments `α`: computed already where it takes none. -/
+inductive Held.Fn (α β : Type) where
+  | val (b : β)
+  | fn (f : α → β)
+
+def Held.Fn.app {α β : Type} : Held.Fn α β → α → β
+  | .val b, _ => b
+  | .fn f, a => f a
+
 /-- The table read entry by entry: at the key of `e :: ds`, `f e` given the reading of `ds` (what its body's calls
-    read); `z` at a key no entry has. Every per-entry pass is one (`Defs.den`, `Defs.dem`, the code), so each reads
-    a body once per entry, never a copy at a call. -/
-def Defs.read {β : Obj → Obj → Type} (z : (A B : Obj) → β A B) (f : (e : Entry) → Calls β → β e.A e.B) :
-    Defs → Calls β
-  | [] => fun _ _ A B => z A B
-  -- `v` bound outside the key test: a reading held as a value computes each entry's `f` once, not once per call
-  | e :: ds => let m := Defs.read z f ds; let v := f e m
-    fun c os A B => if h : e.c = c ∧ e.os = os ∧ e.A = A ∧ e.B = B then h.2.2.1 ▸ h.2.2.2 ▸ v else m c os A B
+    read); `z` at a key no entry has (`Defs.read_cons`). Every per-entry pass is one (`Defs.den`, `Defs.dem`, the code),
+    so each reads a body once per entry, never a copy at a call. `macro_inline`, as is each reading below: the list is
+    computed where the reading is written and held in the closure, not computed again by each call. -/
+@[macro_inline] def Defs.read {β : Obj → Obj → Type} (z : (A B : Obj) → β A B)
+    (f : (e : Entry) → Calls β → β e.A e.B) (D : Defs) : Calls β :=
+  Held.look z (Held.all (fun e m => f e (Held.look z m)) D)
+
+theorem Defs.read_cons {β : Obj → Obj → Type} {z : (A B : Obj) → β A B} {f : (e : Entry) → Calls β → β e.A e.B}
+    {e : Entry} {ds : Defs} {c : Lean.Name} {os : List Obj} {A B : Obj} : Defs.read z f (e :: ds) c os A B =
+      if h : e.c = c ∧ e.os = os ∧ e.A = A ∧ e.B = B then h.2.2.1 ▸ h.2.2.2 ▸ f e (Defs.read z f ds)
+      else Defs.read z f ds c os A B := by
+  simp only [Defs.read, Held.look, Held.all, Held.push, Held.find]
+  split
+  · rename_i h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
+  · rfl
 
 /-- The entry at the key `(c, os)` at `A ⟶ B`: its parameters and body, and the entries after it, which it reads. -/
 def Defs.find? (D : Defs) : Calls fun A B => Option (List Nat × Tm A B × Defs) :=
@@ -270,7 +314,7 @@ def Defs.wf : Defs → Bool
   | e :: ds => !Defs.has ds e.c e.os e.A e.B && e.t.callAll (Defs.has ds) && Defs.wf ds
 
 /-- Each entry's `Tm.sizeW`: its body's size with its calls read at the entries after it. -/
-def Defs.size (D : Defs) : Calls fun _ _ => Nat := D.read (fun _ _ => 0) fun e m => e.t.sizeW m
+@[macro_inline] def Defs.size (D : Defs) : Calls fun _ _ => Nat := D.read (fun _ _ => 0) fun e m => e.t.sizeW m
 
 theorem Defs.wf_tail {e : Entry} {ds : Defs} (h : Defs.wf (e :: ds) = true) : Defs.wf ds = true := by
   simp only [Defs.wf, Bool.and_eq_true] at h; exact h.2
@@ -330,7 +374,7 @@ theorem Defs.read_ind {β : Obj → Obj → Type} {z : (A B : Obj) → β A B} {
   | [], _, c, os, A, B => hz c os A B
   | e :: ds, hf, c, os, A, B => by
     have ih := Defs.read_ind Q hz (D := ds) fun e' h => hf e' (List.mem_cons_of_mem _ h)
-    simp only [Defs.read]
+    rw [Defs.read_cons]
     split
     · rename_i h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
       exact hf e List.mem_cons_self _ ih
@@ -350,19 +394,19 @@ theorem Defs.size_find : ∀ {D : Defs}, Defs.wf D = true → ∀ {c : Lean.Name
   | e :: ds, hw, c, os, A, B, ks, b, D', hf => by
     have hne := fun {c os A B} (h : Defs.has ds c os A B = true) => Defs.wf_ne hw (c := c) (os := os) (A := A) (B := B) h
     have hc : ∀ c os A B, Defs.has ds c os A B = true → Defs.size ds c os A B = Defs.size (e :: ds) c os A B :=
-      fun c os A B h => by simp only [Defs.size, Defs.read, dif_neg (hne h)]
+      fun c os A B h => by simp only [Defs.size, Defs.read_cons, dif_neg (hne h)]
     simp only [Defs.find?] at hf
     split at hf
     · rename_i h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
       simp only [Option.some.injEq, Prod.mk.injEq] at hf; obtain ⟨rfl, rfl, rfl⟩ := hf
       have hw' := hw; simp only [Defs.wf, Bool.and_eq_true] at hw'
       refine ⟨?_, Tm.callAll_mono (fun _ _ _ _ => Defs.has_cons) _ hw'.1.2⟩
-      simp only [Defs.size, Defs.read, dif_pos (And.intro rfl (And.intro rfl (And.intro rfl rfl)))]
+      simp only [Defs.size, Defs.read_cons, dif_pos (And.intro rfl (And.intro rfl (And.intro rfl rfl)))]
       exact Tm.sizeW_congr hc _ hw'.1.2
     · rename_i h
       obtain ⟨ih, ha⟩ := Defs.size_find (Defs.wf_tail hw) hf
       refine ⟨?_, Tm.callAll_mono (fun _ _ _ _ => Defs.has_cons) _ ha⟩
-      simp only [Defs.size, Defs.read, dif_neg h]
+      simp only [Defs.size, Defs.read_cons, dif_neg h]
       exact ih.trans (Tm.sizeW_congr hc _ ha)
 
 /-- The object variables `σ` that make the pattern `o` the object `A`, extending `σ`: none where they cannot. -/
@@ -403,7 +447,7 @@ def Tm.isMap (m : Calls fun _ _ => Bool) : {A B : Obj} → Tm A B → Bool
   | _, _, _ => false
 
 /-- Each entry's `Tm.isMap`, its calls read at the entries after it. -/
-def Defs.isMap (D : Defs) : Calls fun _ _ => Bool := D.read (fun _ _ => false) fun e m => e.t.isMap m
+@[macro_inline] def Defs.isMap (D : Defs) : Calls fun _ _ => Bool := D.read (fun _ _ => false) fun e m => e.t.isMap m
 
 -- `⟨π₂, π₁⟩ ≫ inl` and a call of `α` are maps; `∋` and `π₁ ∪ π₁` are not
 #guard (Tm.comp (.pair .outr .outl) .inl : Tm (.prod .long .long) (.sum (.prod .long .long) .one)).isMap (Defs.isMap [])
@@ -480,8 +524,24 @@ def Tm.dem : {A B : Obj} → Tm A B → Dem → List Bool → optParam Bool fals
   | _, _, .mem, _, _, _ | _, _, .inl, _, _, _ | _, _, .inr, _, _, _ | _, _, .alpha .., _, _, _ | _, _, .prim _, _, _, _
   | _, _, .foldr .., _, _, _ | _, _, .fold .., _, _, _ | _, _, .hylo .., _, _, _ => true
 
+/-- An entry's `Tm.dem` given its arguments' bits: its bit at `lz` false and at `lz` true, each computed when read. -/
+abbrev DemFn := Held.Fn (List Bool) (Thunk Bool × Thunk Bool)
+
+/-- The demand bits held in `m`; `false` at a key it lacks. -/
+def Held.dem (m : List (Held fun _ _ => DemFn)) : CallDem := fun c os A B ds lz =>
+  match Held.find m c os A B with
+  | none => false
+  | some v => let p := v.app ds; if lz then p.2.get else p.1.get
+
+/-- `e`'s `Tm.dem`, its calls read at the entries after it: computed once where `e` has no parameter. -/
+def Entry.demFn (e : Entry) (m : List (Held fun _ _ => DemFn)) : DemFn :=
+  let cd := Held.dem m
+  let bits (ds : List Bool) : Thunk Bool × Thunk Bool :=
+    (⟨fun _ => e.t.dem (Dem.args cd e.ks ds) [] false⟩, ⟨fun _ => e.t.dem (Dem.args cd e.ks ds) [] true⟩)
+  if e.ks.isEmpty then .val (bits []) else .fn bits
+
 /-- Each entry's `Tm.dem`: its body at its arguments' bits, its calls read at the entries after it. -/
-def Defs.dem (D : Defs) : CallDem := D.read (fun _ _ _ _ => false) fun e cd ds lz => e.t.dem (Dem.args cd e.ks ds) [] lz
+@[macro_inline] def Defs.dem (D : Defs) : CallDem := Held.dem (Held.all Entry.demFn D)
 
 /-- `R × S ≜ ⟨π₁R, π₂S⟩` (`Tm.prod_den`): on demand, each operand on its side of the pairs in demand; where none
     are, the product is closed by its source's universe (`closeRes`, `Tm.prodUni`). -/

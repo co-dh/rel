@@ -924,6 +924,12 @@ def Pre.onDemand (x : Pre) : Bool :=
 def Pre.demVars (x : Pre) : List Nat :=
   x.foldShared fun | .var _ k _ _ (some _) => ([k], []) | y => ([], y.subs)
 
+/-- The demand bits a build of `x` starts from: `demVars`, and the variables `ub` marks. The list is held in the
+    result: `(x.demVars.contains ·)` walks `x` again for each variable it is asked. -/
+def Pre.demBits (x : Pre) (ub : List Bool := []) : Dem :=
+  let dv := x.demVars
+  ⟨fun j => dv.contains j || ub.getD j false, noCalls⟩
+
 
 /-- The first occurrence of `X`, the variable `k` of `fx` (`μX`, `νX`), where the body is not monotonic in it:
     under an operator that is not, or under an odd number of antitone places, `why` the last of them. -/
