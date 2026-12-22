@@ -1982,24 +1982,14 @@ meta def planRun (n : Name) (r : Expand.Read) (keep : List Name) : MetaM Expand.
   -- (`Defs.wf`), planned once (`Defs.planAt`): what every term is planned against and the program's code reads
   -- the closed definitions are the kept ones of no binder, each with its term `n.d.s` (a kept one reify did not read
   -- has no `d.den`, refused); each the read built is one of them, the read's term never runs
+  -- a universe or an element is no definition of the program: it is read with its object (`decl`)
+  let pt ← parts keep
   let read ← keep.filterMapM fun d => do
-    if (← getConstInfo d).type.consumeMData.isForall then return none
+    if (← getConstInfo d).type.consumeMData.isForall || pt.uni.any (·.2.1 == d) || pt.elems.any (·.2.1 == d) then return none
     return (← srcOf? d).map fun r => (short d, d, r.s)
   let built := ds ++ ks
   for (x, _) in built do
     unless (read.lookup x).isSome do throwError "#rel_compile: `{x}`: no kept definition `{x}` has its term `{x}.src`"
-  -- and each own definition with relation parameters at no object variable, run on tables (`emit`'s `c.run`)
-  let pars ← os.filterMapM fun o => do
-    let .str p x := o.const | return none
-    let some d := (if p == n && !o.params.isEmpty && o.gen.isEmpty then lean x else none) | return none
-    let some r ← srcOf? d | return none
-    if (← inferType (mkConst r.s)).isForall then return none
-    return some (o.const, x, d, r.s)
-  let tabs ← (read.map (·.2.2) ++ pars.map (·.2.2.2)).mapM fun (s : Name) =>
-    unsafe evalExpr Defs (mkConst ``Defs) (mkConst (s.getPrefix ++ `defs))
-  let P := Defs.planAt <| (tabs.flatten ++ D).foldr (fun e acc => if acc.any (fun e' => e'.c == e.c && e'.os == e.os) then acc else e :: acc) []
-  let cd := P.dem
-  -- each definition on its own heartbeats, as `reifyAll` reads each: the reify before it spent the command's
   -- the term `s : Tm A B` as its value
   let resOf (x : String) (s : Name) : MetaM Res := do
     let (``Tm, #[A, B]) := (← whnfR (← inferType (mkConst s))).getAppFnArgs
@@ -2007,6 +1997,27 @@ meta def planRun (n : Name) (r : Expand.Read) (keep : List Name) : MetaM Expand.
     let e := mkApp4 (mkConst ``Sigma.mk [0, 0]) o' (Expand.sigM ``Tm) A (mkApp4 (mkConst ``Sigma.mk [0, 0]) o'
       (.lam `B o' (mkApp2 (mkConst ``Tm) A (.bvar 0)) .default) B (mkConst s))
     unsafe evalExpr Res (mkConst ``Res) e
+  let defsOf (s : Name) : MetaM Defs := unsafe evalExpr Defs (mkConst ``Defs) (mkConst (s.getPrefix ++ `defs))
+  -- and each own definition with relation parameters at no object variable, run on tables (`emit`'s `c.run`): its
+  -- entry `(d, [])` as a call of it builds one (`reify`'s `call`: parameters `0 … k-1`), before the calls it reads
+  let pars ← os.filterMapM fun o => do
+    let .str p x := o.const | return none
+    let some d := (if p == n && !o.params.isEmpty && o.gen.isEmpty then lean x else none) | return none
+    let some r ← srcOf? d | return none
+    if (← inferType (mkConst r.s)).isForall then return none
+    let ps ← forallTelescope (← getConstInfo d).type fun xs _ => xs.toList.mapM fun y => do
+      let (``Hom, #[X, Y]) := (← inferType y).consumeMData.getAppFnArgs
+        | throwError "#rel_compile: `{x}`: its parameter {y} is no relation `X ⟶ Y`"
+      return (← unsafe evalExpr Obj o' X, ← unsafe evalExpr Obj o' Y)
+    -- the declaration takes the relations, not the walk's constant: `U`'s walk constant is no parameter of `P.U`
+    if ps.isEmpty then return none
+    let ⟨A, B, t⟩ ← withCurrHeartbeats (resOf x r.s)
+    return some (o.const, x, d, ps, ({ c := d, os := [], ks := List.range ps.length, A, B, t } : Entry) :: (← defsOf r.s))
+  let tabs ← read.mapM fun (_, _, s) => defsOf s
+  let P := Defs.planAt <| (tabs.flatten ++ (pars.map (·.2.2.2.2)).flatten ++ D).foldr (fun e acc => if acc.any (fun e' => e'.c == e.c && e'.os == e.os) then acc else e :: acc) []
+  let cd := P.dem
+  let T := P.tests cd
+  -- each definition on its own heartbeats, as `reifyAll` reads each: the reify before it spent the command's
   let ds ← read.mapM fun (x, d, s) => withCurrHeartbeats do
     let v ← resOf x s
     let p : Res := ⟨v.1, v.2.1, Tm.plan P v.2.2⟩
@@ -2027,25 +2038,24 @@ meta def planRun (n : Name) (r : Expand.Read) (keep : List Name) : MetaM Expand.
       if p.2.2.dem (Dem.empty cd) [] then h.putStrLn s!"  needs keys at {demLeaves ctors cd p}"
       if (← IO.getEnv "REL_PLAN_SHAPE").isSome then h.putStrLn s!"  plan {shape ctors 40 p}\n  build {shape ctors 40 w}"
     return (x, p)
-  -- each of `pars` its reified term planned (`n.d.s`), whose parameter `k` is the slot `k` its tables bind (`Once.binds`)
-  let os ← os.mapM fun o => withCurrHeartbeats do
-    let some (x, d, s) := pars.lookup o.const | return o
-    let v ← resOf x s
-    -- a constant at other objects or parameters is another form of the definition (a division's body at its pair,
-    -- `egli`; a call that fixed a parameter, `rk U`), built as the walk builds it
-    unless v.1 == o.res.1 && v.2.1 == o.res.2.1 do return o
-    let ps ← forallTelescope (← getConstInfo d).type fun xs _ => xs.toList.mapM fun y => do
-      let (``Hom, #[X, Y]) := (← inferType y).consumeMData.getAppFnArgs
-        | throwError "#rel_compile: `{x}`: its parameter {y} is no relation `X ⟶ Y`"
-      return (← unsafe evalExpr Obj o' X, ← unsafe evalExpr Obj o' Y)
-    unless ps.length == o.params.length do return o
-    return { o with res := ⟨v.1, v.2.1, Tm.plan P v.2.2⟩, params := (ps.zip o.params).map fun ((X, Y), (_, _, b)) => (X, Y, b) }
+  -- each of `pars` its table's entry at its key, as every call of it reads it (`Defs.find?`): its body, its parameters
+  -- the slots `0 … k-1` (`Once.binds`), each a table (closed), a universe one of them (`rk U`); registered by its key
+  let os ← os.mapM fun o => do
+    let some (_, x, d, ps, raw) := pars.find? (·.1 == o.const) | return o
+    let some e := List.find? (fun e => e.c == d && e.os.isEmpty) T
+      | throwError "#rel_compile: `{x}`: the table has no entry ({d}, []), which its `.run` calls"
+    unless e.ks == List.range ps.length do
+      throwError "#rel_compile: `{x}`: the entry ({d}, []) binds {e.ks}, and {d} takes {ps.length} relations"
+    let params := ps.map fun (X, Y) => (X, Y, false)
+    -- its denotation the reified term, its calls kept (`Once.den`)
+    let den := (raw.head?.map fun r => (⟨r.A, r.B, r.t⟩ : Res)).getD ⟨e.A, e.B, e.t⟩
+    return { o with key := o.const, res := ⟨e.A, e.B, e.t⟩, den := .ok den, params, forms := ps.map fun _ => none, tst := false, kf := false }
   let (kd, ds) := ds.partition fun (_, p) => p.2.2.dem (Dem.empty cd) []
   for (x, _) in kd do
     if io.any (fun | .output _ _ _ _ _ _ _ k => k == some (Parse.constOf n x) | _ => false) then
       throwError "#rel_compile: `{x}` is output whole, but its term needs keys: write the universe of its source \
         before it (`X.U ≫ …`)"
-  return (ds, pr, cs, th, objs, os, io, kd, dens, srcs, P.tests cd)
+  return (ds, pr, cs, th, objs, os, io, kd, dens, srcs, T)
 
 
 /-- The read `r` of the program `n` as it ran: planned (`planRun`) where `#rel_compile` ran it on the plan, with the
