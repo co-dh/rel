@@ -1967,21 +1967,27 @@ meta partial def heads : Res → List String
 /-- The kept declaration a program's definition `x` is, by its short name: `planRun`'s `lean`. -/
 meta def leanOf (keep : List Name) (x : String) : Option Name := keep.find? (short · == x)
 
-/-- The terms that run (den-functor design §0, arrow (2)): each closed definition `x`, `lean x` the Lean one, runs `s.plan`,
-    `s` its reified term (`srcOf?`), the term `x.den` is about, closed on its source's universe where the read closes its own
-    (`closeRes`); one reify does not read keeps the read's term. A plan that still needs keys computes no whole table:
-    it joins the read's keyed definitions, since no universe is supplied that the source does not write (owner G).
+/-- The terms that run (den-functor design §0, arrow (2)): each closed definition `x` of `keep` runs `s.plan`, `s` its
+    reified term (`srcOf?`), the term `x.den` is about, closed on its source's universe where it has one. A plan that
+    still needs keys computes no whole table: it is a keyed definition, since no universe is supplied that the source
+    does not write (owner G).
     `REL_PLAN_DIFF=<file>` (measurement, temporary): each definition's run term against the read's, and its demand. -/
-meta def planRun (n : Name) (r : Expand.Read) (lean : String → Option Name) : MetaM Expand.Read := do
+meta def planRun (n : Name) (r : Expand.Read) (keep : List Name) : MetaM Expand.Read := do
   let (ds, pr, cs, th, objs, os, io, ks, dens, srcs, D) := r
+  let lean := leanOf keep
   let o' := mkConst ``Obj
   let ctors := (← getConstInfoInduct ``Tm).ctors
   let log ← (← IO.getEnv "REL_PLAN_DIFF").mapM (IO.FS.Handle.mk · .append)
   -- the closed definitions' tables as one, each key once at its last place, so each entry's calls stay after it
   -- (`Defs.wf`), planned once (`Defs.planAt`): what every term is planned against and the program's code reads
-  let read ← ds.filterMapM fun (x, _) => do
-    let some d := lean x | return none
-    return (← srcOf? d).map fun r => (x, r.s)
+  -- the closed definitions are the kept ones of no binder, each with its term `n.d.s` (a kept one reify did not read
+  -- has no `d.den`, refused); each the read built is one of them, the read's term never runs
+  let read ← keep.filterMapM fun d => do
+    if (← getConstInfo d).type.consumeMData.isForall then return none
+    return (← srcOf? d).map fun r => (short d, d, r.s)
+  let built := ds ++ ks
+  for (x, _) in built do
+    unless (read.lookup x).isSome do throwError "#rel_compile: `{x}`: no kept definition `{x}` has its term `{x}.src`"
   -- and each own definition with relation parameters at no object variable, run on tables (`emit`'s `c.run`)
   let pars ← os.filterMapM fun o => do
     let .str p x := o.const | return none
@@ -1989,7 +1995,7 @@ meta def planRun (n : Name) (r : Expand.Read) (lean : String → Option Name) : 
     let some r ← srcOf? d | return none
     if (← inferType (mkConst r.s)).isForall then return none
     return some (o.const, x, d, r.s)
-  let tabs ← (read.map (·.2) ++ pars.map (·.2.2.2)).mapM fun (s : Name) =>
+  let tabs ← (read.map (·.2.2) ++ pars.map (·.2.2.2)).mapM fun (s : Name) =>
     unsafe evalExpr Defs (mkConst ``Defs) (mkConst (s.getPrefix ++ `defs))
   let P := Defs.planAt <| (tabs.flatten ++ D).foldr (fun e acc => if acc.any (fun e' => e'.c == e.c && e'.os == e.os) then acc else e :: acc) []
   let cd := P.dem
@@ -2001,15 +2007,11 @@ meta def planRun (n : Name) (r : Expand.Read) (lean : String → Option Name) : 
     let e := mkApp4 (mkConst ``Sigma.mk [0, 0]) o' (Expand.sigM ``Tm) A (mkApp4 (mkConst ``Sigma.mk [0, 0]) o'
       (.lam `B o' (mkApp2 (mkConst ``Tm) A (.bvar 0)) .default) B (mkConst s))
     unsafe evalExpr Res (mkConst ``Res) e
-  let ds ← ds.mapM fun (x, w) => withCurrHeartbeats do
-    let some s := read.lookup x | return (x, w)
+  let ds ← read.mapM fun (x, d, s) => withCurrHeartbeats do
     let v ← resOf x s
-    unless v.1 == w.1 && v.2.1 == w.2.1 do
-      throwError "#rel_compile: `{x}`: {s} is at {repr v.1} ⟶ {repr v.2.1}, the program reads it at {repr w.1} ⟶ {repr w.2.1}"
     let p : Res := ⟨v.1, v.2.1, Tm.plan P v.2.2⟩
     -- a plan that needs keys is run on its source's universe, where the source has one (`uniOf`): read off `d`'s type
     let p ← if !p.2.2.dem (Dem.empty cd) [] then pure p else do
-      let some d := lean x | pure p
       let (``Hom, #[X, _]) := (← getConstInfo d).type.consumeMData.getAppFnArgs
         | throwError "#rel_compile: `{x}`: {d}'s type is no `Hom X Y`"
       let (objs, a :: _) ← objsAt d objs [X] | throwError "#rel_compile: `{x}`: its source read as no object"
@@ -2019,7 +2021,7 @@ meta def planRun (n : Name) (r : Expand.Read) (lean : String → Option Name) : 
       | .error ε => throwError "#rel_compile: `{x}`: its plan needs keys and {ε.msg}"
     -- a plan that needs keys where the read's term runs closed (`select`, the converse of a fold) joins the keyed
     -- definitions below, as a read that needs keys does: its callers read it at their keys, an output whole is refused there
-    if let some h := log then
+    if let (some h, some w) := (log, built.lookup x) then
       let pl := heads p
       h.putStrLn s!"{n}.{x}: onlyBuild {(heads w).eraseDups.filter (!pl.contains ·)}"
       if p.2.2.dem (Dem.empty cd) [] then h.putStrLn s!"  needs keys at {demLeaves ctors cd p}"
@@ -2043,14 +2045,14 @@ meta def planRun (n : Name) (r : Expand.Read) (lean : String → Option Name) : 
     if io.any (fun | .output _ _ _ _ _ _ _ k => k == some (Parse.constOf n x) | _ => false) then
       throwError "#rel_compile: `{x}` is output whole, but its term needs keys: write the universe of its source \
         before it (`X.U ≫ …`)"
-  return (ds, pr, cs, th, objs, os, io, ks ++ kd, dens, srcs, P.tests cd)
+  return (ds, pr, cs, th, objs, os, io, kd, dens, srcs, P.tests cd)
 
 
 /-- The read `r` of the program `n` as it ran: planned (`planRun`) where `#rel_compile` ran it on the plan, with the
     declarations it kept (`plannedExt`), else `r` itself. -/
 meta def planAsRan (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
   match (plannedExt.getState (← getEnv)).find? n with
-  | some keep => planRun n r (leanOf keep)
+  | some keep => planRun n r keep
   | none => pure r
 
 end Reify
@@ -2142,7 +2144,7 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
     let r := (ds, pr, cs, th, objs, os, io, ks, dens, srcs, D)
     gaps.set (← Reify.reifyAll n ps objs keep)
     -- on its own heartbeats, as each read is: the reads' sum is no cost of the plan
-    if plan then withCurrHeartbeats (Reify.planRun n r (Reify.leanOf keep)) else pure r
+    if plan then withCurrHeartbeats (Reify.planRun n r keep) else pure r
   let compile (keep : List Name) : CommandElabM Bool := do
     let n := (← get).messages.toList.length
     let prog ← liftTermElabM (program keep known)
