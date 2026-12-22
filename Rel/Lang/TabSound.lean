@@ -155,12 +155,32 @@ theorem Defs.unslot_tab {δ : Callee} {D : Defs} (hD : Callee.Tab δ D) : Callee
   exact (hD e (List.mem_filter.1 he).1 ss).trans
     (e.t.unslot_den (Defs.slots_den hD) false ⟨(Val.args e.ks ss).v, δ⟩ rfl).1.symm
 
+/-- Each body that is a call of a derived entry (`Entry.cut`) as that entry's body with the arguments put back,
+    oldest entry first: a derived entry is older than its caller and undone before it, so every round of the cut is. -/
+def Defs.unpart : Defs → Defs
+  | [] => []
+  | e :: ds => let ds' := Defs.unpart ds
+    ⟨e.c, e.os, e.ks, e.A, e.B, e.t.unfold (ds'.filter (·.c.part?.isSome)) fun _ {_ _} _ _ => true⟩ :: ds'
+
+/-- **Cutting changes no meaning**, by `Tm.unfold_den` against the entries after it. -/
+theorem Defs.unpart_tab {δ : Callee} : ∀ {D : Defs}, Callee.Tab δ D → Callee.Tab δ D.unpart
+  | [], h => h
+  | e :: ds, h => by
+    obtain ⟨he, hds⟩ := List.forall_mem_cons.1 h
+    have hds' := Defs.unpart_tab hds
+    exact List.forall_mem_cons.2 ⟨fun ss => (he ss).trans (Tm.unfold_den ⟨(Val.args e.ks ss).v, δ⟩
+      (fun e' h' => hds' e' (List.mem_filter.1 h').1) e.t).symm, hds'⟩
+
+/-- The table a numbered one was made from: slots put back, then cut parts, the derived entries left out. -/
+def Defs.unnumber (D : Defs) : Defs := D.unslot.unpart.filter (·.c.part?.isNone)
+
 /-- **The table a program emits means its source table**: `N` the emitted table (`Defs.wf`: each key once, each body's
-    calls among the entries after it), `S` the source's, whose bodies are `Tm.WF`, `h` that `N` with its slots put back is
-    `S` planned. `N`'s own meaning then reads `S` and the planned `S` entry by entry, the premises of each `d.den`. -/
-theorem Defs.emit_tab {N S : Defs} (hN : Defs.wf N = true) (hS : S.WF) (h : N.unslot = S.planAt.tests cd) :
+    calls among the entries after it), `S` the source's, whose bodies are `Tm.WF`, `h` that `N` with its slots and cut parts put
+    back is `S` planned. `N`'s own meaning then reads `S` and the planned `S` entry by entry, the premises of each `d.den`. -/
+theorem Defs.emit_tab {N S : Defs} (hN : Defs.wf N = true) (hS : S.WF) (h : N.unnumber = S.planAt.tests cd) :
     Callee.Tab (Defs.den N) S.planAt ∧ Callee.Tab (Defs.den N) S :=
-  have hT := (Defs.tests_tab (Defs.planAt_WF hS)).1 (h ▸ Defs.unslot_tab (Defs.den_get hN))
+  have hT := (Defs.tests_tab (Defs.planAt_WF hS)).1 (h ▸ fun e he =>
+    Defs.unpart_tab (Defs.unslot_tab (Defs.den_get hN)) e (List.mem_filter.1 he).1)
   ⟨hT, (Defs.planAt_tab hS).1 hT⟩
 
 /-! ### The planner's functions whose match has no equation lemmas
@@ -264,14 +284,42 @@ def Tm.testMeetT (cd : CallDem) (side : Bool) : {A B : Obj} → Tm A B → Optio
       · rename_i u; show some u.1 = dite _ _ _; rw [dif_pos rfl]
   rw [← this]; unfold Tm.testOne; cases t.testMeet cd side <;> rfl
 
+/-! `cbv` reads a table entry by entry by these: `Defs.dem` and `Defs.slots` unfold to a list of held values applied to
+the key, and where that list rewrites, `cbv` types the application by `Calls` not unfolded and keeps a loose variable. -/
+
+@[cbv_eval] theorem Defs.dem_nil (c : Lean.Name) (os : List Obj) (A B : Obj) (bs : List Bool) (lz : Bool) :
+    Defs.dem [] c os A B bs lz = false := rfl
+
+@[cbv_eval] theorem Defs.dem_cons (e : Entry) (ds : Defs) (c : Lean.Name) (os : List Obj) (A B : Obj) (bs : List Bool) (lz : Bool) :
+    Defs.dem (e :: ds) c os A B bs lz =
+      if e.c = c ∧ e.os = os ∧ e.A = A ∧ e.B = B then e.t.dem (Dem.args (Defs.dem ds) e.ks bs) [] lz
+      else Defs.dem ds c os A B bs lz := by
+  simp only [Defs.dem, Held.dem, Held.all, Held.push, Held.find]
+  by_cases h : e.c = c ∧ e.os = os ∧ e.A = A ∧ e.B = B
+  · obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+    simp only [and_self, dif_pos, if_pos, Entry.demFn]
+    cases e.ks <;> cases lz <;> rfl
+  · simp only [dif_neg h, if_neg h]
+
+@[cbv_eval] theorem Defs.slots_nil (c : Lean.Name) (os : List Obj) (A B : Obj) : Defs.slots [] c os A B = none := rfl
+
+@[cbv_eval] theorem Defs.slots_cons (e : Entry) (ds : Defs) (c : Lean.Name) (os : List Obj) (A B : Obj) :
+    Defs.slots (e :: ds) c os A B =
+      if h : e.c = c ∧ e.os = os ∧ e.A = A ∧ e.B = B then
+        h.2.2.1 ▸ h.2.2.2 ▸ if e.c.slot?.isSome && e.ks.isEmpty && e.t.fv.isEmpty then some (e.t.unslot (Defs.slots ds) false) else none
+      else Defs.slots ds c os A B := by
+  rw [Defs.slots, Defs.read_cons]; rfl
+
+attribute [cbv_opaque] Defs.dem Defs.slots
+
 -- `cbv` evaluates arguments first: a literal's column is data no term pass reads, so it stays as written
 attribute [cbv_opaque] Gen.atom Gen.range Gen.opt Gen.pairV Gen.arrV Gen.setV Gen.nonEmptyV Gen.vecV Gen.bagV Gen.sumV
   Gen.optV Gen.oneV Gen.relV
 
 open Lean Meta Sym.Simp in
-/-- The object arguments of a table read, or of a value held for one, as their values, by reflexivity, before `cbv`
-    rewrites under them: a later argument or the read itself has type `(fun _ _ => T) A B` (`Calls`, `Held`), where
-    `cbv`'s own congruence proof for an argument `A` keeps a loose variable. -/
+/-- The object arguments of a table read as their values, by reflexivity, before `cbv` rewrites under them: the read
+    has type `(fun _ _ => T) A B` (`Calls`), where `cbv`'s own congruence proof for an argument `A` keeps a loose
+    variable. -/
 meta def objArgs : Simproc := fun e => do
   let as := e.getAppArgs
   let as' ← as.mapM fun a => do
@@ -283,10 +331,6 @@ meta def objArgs : Simproc := fun e => do
 
 cbv_simproc ↓ demObjs (Dem.cd _ _ _ _ _) := objArgs
 cbv_simproc ↓ slotObjs (Defs.slots _ _ _ _ _) := objArgs
-cbv_simproc ↓ heldObjs (Held.mk _ _ _ _ _) := objArgs
-cbv_simproc ↓ findObjs (Held.find _ _ _ _ _) := objArgs
-cbv_simproc ↓ lookObjs (Held.look _ _ _ _ _ _) := objArgs
-cbv_simproc ↓ heldDemObjs (Held.dem _ _ _ _ _) := objArgs
 
 /-- Terms of two constructors are not equal, whatever their objects. -/
 theorem Tm.idx_ne {A B A' B' : Obj} {s : Tm A B} {t : Tm A' B'} (h : s ≍ t) (hA : A = A') (hB : B = B')

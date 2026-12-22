@@ -2109,7 +2109,7 @@ meta def addSound (n : Name) (ds : List (String × Option Name)) (src : SrcTab) 
   let join (l r a b ha hb : Lean.Expr) : MetaM Lean.Expr := do
     unless ← withReducible (isDefEq a b) do throwError "the emitted term's value is not the plan's: {a} against {b}"
     mkExpectedTypeHint (← mkEqTrans ha (← mkEqSymm (← mkExpectedTypeHint hb (← mkEq r a)))) (← mkEq l r)
-  let U := mkApp (mkConst ``Defs.unslot) N
+  let U := mkApp (mkConst ``Defs.unnumber) N
   let (a, ha) ← cbvVal U
   let (b, hb) ← cbvVal (← testsOf V)
   let hU ← join U (← testsOf P) a b ha (← atP testsOf hb)
