@@ -1857,7 +1857,15 @@ theorem keep_law {n m : USize} {T : Except String (Tab A B)} {g w : USize} {o ra
 theorem meetV_law {R S : Rel A B} (wR : R.Wf) (wS : S.Wf) {K : Known A B} {t : Tab A B}
     (h : (meetV R S).runE K = .ok t) :
     ∃ r s, R.runE {} = .ok r ∧ S.runE {} = .ok s ∧ ∀ a c, rep t a c ↔ rep r a c ∧ rep s a c := by
-  cases R <;> cases S <;> first
+  cases R <;> cases S
+  case bits.bits =>
+    simp only [meetV, Rel.runE] at h
+    obtain ⟨_, -, h⟩ := bind_ok h; obtain ⟨_, -, h⟩ := bind_ok h
+    split at h
+    · exact keep_law wS (fun _ h => wR.runE Known.wf_empty h) h
+    · obtain ⟨u, s, hu, hs, e⟩ := keep_law wR (fun _ h => wS.runE Known.wf_empty h) h
+      exact ⟨s, u, hs, hu, fun a c => (e a c).trans and_comm⟩
+  all_goals first
     | exact inter_law wR wS h
     | exact keep_law wS (fun _ h => wR.runE Known.wf_empty h) h
     | (obtain ⟨u, s, hu, hs, e⟩ := keep_law wR (fun _ h => wS.runE Known.wf_empty h) h; exact ⟨s, u, hs, hu, fun a c => (e a c).trans and_comm⟩)
@@ -1965,7 +1973,13 @@ theorem meetV_wf {R S : Rel A B} (wR : R.Wf) (wS : S.Wf) : (meetV R S).Wf := by
       (y : Vals B m) (rc : Enc),(Rel.tab t).Wf → (Rel.tab (t >>= (Tab.keepBits · g w o x ra y rc))).Wf :=
     fun t _ _ _ _ _ _ _ wt => tab_wf fun u h => let ⟨v, hv, h⟩ := bind_ok h
       Tab.keepBits_wf h (by subst hv; exact wt)
-  cases R <;> cases S <;> first | exact I _ _ wR wS | exact P _ _ _ _ _ _ _ _ wR | exact P _ _ _ _ _ _ _ _ wS
+  cases R <;> cases S
+  case bits.bits =>
+    exact tab_wf fun u h => by
+      obtain ⟨_, -, h⟩ := bind_ok h; obtain ⟨_, -, h⟩ := bind_ok h
+      split at h <;> obtain ⟨v, hv, h⟩ := bind_ok h
+      exacts [Tab.keepBits_wf h (wR.runE Known.wf_empty hv), Tab.keepBits_wf h (wS.runE Known.wf_empty hv)]
+  all_goals first | exact I _ _ wR wS | exact P _ _ _ _ _ _ _ _ wR | exact P _ _ _ _ _ _ _ _ wS
 
 theorem meetOn_wf {K : Known A B} (hK : K.WF) {T S : Rel A B} (wT : T.Wf) (wS : S.Wf) : (meetOn K T S).Wf := by
   unfold meetOn; split

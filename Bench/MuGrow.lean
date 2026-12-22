@@ -18,7 +18,7 @@ def r : B ⟶ B.L := {(0, [1])}
 def g : B ⟶ B.L := Core.Rel.mu fun X => r ⊔ (pair X r ≫ cat)
 
 -- `#rel_compile` runs `g` and reports the cap in place of its table
-/-- error: #rel_compile: `Bench.MuGrow.g`: rel_program Bench.MuGrow.prog.try: g: the μ at line 0, col 0 ran its cap of 1024 rounds without reaching a fixed point -/
+/-- error: #rel_compile: `Bench.MuGrow.g`: rel_program Bench.MuGrow.prog.try: g: the μ of Bench.MuGrow.g ran its cap of 1024 rounds without reaching a fixed point -/
 #guard_msgs in
 #rel_compile prog
 

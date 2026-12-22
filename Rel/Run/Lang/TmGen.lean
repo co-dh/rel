@@ -486,7 +486,7 @@ def Tm.filt? (D : Defs) (hw : Defs.wf D = true) (fm : Calls fun A B => Option (F
   | _, _, t => t.sel?.map fun f n x _ => pure (f n x, none)
 
 /-- Each closed parameterless entry's `Tm.filt?`, its calls read at the entries after it; any other entry none. -/
-def Defs.filt (D : Defs) (hw : Defs.wf D = true) : Calls fun A B => Option (FiltFn A B) :=
+@[macro_inline] def Defs.filt (D : Defs) (hw : Defs.wf D = true) : Calls fun A B => Option (FiltFn A B) :=
   D.read (fun _ _ => none) fun e fm => if e.ks = [] ∧ e.t.fv = [] then e.t.filt? D hw fm else none
 
 /-- `t` as conjuncts run in the order written: each factor of its composition spine is a filter (`Tm.filt?`) run on
@@ -577,7 +577,7 @@ def Tm.corefl? (cf : Calls fun _ _ => Bool) {B : Obj} (t : Tm B B) : Option (PLi
   | _ => none
 
 /-- Each entry's `Tm.corefl?` at `B ⟶ B`, its calls read at the entries after it. -/
-def Defs.corefl (D : Defs) : Calls fun _ _ => Bool :=
+@[macro_inline] def Defs.corefl (D : Defs) : Calls fun _ _ => Bool :=
   D.read (fun _ _ => false) fun e cf => if h : e.A = e.B then ((h ▸ e.t : Tm e.B e.B).corefl? cf).isSome else false
 
 /-- `b` is the body of `filterBy(p, x) ≜ dom(x) asc(pull(x, p)) x` (`Rel/Programs/Frame`), `x` the variable `kx` at
@@ -987,17 +987,43 @@ termination_by 2 * t.sizeW (Defs.size η.D)
 decreasing_by all_goals simp only [Tm.sizeW] at *; omega
 end
 
-/-- Each entry's code under the codes of the entries after it (`m`), its matchers reading `η`'s whole table (which
+/-- An entry's code given its arguments' codes and bits: its `Rel` where it has no parameter. -/
+abbrev CodeFn (A B : Obj) := Held.Fn (Codes × List Bool) (Rel A B)
+
+/-- The code held in `m`; the error table at a key it lacks. -/
+def Held.code (m : List (Held CodeFn)) : CallCode := fun c os A B xs bs =>
+  match Held.find m c os A B with
+  | none => CallCode.none c os A B xs bs
+  | some v => v.app (xs, bs)
+
+/-- `e`'s code under the codes `m` of the entries after it, beside `η`. -/
+def Entry.codeFn (η : Code) (e : Entry) (m : List (Held CodeFn)) : CodeFn e.A e.B :=
+  let η := { η with cl := Held.code m }
+  match e.ks with
+  | [] => .val (e.t.code η)
+  | ks => .fn fun (xs, bs) => e.t.code (Code.args η ks xs bs)
+
+/-- Each entry's code under the codes of the entries after it (`Defs.code_cons`), its matchers reading `η`'s whole table (which
     reads each key alike, `Defs.wf`): built once per entry, a parameterless entry's `Rel` computed here, so every call
     of it reads that one value (owner decision R). -/
-def Defs.code (η : Code) : Defs → CallCode
-  | [] => CallCode.none
-  | e :: ds =>
-    let m := Defs.code η ds
-    let f : Codes → List Bool → Rel e.A e.B := match e.ks with
-      | [] => let r := e.t.code { η with cl := m }; fun _ _ => r
-      | ks => fun xs bs => e.t.code (Code.args { η with cl := m } ks xs bs)
-    fun c os A B => if h : e.c = c ∧ e.os = os ∧ e.A = A ∧ e.B = B then h.2.2.1 ▸ h.2.2.2 ▸ f else m c os A B
+@[macro_inline] def Defs.code (η : Code) (D : Defs) : CallCode := Held.code (Held.all (Entry.codeFn η) D)
+
+theorem Defs.code_nil {η : Code} : Defs.code η [] = CallCode.none := rfl
+
+theorem Defs.code_cons {η : Code} {e : Entry} {ds : Defs} {c : Lean.Name} {os : List Obj} {A B : Obj} :
+    Defs.code η (e :: ds) c os A B =
+      if h : e.c = c ∧ e.os = os ∧ e.A = A ∧ e.B = B then h.2.2.1 ▸ h.2.2.2 ▸ (match e.ks with
+        | [] => fun _ _ => e.t.code { η with cl := Defs.code η ds }
+        | ks => fun xs bs => e.t.code (Code.args { η with cl := Defs.code η ds } ks xs bs))
+      else Defs.code η ds c os A B := by
+  funext xs bs
+  simp only [Defs.code, Held.all, Held.push]
+  rw [Held.code, Held.find]
+  by_cases h : e.c = c ∧ e.os = os ∧ e.A = A ∧ e.B = B
+  · obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+    simp only [and_self, dif_pos, Entry.codeFn]
+    cases e.ks <;> rfl
+  · simp only [dif_neg h]; rfl
 
 /-- The program's table under no variable, its calls not yet read (`CallCode.none`): what `Defs.code` builds each
     entry's code under. -/
@@ -1054,7 +1080,7 @@ decreasing_by all_goals simp only [Tm.size] at *; omega
 end
 
 /-- Each entry's `Tm.hasCode`, its calls read at the entries after it: a call has code where its entry's body does. -/
-def Defs.hasCode (D : Defs) : Calls fun _ _ => Bool := D.read (fun _ _ => false) fun e hc => e.t.hasCode hc
+@[macro_inline] def Defs.hasCode (D : Defs) : Calls fun _ _ => Bool := D.read (fun _ _ => false) fun e hc => e.t.hasCode hc
 
 -- `⦇𝟘⦈` at `fix(1+X)`, the body `(α° ≫ F(k)) ≫ h`: `cataOf?` finds `h`, and not where `h` reads `k` or `F(k)` is another map
 def cataBodyT (h : Tm (NatF.app fun _ => .atom .i64) (.atom .i64)) (m : Tm (NatF.app fun _ => .fix NatF) (NatF.app fun _ => .atom .i64)) :
@@ -1142,22 +1168,26 @@ end Expand
 
 /-! ### The program's table: each closed part of a program computed once, as a slot entry -/
 
-/-- The table numbered so far (newest first, slots and definitions), the slot of each closed part by its key (`tmE`),
+/-- The table numbered so far (newest first, slots and definitions) with its demand bits (`Defs.dem`, extended by each
+    entry, not read again at each node), the slot of each closed part and its objects by its key (`tmE`),
     and the column texts written. -/
-abbrev Shares := Defs × (Std.HashMap Lean.Expr Nat × Expand.Lits)
+abbrev Shares := Defs × List (Held fun _ _ => DemFn) × Std.HashMap Lean.Expr (Nat × Obj × Obj) × Expand.Lits
+
+/-- The table with one more entry. -/
+def Shares.push (e : Entry) : Shares → Shares := fun (D, d, s) => (e :: D, Held.push Entry.demFn e d, s)
 
 /-- `t` as a slot where it is closed: the slot of an equal part numbered before (its key, `tmE`), else a new slot
     entry `(slotName k, [], [], A, B, t)`, `k` the table's length, so no two slots share a name. -/
-def Tm.numberSlot {A B : Obj} (t : Tm A B) : StateM Shares (Tm A B) := fun (D, m, l) =>
-  if !Tm.closed (Defs.dem D) t then (t, D, m, l) else
-  let new (m : Std.HashMap Lean.Expr Nat) (l : Expand.Lits) : Tm A B × Shares :=
-    (.slot D.length, ⟨slotName D.length, [], [], A, B, t⟩ :: D, m, l)
+def Tm.numberSlot {A B : Obj} (t : Tm A B) : StateM Shares (Tm A B) := fun (D, d, m, l) =>
+  if !Tm.closed (Held.dem d) t then (t, D, d, m, l) else
+  let new (m : Std.HashMap Lean.Expr (Nat × Obj × Obj)) (l : Expand.Lits) : Tm A B × Shares :=
+    (.slot D.length, Shares.push ⟨slotName D.length, [], [], A, B, t⟩ (D, d, m, l))
   -- a part `tmE` cannot rebuild (a symbol, general or ALP payload) has no key: a slot of its own, never shared
   match (Expand.tmE t).run l with
   | .error _ => new m l
   | .ok (e, l) => match m[e]? with
-    | none => new (m.insert e D.length) l
-    | some k => if (Defs.find? D (slotName k) [] A B).isSome then (.slot k, D, m, l) else new m l
+    | some (k, X, Y) => if X == A && Y == B then (.slot k, D, d, m, l) else new m l
+    | none => new (m.insert e (D.length, A, B)) l
 
 /-- `numberSlot` but where `hd` keeps the node as it is: at the head of a spine the head and the earlier arguments
     are each a function of the arguments still to come (`Tm.argGen`), no closed part however closed it reads, and a
@@ -1182,9 +1212,9 @@ def Code.program (D : Defs) (ds : List Res) : Defs × List Res :=
   let go : StateM Shares (List Res) := do
     for e in D.reverse do
       let t ← e.t.number true
-      modify fun (D', s) => (⟨e.c, e.os, e.ks, e.A, e.B, t⟩ :: D', s)
+      modify (Shares.push ⟨e.c, e.os, e.ks, e.A, e.B, t⟩)
     ds.mapM fun (r : Res) => do pure (⟨r.1, r.2.1, ← r.2.2.number⟩ : Res)
-  let (r, D', _) := go.run ([], {}, {})
+  let (r, D', _) := go.run ([], [], {}, {})
   (D', r)
 
 -- a closed part read twice, in the bodies of two entries, is one slot: three entries in all

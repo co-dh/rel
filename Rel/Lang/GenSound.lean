@@ -2304,7 +2304,7 @@ theorem Defs.code_sound (η : Code) (δ : Callee) (hv : ∀ k A B, η k A B = Ge
       ∀ e ∈ η.D, e.t.GenHyp) :
     ∀ ds : Defs, (∀ e ∈ ds, e ∈ η.D) → (Defs.code η ds).Reps δ ∧ (Defs.code η ds).Wf
   | [], _ => ⟨fun _ _ _ _ _ _ _ _ _ _ _ => by
-      simp only [Defs.code, CallCode.none]; exact (GenK.reps_iff _ _ _).2 fun t h => by simp [Rel.Rel.runE] at h,
+      simp only [Defs.code_nil, CallCode.none]; exact (GenK.reps_iff _ _ _).2 fun t h => by simp [Rel.Rel.runE] at h,
     fun _ _ _ _ _ _ _ => trivial⟩
   | e :: ds, hs => by
     obtain ⟨hm, hmw⟩ := Defs.code_sound η δ hv hr ds fun e he => hs e (List.mem_cons_of_mem _ he)
@@ -2316,7 +2316,7 @@ theorem Defs.code_sound (η : Code) (δ : Callee) (hv : ∀ k A B, η k A B = Ge
       ⟨⟨fun k A B K hK => by show (η k A B).Reps K ⊥; rw [hv]; exact GenK.zero_sound K hK, hm, hr⟩, hw⟩
     rcases e with ⟨c', os', ks, A', B', t⟩
     have hg : t.GenHyp := hr.2.2.2 _ he
-    refine ⟨fun c os A B xs ss bs hx hxr K hK => ?_, fun c os A B xs bs hx => ?_⟩ <;> simp only [Defs.code] <;> split
+    refine ⟨fun c os A B xs ss bs hx hxr K hK => ?_, fun c os A B xs bs hx => ?_⟩ <;> simp only [Defs.code_cons] <;> split
     · rename_i h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
       rw [hr.2.2.1 _ he ss]
       cases ks with

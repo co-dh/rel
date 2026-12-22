@@ -17,9 +17,10 @@ Rel.Lang.Test.MonoStackCall.specLe
 Rel.Lang.Test.MonoStackCall.specLt
 Rel.Lang.Test.MonoStackCall.st
 Rel.Lang.Test.fixFold.sxyE
+Rel.Lang.Tm.closeProd
+Rel.Lang.Tm.headOf
 Rel.Lang.Tm.testMeet
 Rel.Lang.Tm.uniRun
-Rel.Lang.Val.fib
 Rel.Lang.cutDen
 Rel.Lang.listMem
 Rel.Lang.ordRelDen

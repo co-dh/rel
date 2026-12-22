@@ -23,10 +23,12 @@ theorem Defs.planAt_WF : ∀ {D : Defs}, D.WF → D.planAt.WF
   | e :: ds, hW => by
     obtain ⟨he, hd⟩ := List.forall_mem_cons.1 hW
     simp only [Defs.planAt]
-    exact List.forall_mem_cons.2 ⟨Tm.closeOne_WF _ (e.t.planAt_WF (Defs.planAt_WF hd) he false), Defs.planAt_WF hd⟩
+    have hP := Defs.planAt_WF hd
+    exact List.forall_mem_cons.2 ⟨Tm.closeOne_WF _ (Tm.openDiv_den hP _ (e.t.planOpen_den hP he).2).2, hP⟩
 
 /-- **Planning a table changes no meaning, read either way**: `δ` reads each entry of `D` as its body exactly where it
-    reads the planned one so, by `Tm.planAt_den` against the entries after it (`Defs.planAt_den` is `mpr`). -/
+    reads the planned one so, by `Tm.planOpen_den` and
+    `Tm.openDiv_den` against the entries after it (`Defs.planAt_den` is `mpr`). -/
 theorem Defs.planAt_tab {δ : Callee} : ∀ {D : Defs}, D.WF → (Callee.Tab δ D.planAt ↔ Callee.Tab δ D)
   | [], _ => Iff.rfl
   | e :: ds, hW => by
@@ -34,8 +36,10 @@ theorem Defs.planAt_tab {δ : Callee} : ∀ {D : Defs}, D.WF → (Callee.Tab δ 
     simp only [Defs.planAt] at h
     obtain ⟨he, hds⟩ := List.forall_mem_cons.1 h
     obtain ⟨hWe, hWd⟩ := List.forall_mem_cons.1 hW
+    have ho := e.t.planOpen_den (Defs.planAt_WF hWd) hWe
     exact List.forall_mem_cons.2 ⟨fun ss => (he ss).trans ((Tm.closeOne_den _ _).trans
-      (e.t.planAt_den (Defs.planAt_WF hWd) hWe false ⟨(Val.args e.ks ss).v, δ⟩ hds).1), (Defs.planAt_tab hWd).1 hds⟩
+      (((Tm.openDiv_den (Defs.planAt_WF hWd) _ ho.2).1 ⟨(Val.args e.ks ss).v, δ⟩ hds).trans (ho.1 _ hds))),
+      (Defs.planAt_tab hWd).1 hds⟩
 
 /-- `Defs.tests` likewise: each body on its own (`Tm.tests_den`). -/
 theorem Defs.tests_tab {δ : Callee} {D : Defs} (hW : D.WF) : Callee.Tab δ (D.tests cd) ↔ Callee.Tab δ D := by
@@ -344,6 +348,7 @@ meta def addLeafEqns (f : Name) : MetaM Unit := do
 -- the two whose match is the whole of `Tm`: 3 s of equations each, every other's under 0.2 s
 run_meta addLeafEqns ``Tm.planAt
 run_meta addLeafEqns ``Tm.tests
+run_meta addLeafEqns ``Tm.opens
 
 -- the equation lemmas `cbv` rewrites the planner by, generated here once: an importer would generate them per module
 open Lean Meta in
