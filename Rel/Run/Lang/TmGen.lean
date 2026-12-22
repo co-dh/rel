@@ -1371,11 +1371,12 @@ def Tm.runsL {A M : Obj} (L : Tm A M) (kL : Option Lean.Expr) (fL : List Nat) :
     let f := fL ++ S.fv
     return ((.comp L S, k, f), (⟨A, B, .comp L S⟩, k, f) :: acc)
 
-/-- Every run of `t`'s first factors nested left, the longest first (the `j`-th from the end is `Tm.headPart j`) with
-    its key and free variables, in one pass over the factors; and `t` nested left (`Tm.assocL`) with its own. -/
+/-- Every run of two or more of `t`'s first factors nested left, the longest first (the `j`-th from the end is
+    `Tm.headPart (j + 1)`) with its key and free variables, in one pass over the factors; and `t` nested left
+    (`Tm.assocL`) with its own. -/
 def Tm.runs : {A B : Obj} → Tm A B → StateM Expand.Lits ((Tm A B × Option Lean.Expr × List Nat) × List Run)
   | _, _, .comp R S => do let ((L, k, f), acc) ← R.runs; Tm.runsL L k f S acc
-  | A, B, t => do let k ← t.key?; return ((t, k, t.fv), [(⟨A, B, t⟩, k, t.fv)])
+  | _, _, t => do let k ← t.key?; return ((t, k, t.fv), [])
 
 /-- Whether cutting `t` after its `j`-th factor leaves every fused kernel (`Tm.fused`): neither the part nor the two
     factors across the cut are read by one. -/
@@ -1418,8 +1419,7 @@ def Tm.preCount (D : Defs) (hw : Defs.wf D = true) (fm : Calls fun A B => Option
     | some none => if rk == some key then (none, .bvar m) else (none, key)
     | some (some i) => if Tm.cuttable D hw fm cf cd ks bv w then (some i, key) else (some i, .bvar m)
     | none => (none, .bvar m)
-  -- each run of two factors or more: the last of `rs`, one factor, is no run that can be cut out
-  let n := rs.dropLast.foldl (fun n (_, k?, f) => match Tm.preScope c ks bv d f, k? with
+  let n := rs.foldl (fun n (_, k?, f) => match Tm.preScope c ks bv d f, k? with
     | some sc, some key => let cs := n.getD (sc, key) []; if cs.contains ck then n else n.insert (sc, key) (ck :: cs)
     | _, _ => n) n
   set (l, n, m + 1)
@@ -1429,9 +1429,9 @@ def Tm.preCount (D : Defs) (hw : Defs.wf D = true) (fm : Calls fun A B => Option
     `n`) and that no fused kernel reads (`Tm.preOk`); a run refused leaves the next shorter one to try. -/
 def Tm.preSel (D : Defs) (hw : Defs.wf D = true) (fm : Calls fun A B => Option (FiltFn A B)) (cf : Calls fun _ _ => Bool)
     (cd : CallDem) (n : PreCnt) (c : Nat) (ks bv : List Nat) {A B : Obj} (t : Tm A B) : StateM Expand.Lits (Option Nat) := do
-  let rs := (← t.runs).2.dropLast
+  let rs := (← t.runs).2
   let d := t.firstF.2.dem (Dem.empty cd) []
-  for (i, (_, k?, f)) in (List.range rs.length).zip rs do
+  for ((_, k?, f), i) in rs.zipIdx do
     if let (some sc, some key) := (Tm.preScope c ks bv d f, k?) then
       if (n.getD (sc, key) []).length ≥ 2 && t.preOk D hw fm cf (rs.length + 1 - i) then return some (rs.length + 1 - i)
   return none
@@ -1452,7 +1452,7 @@ def Code.sharePre (D : Defs) : Defs :=
       | .comp .. => ((Expand.tmE (t.headPart t.facts).2.2).run l).toOption.map (·.1)
       | _ => none
     -- `bv` and the root key read once per body, outside the selector `rebr` calls at every chain
-    let (l, n, _) := ((List.range D.length).zip D).foldl (fun s (i, e) =>
+    let (l, n, _) := D.zipIdx.foldl (fun s (e, i) =>
       let bv := e.t.bv; let r := rk e.t s.1
       ((Tm.rebr (fun {_ _} u => Tm.preCount D hw fm cf cd i e.ks bv r u) (fresh e.t) (Tm.id (A := .one))
         false e.t).run.run s).2) ({}, {}, 0)
@@ -1461,7 +1461,7 @@ def Code.sharePre (D : Defs) : Defs :=
       let bv := e.t.bv
       let r ← (Tm.rebr (fun {_ _} u => Tm.preSel D hw fm cf cd n i e.ks bv u) (fresh e.t) (Tm.id (A := .one)) false e.t).run
       return { e with t := (r.map (·.1)).getD e.t }
-    (((List.range D.length).zip D).mapM fun (i, e) => go i e).run' l
+    (D.zipIdx.mapM fun (e, i) => go i e).run' l
   else D
 
 
