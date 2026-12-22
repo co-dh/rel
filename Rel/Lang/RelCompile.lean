@@ -1130,23 +1130,15 @@ meta def otyOf : OExp → Option OTy
   | .set a => return .set (← otyOf a)
   | _ => none
 
-/-- The literal `e = {p, …}` at `A ⟶ B`, read from its Lean pairs `ps` as the elaborator reads a written one (`tup`,
-    `litCol` with the program's objects `objs`): `Tm.val (Gen.relV …).1`, `rep T = lits (ks.zip vs)` (`relV_lits`) and
-    its decoded rows the written pairs by `decide`. -/
-meta def lit (d : Name) (ps : Parts) (objs : Objs) (e A B : Lean.Expr) (pairs : List Lean.Expr) : MetaM Out := do
-  let fail {α : Type} (why : MessageData) : MetaM α := throwError "#rel_compile reify: `{d}`: {why}: {e}"
-  let (A, B) := (← instantiateMVars A, ← instantiateMVars B)
-  if A.hasFVar || B.hasFVar || A.hasMVar || B.hasMVar then
-    fail m!"a literal at {A} ⟶ {B}, an object no declaration fixes: its table is built at a closed object only"
-  let rows ← pairs.mapM fun p => match p.consumeMData.getAppFnArgs with
-    | (``Prod.mk, #[_, _, a, v]) => return (← tup ps d a, ← tup ps d v)
-    | _ => fail m!"the literal row {p} is no pair `(a, v)`"
+/-- The objects `Xs` of the definition `d` as the elaborator's `oty` reads them, at the program's objects `objs` and the
+    base objects `Xs` name, which it returns with them; one `otyOf` does not name (`Line W`, `N.tipTree`) is none. -/
+meta def objsAt (d : Name) (objs : Objs) (Xs : List Lean.Expr) : MetaM (Objs × List (Option OTy)) := do
   -- a declared alias (`abbrev N : Obj := Obj.long`, `obj N = long`) is read at the object it stands for, as the
   -- elaborator's `oty` reads it
   -- an object an opened `rel_module` declares is kept under its program's name `m.prog.X` (the registry's `Ext.const`,
   -- as `reifyOne` names a program's definitions), not the written `m.X`
   let reg := Expand.relRegistry.getState (← getEnv)
-  let qual := (A.getUsedConstants ++ B.getUsedConstants).toList.filterMap fun k => reg.progs.toList.findSome? fun (p, _) =>
+  let qual := (Xs.flatMap (·.getUsedConstants.toList)).filterMap fun k => reg.progs.toList.findSome? fun (p, _) =>
     let q := p ++ k.replacePrefix p.getPrefix .anonymous
     if p.getPrefix.isPrefixOf k && (reg.exts[q]?.any (·.1.obj)) then some (short k, q.toString) else none
   let rec unalias : Nat → OTy → OTy
@@ -1164,20 +1156,33 @@ meta def lit (d : Name) (ps : Parts) (objs : Objs) (e A B : Lean.Expr) (pairs : 
       | .set a => .set (unalias k a)
       | o => o
   -- a base object the program does not declare (`Obj.one`, `Obj.long`) is read as `#rel_compile` declares it (`bases`)
-  let mut objs := objs
-  for k in A.getUsedConstants ++ B.getUsedConstants do
+  let mut os := objs
+  for k in Xs.flatMap (·.getUsedConstants.toList) do
     let some (n, od) ← base? (mkConst k) | continue
     match ← (objInfo {} n od).run with
-    | .ok i => objs := (n, i) :: objs
-    | .error ε => fail m!"the base object {n}: {ε.msg}"
-  let side (X : Lean.Expr) : MetaM OTy := do
-    let some o := otyOf (← oexp d [] X) | fail m!"no literal object reads {X}"
-    pure (unalias (objs.length + 1) o)
+    | .ok i => os := (n, i) :: os
+    | .error ε => throwError "#rel_compile reify: `{d}`: the base object {n}: {ε.msg}"
+  return (os, ← Xs.mapM fun X => return (otyOf (← oexp d [] X)).map (unalias (os.length + 1)))
+
+/-- The literal `e = {p, …}` at `A ⟶ B`, read from its Lean pairs `ps` as the elaborator reads a written one (`tup`,
+    `litCol` with the program's objects `objs`): `Tm.val (Gen.relV …).1`, `rep T = lits (ks.zip vs)` (`relV_lits`) and
+    its decoded rows the written pairs by `decide`. -/
+meta def lit (d : Name) (ps : Parts) (objs : Objs) (e A B : Lean.Expr) (pairs : List Lean.Expr) : MetaM Out := do
+  let fail {α : Type} (why : MessageData) : MetaM α := throwError "#rel_compile reify: `{d}`: {why}: {e}"
+  let (A, B) := (← instantiateMVars A, ← instantiateMVars B)
+  if A.hasFVar || B.hasFVar || A.hasMVar || B.hasMVar then
+    fail m!"a literal at {A} ⟶ {B}, an object no declaration fixes: its table is built at a closed object only"
+  let rows ← pairs.mapM fun p => match p.consumeMData.getAppFnArgs with
+    | (``Prod.mk, #[_, _, a, v]) => return (← tup ps d a, ← tup ps d v)
+    | _ => fail m!"the literal row {p} is no pair `(a, v)`"
+  let (objs, oA, oB) ← match ← objsAt d objs [A, B] with
+    | (objs, some oA :: some oB :: _) => pure (objs, oA, oB)
+    | _ => fail m!"no object reads {A} or {B}"
   let ok {α : Type} (x : Except Err α) : MetaM α := match x with
     | .ok r => pure r
     | .error ε => fail m!"{ε.msg}"
-  let ka ← ok (litCol objs {} default default rows.length.toUSize (← side A) (rows.map (·.1)))
-  let vb ← ok (litCol objs {} default default rows.length.toUSize (← side B) (rows.map (·.2)))
+  let ka ← ok (litCol objs {} default default rows.length.toUSize oA (rows.map (·.1)))
+  let vb ← ok (litCol objs {} default default rows.length.toUSize oB (rows.map (·.2)))
   let (oA, oB) := (Expand.oE ka.1, Expand.oE vb.1)
   unless (← isDefEq A oA) && (← isDefEq B oB) do fail m!"its table is at {oA} ⟶ {oB}"
   let n := Expand.uE rows.length.toUSize
@@ -2009,23 +2014,55 @@ meta partial def forallEntries (p : Lean.Expr) (f : Lean.Expr → MetaM Lean.Exp
 /-- The kept declaration a program's definition `x` is, by its short name: `planRun`'s `lean`. -/
 meta def leanOf (keep : List Name) (x : String) : Option Name := keep.find? (short · == x)
 
-/-- The terms that run (den-functor design §0, arrow (2)): each closed definition `x`, `lean x` the Lean one, runs `s.plan`,
-    `s` its reified term (`srcOf?`), the term `x.den` is about, closed on its source's universe where the read closes its own
-    (`closeRes`); one reify does not read keeps the read's term. A plan that still needs keys computes no whole table:
-    it joins the read's keyed definitions, since no universe is supplied that the source does not write (owner G).
+/-- The terms that run (den-functor design §0, arrow (2)): each closed definition `x` of `keep` runs `s.plan`, `s` its
+    reified term (`srcOf?`), the term `x.den` is about, closed on its source's universe where it has one. A plan that
+    still needs keys computes no whole table: it is a keyed definition, since no universe is supplied that the source
+    does not write (owner G).
     `REL_PLAN_DIFF=<file>` (measurement, temporary): each definition's run term against the read's, and its demand. -/
-meta def planRun (n : Name) (r : Expand.Read) (lean : String → Option Name) : MetaM (Expand.Read × SrcTab) := do
+meta def planRun (n : Name) (r : Expand.Read) (keep : List Name) : MetaM (Expand.Read × SrcTab) := do
   let (ds, pr, cs, th, objs, os, io, ks, dens, srcs, D) := r
+  let lean := leanOf keep
   let o' := mkConst ``Obj
   let ctors := (← getConstInfoInduct ``Tm).ctors
   let log ← (← IO.getEnv "REL_PLAN_DIFF").mapM (IO.FS.Handle.mk · .append)
   -- the closed definitions' tables as one, each key once at its last place, so each entry's calls stay after it
   -- (`Defs.wf`), planned once (`Defs.planAt`): what every term is planned against and the program's code reads
-  let read ← ds.filterMapM fun (x, _) => do
-    let some d := lean x | return none
-    return (← srcOf? d).map fun r => (x, r.s)
+  -- the closed definitions are the kept ones of no binder, each with its term `n.d.s` (a kept one reify did not read
+  -- has no `d.den`, refused); each the read built is one of them, the read's term never runs
+  -- a universe or an element is no definition of the program: it is read with its object (`decl`)
+  let pt ← parts keep
+  let read ← keep.filterMapM fun d => do
+    if (← getConstInfo d).type.consumeMData.isForall || pt.uni.any (·.2.1 == d) || pt.elems.any (·.2.1 == d) then return none
+    return (← srcOf? d).map fun r => (short d, d, r.s)
+  let built := ds ++ ks
+  for (x, _) in built do
+    unless (read.lookup x).isSome do throwError "#rel_compile: `{x}`: no kept definition `{x}` has its term `{x}.src`"
+  -- the term `s : Tm A B` as its value
+  let resOf (x : String) (s : Name) : MetaM Res := do
+    let (``Tm, #[A, B]) := (← whnfR (← inferType (mkConst s))).getAppFnArgs
+      | throwError "#rel_compile: `{x}` is closed, but {s} is no closed term `Tm A B`"
+    let e := mkApp4 (mkConst ``Sigma.mk [0, 0]) o' (Expand.sigM ``Tm) A (mkApp4 (mkConst ``Sigma.mk [0, 0]) o'
+      (.lam `B o' (mkApp2 (mkConst ``Tm) A (.bvar 0)) .default) B (mkConst s))
+    unsafe evalExpr Res (mkConst ``Res) e
   let memo ← IO.mkRef {}
-  let es ← read.flatMapM fun (_, s) => entriesOf memo (mkConst (s.getPrefix ++ `defs))
+  let tabOf (s : Name) := entriesOf memo (mkConst (s.getPrefix ++ `defs))
+  -- and each own definition with relation parameters at no object variable, run on tables (`emit`'s `c.run`): its
+  -- entry `(d, [])` as a call of it builds one (`reify`'s `call`: parameters `0 … k-1`), before the calls it reads
+  let pars ← os.filterMapM fun o => do
+    let .str p x := o.const | return none
+    let some d := (if p == n && !o.params.isEmpty && o.gen.isEmpty then lean x else none) | return none
+    let some r ← srcOf? d | return none
+    if (← inferType (mkConst r.s)).isForall then return none
+    let ps ← forallTelescope (← getConstInfo d).type fun xs _ => xs.toList.mapM fun y => do
+      let (``Hom, #[X, Y]) := (← inferType y).consumeMData.getAppFnArgs
+        | throwError "#rel_compile: `{x}`: its parameter {y} is no relation `X ⟶ Y`"
+      return (← unsafe evalExpr Obj o' X, ← unsafe evalExpr Obj o' Y)
+    -- the declaration takes the relations, not the walk's constant: `U`'s walk constant is no parameter of `P.U`
+    if ps.isEmpty then return none
+    let (``Tm, #[A, B]) := (← whnfR (← inferType (mkConst r.s))).getAppFnArgs | return none
+    let e := mkAppN (mkConst ``Entry.mk) #[toExpr d, ← mkListLit o' [], toExpr (List.range ps.length), A, B, mkConst r.s]
+    return some (o.const, x, d, ps, ← withCurrHeartbeats (resOf x r.s), e :: (← tabOf r.s))
+  let es := (← read.flatMapM fun (_, _, s) => tabOf s) ++ pars.flatMap (·.2.2.2.2.2)
   let ev ← unsafe evalExpr Defs (mkConst ``Defs) (← mkListLit (mkConst ``Entry) es)
   let key (e e' : Entry) : Bool := e'.c == e.c && e'.os == e.os
   let S := (ev.zip es).foldr (fun e acc => if acc.any (key e.1 ·.1) then acc else e :: acc) []
@@ -2035,45 +2072,54 @@ meta def planRun (n : Name) (r : Expand.Read) (lean : String → Option Name) : 
   let P := Defs.planAt (S.map (·.1))
   let cd := P.dem
   let (onUni, ts) := (← IO.mkRef [], ← IO.mkRef [])
+  let T := P.tests cd
   -- each definition on its own heartbeats, as `reifyAll` reads each: the reify before it spent the command's
-  let ds ← ds.mapM fun (x, w) => withCurrHeartbeats do
-    let some s := read.lookup x | return (x, w)
-    let (``Tm, #[A, B]) := (← whnfR (← inferType (mkConst s))).getAppFnArgs
-      | throwError "#rel_compile: `{x}` is closed, but {s} is no closed term `Tm A B`"
-    let e := mkApp4 (mkConst ``Sigma.mk [0, 0]) o' (Expand.sigM ``Tm) A (mkApp4 (mkConst ``Sigma.mk [0, 0]) o'
-      (.lam `B o' (mkApp2 (mkConst ``Tm) A (.bvar 0)) .default) B (mkConst s))
-    let v ← unsafe evalExpr Res (mkConst ``Res) e
-    unless v.1 == w.1 && v.2.1 == w.2.1 do
-      throwError "#rel_compile: `{x}`: {s} is at {repr v.1} ⟶ {repr v.2.1}, the program reads it at {repr w.1} ⟶ {repr w.2.1}"
+  let ds ← read.mapM fun (x, d, s) => withCurrHeartbeats do
+    let v ← resOf x s
     ts.modify ((x, ← ofExcept ((Expand.tmE v.2.2).run' {})) :: ·)
     let p : Res := ⟨v.1, v.2.1, Tm.plan P v.2.2⟩
-    if (srcs.lookup x).isSome && p.2.2.dem (Dem.empty cd) [] then onUni.modify (x :: ·)
-    let p ← match srcs.lookup x with
-      | some (q, a) => match closeRes objs (← getMCtx) q false (Dem.empty cd) q a noLeft p with
-        | .ok p => pure p
-        | .error ε => throwError "#rel_compile: `{x}`: its plan needs keys and {ε.msg}"
-      | none => pure p
+    -- a plan that needs keys is run on its source's universe, where the source has one (`uniOf`): read off `d`'s type
+    let p ← if !p.2.2.dem (Dem.empty cd) [] then pure p else do
+      let (``Hom, #[X, _]) := (← getConstInfo d).type.consumeMData.getAppFnArgs
+        | throwError "#rel_compile: `{x}`: {d}'s type is no `Hom X Y`"
+      -- a source `otyOf` does not name (`Line W`, a fixed point) has no universe (`uniOf`)
+      let (objs, some a :: _) ← objsAt d objs [X] | pure p
+      if (uniOf objs a).isNone then pure p else
+      match uniTm objs (← getMCtx) default false (Dem.empty cd) default a p.1 s!"`{x}`'s source" with
+      | .ok U => onUni.modify (x :: ·); pure ⟨p.1, p.2.1, .comp U p.2.2⟩
+      | .error ε => throwError "#rel_compile: `{x}`: its plan needs keys and {ε.msg}"
     -- a plan that needs keys where the read's term runs closed (`select`, the converse of a fold) joins the keyed
     -- definitions below, as a read that needs keys does: its callers read it at their keys, an output whole is refused there
-    if let some h := log then
+    if let (some h, some w) := (log, built.lookup x) then
       let pl := heads p
       h.putStrLn s!"{n}.{x}: onlyBuild {(heads w).eraseDups.filter (!pl.contains ·)}"
       if p.2.2.dem (Dem.empty cd) [] then h.putStrLn s!"  needs keys at {demLeaves ctors cd p}"
       if (← IO.getEnv "REL_PLAN_SHAPE").isSome then h.putStrLn s!"  plan {shape ctors 40 p}\n  build {shape ctors 40 w}"
     return (x, p)
+  -- each of `pars` its table's entry at its key, as every call of it reads it (`Defs.find?`): its body, its parameters
+  -- the slots `0 … k-1` (`Once.binds`), each a table (closed), a universe one of them (`rk U`); registered by its key
+  let os ← os.mapM fun o => do
+    let some (_, x, d, ps, raw, _) := pars.find? (·.1 == o.const) | return o
+    let some e := List.find? (fun e => e.c == d && e.os.isEmpty) T
+      | throwError "#rel_compile: `{x}`: the table has no entry ({d}, []), which its `.run` calls"
+    unless e.ks == List.range ps.length do
+      throwError "#rel_compile: `{x}`: the entry ({d}, []) binds {e.ks}, and {d} takes {ps.length} relations"
+    let params := ps.map fun (X, Y) => (X, Y, false)
+    -- its denotation the reified term, its calls kept (`Once.den`)
+    return { o with key := o.const, res := ⟨e.A, e.B, e.t⟩, den := .ok raw, params, forms := ps.map fun _ => none, tst := false, kf := false }
   let (kd, ds) := ds.partition fun (_, p) => p.2.2.dem (Dem.empty cd) []
   for (x, _) in kd do
     if io.any (fun | .output _ _ _ _ _ _ _ k => k == some (Parse.constOf n x) | _ => false) then
       throwError "#rel_compile: `{x}` is output whole, but its term needs keys: write the universe of its source \
         before it (`X.U ≫ …`)"
-  return ((ds, pr, cs, th, objs, os, io, ks ++ kd, dens, srcs, P.tests cd),
+  return ((ds, pr, cs, th, objs, os, io, kd, dens, srcs, T),
     { S := ← S.mapM fun (e, x) => return (x, ← entryE e), ts := ← ts.get, closed := ← onUni.get })
 
 /-- `e`'s value `v` by `cbv`, with `e = v`: each function by its equation lemmas, never by the kernel unfolding a
     recursion. A side alone, never `l = r`: on an equation `cbv` spends the budget comparing the sides. -/
 meta def cbvVal (e : Lean.Expr) : MetaM (Lean.Expr × Lean.Expr) := withCurrHeartbeats do
   -- a table's value takes as many steps as it has nodes: the heartbeats bound them, no second count
-  withOptions (cbv.maxSteps.set · 100000000) <| withTheReader Core.Context ({ · with maxRecDepth := 100000 }) do
+  withOptions (Meta.Tactic.Cbv.cbv.maxSteps.set · 100000000) <| withTheReader Core.Context ({ · with maxRecDepth := 100000 }) do
     match ← Meta.Tactic.Cbv.cbvEntry e with
     | .step v h .. => return (← instantiateMVars v, ← instantiateMVars h)
     | .rfl .. => return (e, ← mkEqRefl e)
@@ -2240,7 +2286,7 @@ meta def addSound (n : Name) (ds : List (String × Option Name)) (src : SrcTab) 
     declarations it kept (`plannedExt`), else `r` itself. -/
 meta def planAsRan (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
   match (plannedExt.getState (← getEnv)).find? n with
-  | some keep => (·.1) <$> planRun n r (leanOf keep)
+  | some keep => (·.1) <$> planRun n r keep
   | none => pure r
 
 end Reify
@@ -2327,11 +2373,14 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
   -- each relation definition as its term `prog.d.s` with `d.den` (`Tm.plan_den`), read before the program runs;
   -- under `rel_compile.plan` the program runs `(prog.d.s).plan` (`planRun`), else the read's term
   let run (keep : List Name) (gaps : IO.Ref (List (Name × MessageData))) (ran : IO.Ref (Option (Name × List String × Reify.SrcTab)))
-      (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
-    gaps.set (← Reify.reifyAll n ps r.2.2.2.2.1 keep)
+      (n : Name) (objs : MetaM Objs) (r : Expand.Read) : MetaM Expand.Read := do
+    let (ds, pr, cs, th, _, os, io, ks, dens, srcs, D) := r
+    let objs ← objs
+    let r := (ds, pr, cs, th, objs, os, io, ks, dens, srcs, D)
+    gaps.set (← Reify.reifyAll n ps objs keep)
     -- on its own heartbeats, as each read is: the reads' sum is no cost of the plan
     unless plan do return r
-    let (r, src) ← withCurrHeartbeats (Reify.planRun n r (Reify.leanOf keep))
+    let (r, src) ← withCurrHeartbeats (Reify.planRun n r keep)
     ran.set (some (n, r.1.map (·.1), src)); return r
   let compile (keep : List Name) : CommandElabM Bool := do
     let n := (← get).messages.toList.length
@@ -2394,5 +2443,71 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
   -- a program whose compile still fails reaches no reify: each kept definition is left out with that failure
   let ok ← try compile keep catch ex => do logException ex; pure false
   unless ok do for c in keep do note "left" c m!"the program's compile failed with the rest kept"
+
+/-- The programs that compiled the declaration `d` (`compiledExt`), this module's and the imported ones'. -/
+meta def programsOf (env : Environment) (d : Name) : List Name :=
+  let imported := env.header.moduleNames.size.fold (init := []) fun i _ ps =>
+    (PersistentEnvExtension.getModuleEntries compiledExt env i).foldl (init := ps) fun ps e => if e.1 == d then e.2 :: ps else ps
+  ((compiledExt.getState env).find? d).toList ++ imported.reverse
+
+/-- The keys of the calls `t` makes, each after those its entry in `D` makes, added to `seen`. -/
+meta partial def callKeys (D : Defs) (seen : Array (Name × List Obj)) : Res → Array (Name × List Obj)
+  | ⟨_, _, t⟩ =>
+    let seen := t.inner.foldl (callKeys D) seen
+    match t with
+    | .call k _ os => if seen.contains (k, os) then seen else
+      ((List.find? (fun e : Entry => e.c == k && e.os == os) D).elim seen fun e => callKeys D seen ⟨e.A, e.B, e.t⟩).push (k, os)
+    | _ => seen
+
+/-- `#rel_den prog.x`: the relation `prog.x.rel` the definition `x` of the compiled program `prog` means and
+    `prog.x.den`, its run term's denotation is it, with `prog.x_mono` (`@[gcongr]`) or a relator's `prog.x_comp` and
+    `prog.x_id` (`@[simp]`), for `x` at each form it is built at and each definition its terms call. `#rel_compile`
+    states none of them: a module that reads a pair asks for it here.
+
+    A pair an imported module holds is that one, never stated again. Lean refuses to import one name two modules
+    declare, so two modules that need the same definition import one shared module that runs `#rel_den` for it. -/
+syntax (name := relDen) "#rel_den " ident : command
+
+@[command_elab relDen] meta def elabRelDen : CommandElab := fun stx => withScope (fun sc => { sc with opts := sc.opts.setBool `pp.mvars false }) do
+  let id := stx[1]
+  let c ← try liftCoreM (realizeGlobalConstNoOverloadWithInfo id)
+    catch e => throwErrorAt id "#rel_den: `{id.getId}` names no definition of a compiled program: {e.toMessageData}"
+  let env ← getEnv
+  let reg := Expand.relRegistry.getState env
+  let some (e, p) := reg.exts[c]? | throwErrorAt id "#rel_den: `{c}` is no definition of a program `#rel_compile` compiled"
+  let input (p : Name) : CommandElabM Embed.DenInput := do
+    let some I := Embed.denInput? env p | throwErrorAt id "#rel_den: `{c}`: the program `{p}` saved no input to state its pairs from"
+    return I
+  let I ← input p
+  let own := I.forms c
+  if own.isEmpty then throwErrorAt id "#rel_den: `{c}`: {if e.obj then "an object, no definition" else Embed.noTerm}"
+  -- its callees, read off its terms: the keys of their calls, a key the declaration it calls
+  let terms := (I.once.filter (own.contains ·.const)).flatMap (fun o => o.res :: o.den.toOption.toList) ++
+    (I.closed.filter (own.contains ·.1)).flatMap fun (_, t, u) => t.toOption.toList ++ u.toOption.toList
+  let homes := p :: (reg.chains.lookup p).getD []
+  let mut todo : List (Embed.DenInput × List Name) := []
+  for (k, _) in terms.foldl (callKeys I.tab) #[] do
+    -- a lifted family's key is its definition's, numbered (`famN`)
+    let (d, ps) := match programsOf env k with | [] => (k.getPrefix, programsOf env k.getPrefix) | ps => (k, ps)
+    let some q := (ps.find? homes.contains).or ps.head? | throwErrorAt id "#rel_den: `{c}` calls `{k}`, which no `#rel_compile` compiled"
+    let x := Parse.constOf q (short d)
+    -- a form of an imported definition that this program built is in its own input
+    let J ← if (I.forms x).isEmpty then input q else pure I
+    let fs := J.forms x
+    if fs.isEmpty then logWarningAt id m!"#rel_den: `{c}` calls `{x}`, which has no pair: {Embed.noTerm}"
+    todo := todo ++ [(J, fs)]
+  todo := todo ++ [(I, own)]
+  -- each program's pairs in one run, its callees' programs first
+  let gaps ← liftTermElabM <| (todo.map (·.1.prog)).eraseDups.flatMapM fun q => do
+    let ts := todo.filter (·.1.prog == q)
+    let some (J, _) := ts.head? | return []
+    Embed.genPairs J (ts.flatMap (·.2)).eraseDups
+  let env ← getEnv
+  let (bad, part) := gaps.partition fun (g, _) => own.contains g && !env.contains (g ++ `den)
+  unless bad.isEmpty do
+    throwErrorAt id "#rel_den: {"; ".intercalate (bad.map fun (g, why) => s!"`{g}`: {why}")}"
+  for (g, why) in part do
+    modifyEnv (Embed.denGaps.addEntry · (g, why))
+    logWarningAt id m!"#rel_den: `{g}`: {why}"
 
 end Rel.Lang.Compile

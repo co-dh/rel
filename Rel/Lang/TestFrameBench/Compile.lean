@@ -2,6 +2,8 @@ module
 public import Rel.Lang.TestFrameBench
 public import Rel.Lang.TestFrameScale.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Lang.TestFrameBench public meta import Rel.Lang.TestFrameScale.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc Rel.Programs.FrameJoinCalc
   Rel.Lang.TestFrameScale
 namespace Rel.Lang.TestFrameBench

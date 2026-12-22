@@ -1181,6 +1181,15 @@ def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
     if let .«theorem» .. := decl then siblings := (c, sig) :: siblings
   unless unproved.isEmpty do throwError "{"\n".intercalate unproved}"
 
+/-- The resolver of the program `h` read for `n` (scope `ns`, `os` open): `n`'s own, or the scope `h` was declared in. -/
+def resOf (env : Environment) (opts : Options) (reg : Expand.Registry) (n ns : Name) (os : List OpenDecl) (h : Name) :
+    String → Found :=
+  -- a re-read sees the scope `define` saw, where the constants under `n` were not yet declared
+  if h == n then (resolverAt env opts reg ns os n.isPrefixOf).1 else
+  match reg.progs.find? (·.1 == h) with
+  | some (_, ns, os) => (resolverAt env opts reg ns os).1
+  | none => fun _ => .none
+
 /-- Read `prog` as the program `n`, whose scope is `ns` with `os` open, after the programs `homes` it reads. -/
 def readAt (n : Name) (prog : Program) (homes : List Name) (ns : Name) (os : List OpenDecl) :
     CommandElabM Expand.Read := do
@@ -1188,12 +1197,7 @@ def readAt (n : Name) (prog : Program) (homes : List Name) (ns : Name) (os : Lis
   let opts ← getOptions
   let reg := Expand.relRegistry.getState env
   let progs ← homes.mapM fun m => return (m, ← programOf m)
-  let resOf (h : Name) : String → Found :=
-    -- a re-read sees the scope `define` saw, where the constants under `n` were not yet declared
-    if h == n then (resolverAt env opts reg ns os n.isPrefixOf).1 else
-    match reg.progs.find? (·.1 == h) with
-    | some (_, ns, os) => (resolverAt env opts reg ns os).1
-    | none => fun _ => .none
+  let resOf := resOf env opts reg n ns os
   let calls ← liftTermElabM reg.call?
   let seen (c : Name) := !n.isPrefixOf c
   match ← liftTermElabM (Expand.read (fun c => if seen c then calls c else none) progs prog n resOf
@@ -1328,8 +1332,8 @@ def genRel (ρ : Lean.Expr) (hyps : Array Lean.Expr) (m : DenMemo) (c : Name) (a
   let r ← match ← simp2 lhs with
     | .error msg => return some s!"den: simp: {msg.take 200}"
     | .ok r => pure r
-  -- `c.rel` is the meaning of the term built for the denotation, where each call reads its callee's `rel`; the run
-  -- term meets it once the callees' `rel`s unfold (`isDefEq`), so `r`'s proof states `c.den` of the run term. Where
+  -- `c.rel` is the meaning of the term built for the denotation, where each call reads its table entry's body (`hT`);
+  -- the run term meets it by `isDefEq`, so `r`'s proof states `c.den` of the run term. Where
   -- they do not meet, the run term's meaning, its callees inlined, is `c.rel`
   let fall (why : String) : TermElabM Lean.Expr := do modifyEnv (denFalls.addEntry · (c, why)); pure r.expr
   let dE ← match ue with | .error why => fall why | .ok ue => if ue == te then pure r.expr else
@@ -1562,13 +1566,46 @@ def genCore (m : DenMemo) (fold : Meta.Simp.Context) (pf relC : Name) (vars : Li
   withExporting <| addDecl (.thmDecl { name := relC, levelParams := [], type := ty, value := v })
   return none
 
-/-- `genRel` for each definition of the program `n` (`Expand.emit`'s `Read`): its `Once`s, callees first as they were
-    elaborated, then its closed definitions; a definition of `prog` with no `den` recorded in `denGaps` with the
-    reason. -/
-def genRels (n : Name) (opens : List OpenDecl) (prog : Program) (r : Expand.Read) : TermElabM Unit := do
-  -- a module that does not import the denotation states no `den` (a test of the elaborator alone)
-  unless (← getEnv).contains `Rel.Lang.Tm.den do return
-  let (ds, _, _, _, _, os, _, ks, dens, _, D) := r
+/-- What `genRel` reads of the program `prog`, saved when it is defined (`genRels`): a pair `c.rel`, `c.den` is generated
+    where it is read (`genPairs`), not with the program. The terms are data, as the registry's `Once`s are. -/
+structure DenInput where
+  prog : Name
+  /-- Its constants built once, callees first as they were elaborated. -/
+  once : List Once
+  /-- Each closed definition's constant, its run term (one that needs keys has its term too), its term built for the
+      denotation. -/
+  closed : List (Name × Except Err Res × Except Err Res)
+  /-- The table the terms' calls read. -/
+  tab : Defs
+  deriving Inhabited
+
+/-- Every program's `DenInput`. The state holds this module's alone: an imported one is read off its module's entries
+    when a pair of it is asked for (`denInput?`), so an importer that reads none pays nothing. -/
+initialize denInputs : SimplePersistentEnvExtension DenInput (List DenInput) ←
+  registerSimplePersistentEnvExtension { addEntryFn := fun l e => e :: l, addImportedFn := fun _ => [] }
+
+/-- The saved input of the program `p`, whichever module defined it. -/
+def denInput? (env : Environment) (p : Name) : Option DenInput := match env.getModuleIdxFor? p with
+  | some i => (PersistentEnvExtension.getModuleEntries denInputs env i).find? (·.prog == p)
+  | none => (denInputs.getState env).find? (·.prog == p)
+
+/-- The constants the definition `c` has its pairs on: `c` where it is closed, and each form it is built at
+    (`Expand.formKey`, the registry key); none where no term was built for it. -/
+def DenInput.forms (I : DenInput) (c : Name) : List Name :=
+  ((I.once.filter fun o => o.const == c || o.key == c || (c ++ `form).isPrefixOf o.key || (c ++ `num).isPrefixOf o.key).map
+    (·.const) ++ (I.closed.filter (·.1 == c)).map (·.1)).eraseDups
+
+/-- The reason a definition with no `DenInput.forms` has no pair. -/
+def noTerm : String := "no term: a pair test, or a body expanded at each use"
+
+/-- `genRel` for each constant of `cs` in the program's order (callees first), at its saved input `I`; a pair already
+    in the environment, an import's included, is the one read. Returned: each constant whose `rel`, `den` or `_mono` is
+    not stated, with the reason. -/
+def genPairs (I : DenInput) (cs : List Name) : TermElabM (List (Name × String)) := do
+  let env ← getEnv
+  let cs := cs.filter fun c => !(env.contains (c ++ `rel) && env.contains (c ++ `den))
+  if cs.isEmpty then return []
+  let D := I.tab
   -- one simp set, one `ρ` and so one cache for the program
   let m ← relDenMemo
   Meta.withLocalDeclD `ρ (mkConst `Rel.Lang.Val) fun ρ => do
@@ -1598,36 +1635,44 @@ def genRels (n : Name) (opens : List OpenDecl) (prog : Program) (r : Expand.Read
     rules ← rules.add (.other (`hT ++ e.c)) #[] (← Meta.mkExpectedTypeHint (mkApp2 hT eE mem) ty)
   let (m, hyps) := if D.isEmpty then (m, #[]) else
     ({ m with ctx := m.ctx.setSimpTheorems (m.ctx.simpTheorems.push rules) }, #[hT])
-  let gaps ← os.filterMapM (fun o => do
+  let gaps ← (I.once.filter (cs.contains ·.const)).filterMapM fun o => do
     let ph := o.ph.take o.gen.length
     let ps := o.params.mapIdx fun i (P, Q, _) => (o.gen.length + i, P, Q)
-    return (← genRel ρ hyps m o.const (ph.map (Expand.oE ∘ .atom)) o.binds ps o.res o.den).map (o.const, ·))
+    return (← genRel ρ hyps m o.const (ph.map (Expand.oE ∘ .atom)) o.binds ps o.res o.den).map (o.const, ·)
+  return gaps ++ (← (I.closed.filter (cs.contains ·.1)).filterMapM fun (c, t, u) => match t with
+    | .ok t => return (← genRel ρ hyps m c [] [] [] t u).map (c, ·)
+    | .error e => return some (c, s!"den: {e}"))
+
+/-- The program `n`'s `DenInput` saved, and the pairs its certified theorem rows read: `genCore` states a row in the
+    names of its scope (`progFold`), so a program with a row (a certificate in the elaborated `Read` and the theorem
+    `certify` proved from it, both there before this runs) has the pairs of every program in its scope, and one with
+    none has none. A definition of these with no `den` is recorded in `denGaps` with the reason; one no row reads is
+    no gap: `#rel_den` states its pair. -/
+def genRels (n : Name) (opens : List OpenDecl) (prog : Program) (r : Expand.Read) : TermElabM Unit := do
+  let (ds, _, _, (certs, _), _, os, _, ks, dens, _, D) := r
   let runnable := ds ++ ks
-  let gaps := gaps ++ (← dens.filterMapM fun (x, u) => do
-    let c := Parse.constOf n x
-    let t ← match runnable.lookup x, u with
-      | some t, _ | none, .ok t => pure t
-      | none, .error e => return some (c, s!"den: {e}")
-    return (← genRel ρ hyps m c [] [] [] t u).map (c, ·))
-  -- every relation definition is an obligation: one no term was built for has no `rel` and says so
+  modifyEnv (denInputs.addEntry · { prog := n, once := os, tab := D, closed := dens.map fun (x, u) =>
+    (Parse.constOf n x, (runnable.lookup x).elim u .ok, u) })
   let env ← getEnv
-  let bare := prog.filterMap fun
-    | .defn _ x _ (.rel _) _ =>
-      let c := Parse.constOf n x
-      if env.contains (c ++ `rel) || gaps.any (·.1 == c) then none
-      else some (c, "no term: a pair test, or a body expanded at each use")
+  let rows := prog.filterMap fun
+    | .«theorem» p t .. => if env.contains (n ++ `proof ++ .mkSimple t) then (t, ·) <$> certs.lookup p else none
     | _ => none
-  -- each certified theorem `t` read at Core as `n.t.rel`, the name a `lean` theorem reads `t` by (`elabLean`), in the
-  -- names it reads, `n`'s own first where two bodies agree
-  let fold ← if prog.any (· matches .«theorem» _ _ _ _ _ _ _ _ _ _ false) then progFold n opens else Meta.Simp.mkContext
-  let thms ← prog.filterMapM fun
-    | .«theorem» p t .. => do
-      let c := n.str t
-      let some cert := r.2.2.2.1.1.lookup p | return none
-      unless env.contains (n ++ `proof ++ .mkSimple t) do return none
-      return (← genCore m fold (n ++ `proof ++ .mkSimple t) (c ++ `rel) (cert.sig.vars.map (·.1))).map (c, ·)
-    | _ => pure none
-  for g in gaps ++ bare ++ thms do modifyEnv (denGaps.addEntry · g)
+  if rows.isEmpty then return
+  let mut gaps := []
+  for p in scopeProgs (Expand.relRegistry.getState env) n opens do
+    let some I := denInput? env p | throwError "#rel_compile: {n}: the program `{p}` in its scope saved no `DenInput`"
+    gaps := gaps ++ (← genPairs I (I.once.map (·.const) ++ I.closed.map (·.1)))
+    if p == n then
+      -- every relation definition is an obligation: one no term was built for has no `rel` and says so
+      gaps := gaps ++ prog.filterMap fun
+        | .defn _ x _ (.rel _) _ => let c := Parse.constOf n x; if (I.forms c).isEmpty then some (c, noTerm) else none
+        | _ => none
+  -- each certified theorem `t` read at Core as `n.t.rel`, in the names it reads, `n`'s own first where two bodies agree
+  let (m, fold) := (← relDenMemo, ← progFold n opens)
+  let thms ← rows.filterMapM fun (t, cert) => do
+    let why ← genCore m fold (n ++ `proof ++ .mkSimple t) (n.str t ++ `rel) (cert.sig.vars.map (·.1))
+    return why.map (n.str t, ·)
+  for g in gaps ++ thms do modifyEnv (denGaps.addEntry · g)
 
 /-! ### Lean text of a program's objects and names -/
 
@@ -1760,7 +1805,7 @@ end LeanOut
     comment `stx[0]`, when written, is `n`'s. -/
 def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × Nat)) (more : List Name := [])
     (scope : Option (Name × List OpenDecl) := none) (sites : List (String × Syntax) := [])
-    (run : Name → Expand.Read → MetaM Expand.Read := fun _ r => pure r) : CommandElabM Unit := do
+    (run : Name → MetaM Objs → Expand.Read → MetaM Expand.Read := fun _ _ r => pure r) : CommandElabM Unit := do
   let n := (← getCurrNamespace) ++ id.getId
   let (ns, os) := scope.getD (← getCurrNamespace, ← getOpenDecls)
   liftTermElabM do
@@ -1785,7 +1830,9 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
   let one := match (resolverAt env opts reg ns os).1 "1" with | .ext e => [e.const] | _ => []
   let homes := (reg.progs.toList.map (·.1)).filter ((more ++ homesOf reg (one ++ used)).contains ·)
   -- `run`: the terms that run, from the read (`#rel_compile`: each definition's `(n.d.s).plan`)
-  let r ← liftTermElabM (run n (← withRef stx (readAt n prog homes ns os)))
+  -- `run` reads the objects from the declarations (`Expand.objsOf`), not from the read
+  let progs ← homes.mapM fun m => return (m, ← programOf m)
+  let r ← liftTermElabM (run n (Expand.objsOf progs prog n (resOf env opts reg n ns os)) (← withRef stx (readAt n prog homes ns os)))
   let thms := r.2.2.2.1
   let inScope := reg.thms.filterMap fun (c, sig) =>
     match c with
