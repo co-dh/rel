@@ -34,12 +34,13 @@ meta initialize compiledExt : SimplePersistentEnvExtension (Name × Name) (NameM
     -- per module: an imported module's declarations are its programs', reached by `open`
     addImportedFn := fun _ => {} }
 
-/-- The programs `#rel_compile` ran on the plan (`rel_compile.plan`), imports included: a reader of a program's terms
-    (the differential test) reads them as it ran (`Reify.planRun`), until every module runs the plan. -/
-meta initialize plannedExt : SimplePersistentEnvExtension Name NameSet ←
+/-- The programs `#rel_compile` ran on the plan (`rel_compile.plan`), each with the declarations it kept, imports
+    included: a reader of a program's terms (the differential test) reads them as it ran (`Reify.planAsRan`), until
+    every module runs the plan. -/
+meta initialize plannedExt : SimplePersistentEnvExtension (Name × List Name) (NameMap (List Name)) ←
   registerSimplePersistentEnvExtension {
-    addEntryFn := fun s n => s.insert n
-    addImportedFn := fun as => as.foldl (fun s a => a.foldl (·.insert ·) s) {} }
+    addEntryFn := fun s (n, k) => s.insert n k
+    addImportedFn := fun as => as.foldl (fun s a => a.foldl (fun s (n, k) => s.insert n k) s) {} }
 
 /-- Per module, until every module runs the plan: `#rel_compile` runs each closed definition's `(n.d.s).plan`. -/
 meta register_option rel_compile.plan : Bool := {
@@ -1944,6 +1945,9 @@ meta partial def heads : Res → List String
   | ⟨_, _, t⟩ => (match t with | .prim r => [s!"prim {r.sym}"] | .call c _ _ => [s!"call {c.lastComponentAsString}"] | _ => [])
     ++ t.inner.flatMap heads
 
+/-- The kept declaration a program's definition `x` is, by its short name: `planRun`'s `lean`. -/
+meta def leanOf (keep : List Name) (x : String) : Option Name := keep.find? (short · == x)
+
 /-- The terms that run (den-functor design §0, arrow (2)): each closed definition `x`, `lean x` the Lean one, runs `s.plan`,
     `s` its reified term (`srcOf?`), the term `x.den` is about, closed on its source's universe where the read closes its own
     (`closeRes`); one reify does not read keeps the read's term. A plan that still needs keys computes no whole table:
@@ -1992,6 +1996,14 @@ meta def planRun (n : Name) (r : Expand.Read) (lean : String → Option Name) : 
       throwError "#rel_compile: `{x}` is output whole, but its term needs keys: write the universe of its source \
         before it (`X.U ≫ …`)"
   return (ds, pr, cs, th, objs, os, io, ks ++ kd, dens, srcs, P.tests cd)
+
+
+/-- The read `r` of the program `n` as it ran: planned (`planRun`) where `#rel_compile` ran it on the plan, with the
+    declarations it kept (`plannedExt`), else `r` itself. -/
+meta def planAsRan (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
+  match (plannedExt.getState (← getEnv)).find? n with
+  | some keep => planRun n r (leanOf keep)
+  | none => pure r
 
 end Reify
 
@@ -2078,7 +2090,7 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
   let run (keep : List Name) (gaps : IO.Ref (List (Name × MessageData))) (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
     gaps.set (← Reify.reifyAll n ps r.2.2.2.2.1 keep)
     -- on its own heartbeats, as each read is: the reads' sum is no cost of the plan
-    if plan then withCurrHeartbeats (Reify.planRun n r fun x => keep.find? (short · == x)) else pure r
+    if plan then withCurrHeartbeats (Reify.planRun n r (Reify.leanOf keep)) else pure r
   let compile (keep : List Name) : CommandElabM Bool := do
     let n := (← get).messages.toList.length
     let prog ← liftTermElabM (program keep known)
@@ -2092,7 +2104,7 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
         note "gap" c why
     for c in keep do if (← getEnv).contains (c ++ `den) then note "den" c m!""
     for c in keep do modifyEnv (compiledExt.addEntry · (c, (← getCurrNamespace) ++ stx[1].getId))
-    if plan then modifyEnv (plannedExt.addEntry · ((← getCurrNamespace) ++ stx[1].getId))
+    if plan then modifyEnv (plannedExt.addEntry · ((← getCurrNamespace) ++ stx[1].getId, keep))
     return true
   let s ← get
   if ← try compile own catch _ => pure false then return
