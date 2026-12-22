@@ -1689,7 +1689,7 @@ where
       let h ← if some?.hasFVar then mkExpectedTypeHint pv ty else do
         -- closed, its own theorem, checked once; the kernel's refusal where the compiled code computes `true` is no
         -- verdict on the candidate but a function on its path it cannot run (`partial`, well-founded): named
-        let nm ← mkAuxDeclName (kind := `_lifts)
+        let nm ← withExporting (mkAuxDeclName (kind := `_lifts))
         try withOptions (Elab.async.set · false) (addDecl (.thmDecl { name := nm, levelParams := [], type := ty, value := pv }))
         catch ex => do
           let env ← getEnv
@@ -1816,7 +1816,8 @@ meta def reifyDef (srcs : NameMap Src) (leaves : NameMap (List Name)) (ps : Part
   let srcName := d ++ `src
   -- a definition two programs of a file share (`U` of `prog1` and `prog2`) is read once: its term the one `d.src` names
   if let some r ← srcOf? d then return r
-  lambdaTelescope i.value fun xs body => do
+  -- an auxiliary theorem its term cites (`_lifts`) is public, for an importer reads the term, so named by `n.d.s`: unique
+  withDeclNameForAuxNaming sName do lambdaTelescope i.value fun xs body => do
     let t ← instantiateForall i.type xs
     let (``Hom, #[A, B]) := t.consumeMData.getAppFnArgs | throwError "#rel_compile reify: `{d}`: its type {t} is no `A ⟶ B`"
     let mut fixed : Array Lean.Expr := #[]
