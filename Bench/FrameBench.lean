@@ -1,5 +1,7 @@
 module public import Rel.Lang.TestFrameBench.Compile public meta import Rel.Lang.TestFrameBench.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! `TestFrameBench`'s queries at 10³, 10⁴ and 10⁵ lineitem rows, checked against the closed forms. -/
