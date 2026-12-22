@@ -213,9 +213,6 @@ theorem Tm.unfold_den (ρ : Val) {D : Defs} (hD : Callee.Tab ρ.δ D) {ok} {A B 
 def Tm.expand (D : Defs) {A B : Obj} (t : Tm A B) : Tm A B :=
   t.unfold D fun ks {_ _} b xs => (ks.zip xs).all fun p => b.uses p.1 ≤ 1 || p.2.2.2 matches .var _
 
-theorem Tm.expand_den (ρ : Val) {D : Defs} (hD : Callee.Tab ρ.δ D) {A B : Obj} (t : Tm A B) :
-    (t.expand D).den ρ = t.den ρ := t.unfold_den ρ hD
-
 /-- A term from the unit that needs keys, behind the unit's one key: `uni(1) ≫ t = t` (`Tm.uni_comp_den`), the
     universe the unit has whatever the source writes; an argument runs knowing no key (`ran(inl)`, a fold's seed). -/
 def Tm.closeUnit (cd : CallDem) {A B : Obj} (t : Tm A B) : Tm A B :=
@@ -780,8 +777,6 @@ theorem Tm.unfold_WF {D : Defs} (hW : D.WF) {ok} {A B : Obj} (t : Tm A B) (h : t
     · exact h
   · exact h
 
-theorem Tm.expand_WF {D : Defs} (hW : D.WF) {A B : Obj} (t : Tm A B) (h : t.WF) : (t.expand D).WF := t.unfold_WF hW h
-
 theorem Tm.fuseLam_WF {A B C : Obj} (t : Tm A B) (u : Tm B C) (ht : t.WF) (hu : u.WF) : (Tm.fuseLam t u).WF := by
   cases B <;> try exact ⟨ht, hu⟩
   rename_i B
@@ -1286,8 +1281,8 @@ theorem Tm.planAt_WF {D : Defs} (hW : D.WF) {A B : Obj} (t : Tm A B) (h : t.WF) 
     · exact ih h true
   | arg f x ihf ihx =>
     have hx := Tm.closeUnit_WF (cd := cd) _ (ihx h.2 false)
-    rintro (_ | _); exacts [(Tm.cutTest_den (Tm.expand D (.arg (f.planAt D cd true) ((x.planAt D cd false).closeUnit cd))) (Tm.expand_WF hW _ ⟨ihf h.1 true, hx⟩)).2, ⟨ihf h.1 true, hx⟩]
-  | call c cv os => rintro (_ | _); exacts [Tm.expand_WF hW _ h, h]
+    rintro (_ | _); exacts [(Tm.cutTest_den (Tm.expand D (.arg (f.planAt D cd true) ((x.planAt D cd false).closeUnit cd))) (Tm.unfold_WF hW _ ⟨ihf h.1 true, hx⟩)).2, ⟨ihf h.1 true, hx⟩]
+  | call c cv os => rintro (_ | _); exacts [by simp only [Tm.planAt, Tm.expand]; exact Tm.unfold_WF hW _ h, h]
   | meet R S ihR ihS => rintro (_ | _); exacts [(Tm.cutTest_den (Tm.meet (R.planAt D cd false) (S.planAt D cd false)) ⟨ihR h.1 false, ihS h.2 false⟩).2, h]
   | join R S ihR ihS | diff R S ihR ihS | pair R S ihR ihS | fold R S ihR ihS
   | foldr R S ihR ihS | nu _ R S ihR ihS => rintro (_ | _); exacts [⟨ihR h.1 false, ihS h.2 false⟩, h]
@@ -1331,13 +1326,13 @@ theorem Tm.planAt_den {D : Defs} (hW : D.WF) {A B : Obj} (t : Tm A B) (h : t.WF)
     rintro (_ | _) ρ hl <;> have hf := (ihf h.1 true ρ hl).2 rfl <;>
       have hx := (Tm.closeUnit_den (cd := cd) ρ _).trans (ihx h.2 false ρ hl).1
     · have hc := Tm.cutTest_den (cd := cd) (Tm.expand D (.arg (f.planAt D cd true) ((x.planAt D cd false).closeUnit cd)))
-        (Tm.expand_WF hW _ ⟨f.planAt_WF hW h.1 true, Tm.closeUnit_WF _ (x.planAt_WF hW h.2 false)⟩)
-      exact ⟨by simp only [Tm.planAt, hc.1 ρ, Tm.expand_den ρ hl, Tm.den, hf, hx], nofun⟩
+        (Tm.unfold_WF hW _ ⟨f.planAt_WF hW h.1 true, Tm.closeUnit_WF _ (x.planAt_WF hW h.2 false)⟩)
+      exact ⟨by simp only [Tm.planAt, hc.1 ρ]; simp only [Tm.expand, Tm.unfold_den ρ hl, Tm.den, hf, hx], nofun⟩
     · exact ⟨by simp only [Tm.planAt, Tm.den, hf, hx],
         fun _ ss => by simp only [Tm.planAt, Tm.argDen, hf, hx]⟩
   | call c cv os =>
     rintro (_ | _) ρ hl
-    · exact ⟨by simp only [Tm.planAt, Tm.expand_den ρ hl], nofun⟩
+    · exact ⟨by simp only [Tm.planAt, Tm.expand, Tm.unfold_den ρ hl], nofun⟩
     · exact ⟨rfl, fun _ _ => rfl⟩
   | meet R S ihR ihS =>
     rintro (_ | _) ρ hl
