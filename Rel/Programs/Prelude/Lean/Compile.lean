@@ -14,7 +14,7 @@ namespace Rel.Prelude
 -- the declarations the pipeline cannot run yet, each with why, and those naming them: the program is the rest, and
 -- this list may only shrink (/data/tmp/e1/gaps.md)
 /--
-error: #rel_compile: `Rel.Prelude.cat`: ⊤'s target: [A]×[A] has no universe; compose a set of its elements before it (§a); with the number checks left to each use: ⊤'s target: [A]×[A] has no universe; compose a set of its elements before it (§a)
+error: #rel_compile: `Rel.Prelude.cat`: the converse of π₁ does not run on demand, so R° reads R whole: [A]×[A] has no universe; compose a set of its elements before it (§a); with the number checks left to each use: the converse of π₁ does not run on demand, so R° reads R whole: [A]×[A] has no universe; compose a set of its elements before it (§a)
 ---
 error: #rel_compile: `Rel.Prelude.snag`: Bag(B) has no object in a rel_program; write the program as a rel_module; with the number checks left to each use: Bag(B) has no object in a rel_program; write the program as a rel_module
 ---

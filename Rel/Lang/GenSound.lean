@@ -42,34 +42,50 @@ open Rel Rel.Rep Rel.Kernel Rel.Verify Gen
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding inl inr junc
 
-/-- Every bit matrix `η` holds is `Rel.Wf`: each variable's code at every objects, and each slot's. -/
-def Code.Wf (η : Code) : Prop := (∀ k A B, (η k A B).Wf) ∧ ∀ x ∈ η.sh, x.2.2.Wf
+/-- What `Tm.gen_sound` asks of `t`: the body of each fixed point positive in its variable (`Tm.pol`, which
+    `Tm.den_mono` reads). A call asks nothing: its entry's body is asked once, in the table (`Code.Reads`). `Λ`'s order
+    law asks nothing, since it is a theorem (`Vals.lamLaw`). -/
+def Tm.GenHyp : {A B : Obj} → Tm A B → Prop
+  | _, _, .lam R | _, _, .top R | _, _, .conv R => R.GenHyp
+  | _, _, .comp R S | _, _, .meet R S | _, _, .join R S | _, _, .diff R S | _, _, .pair R S
+  | _, _, .fold R S | _, _, .foldr R S | _, _, .arg R S => R.GenHyp ∧ S.GenHyp
+  | _, _, .ldiv R S U V | _, _, .rdiv R S U V => R.GenHyp ∧ S.GenHyp ∧ U.GenHyp ∧ V.GenHyp
+  | _, _, .nu k S b => b.pol true k = true ∧ S.GenHyp ∧ b.GenHyp
+  -- the children's term asks no more than the body (`Tm.genHyp_kids`)
+  | _, _, .mu k _ _ b | _, _, .hylo k _ b => b.pol true k = true ∧ b.GenHyp
+  -- every other constructor spelled out: a catch-all's equation lemmas time `simp` out
+  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi ..
+  | _, _, .var .. | _, _, .prim _ | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .call .. => True
 
-/-- The code environment `η` represents the meaning environment `ρ`, at every variable and object, in every
-    context, and every bit matrix it holds is `Rel.Wf`. -/
-def Sound (η : Code) (ρ : Val) : Prop := (∀ k A B K, K.WF → (η k A B).Reps K (ρ k A B)) ∧ η.Wf
+/-- The codes `xs` represent the meanings `ss`, one for one at the same objects, in every context. -/
+def CodesRep : Codes → List Sem → Prop
+  | [], [] => True
+  | ⟨X, Y, x⟩ :: xs, ⟨X', Y', T⟩ :: ss =>
+    (if h : X' = X ∧ Y' = Y then ∀ K, K.WF → x.Reps K (h.1 ▸ h.2 ▸ T) else False) ∧ CodesRep xs ss
+  | _, _ => False
 
-/-- The slot `k` of the table `σ` at `A ⟶ B`, where it has one, represents the meaning of the closed part `R`
-    numbered `k`: what `Tm.gen_sound` asks at each `share k R` (`Tm.GenHyp`), since a slot is computed once, apart
-    from the terms that read it (`Code.shares`). -/
-def Codes.Shares (σ : Codes) {A B : Obj} (k : Nat) (R : Tm A B) : Prop :=
-  ∀ r, σ.at k A B = some r → ∀ K, K.WF → r.Reps K (R.den Val.empty)
+/-- Each key's code is `Wf` given `Wf` codes of its arguments. -/
+def CallCode.Wf (cl : CallCode) : Prop :=
+  ∀ c os A B (xs : Codes) (ds : List Bool), (∀ x ∈ xs, x.2.2.Wf) → (cl c os A B xs ds).Wf
 
-/-- A slot of a table of `Wf` codes is `Wf`. -/
-theorem Codes.at_wf {xs : Codes} (hw : ∀ x ∈ xs, x.2.2.Wf) {i : Nat} {X Y : Obj} {r : Rel X Y}
-    (h : xs.at i X Y = some r) : r.Wf := by
-  unfold Codes.at at h
-  split at h
-  · rename_i X' Y' x hx
-    split at h
-    · rename_i ho; obtain ⟨rfl, rfl⟩ := ho; cases h; exact hw _ (List.mem_of_getElem? hx)
-    · cases h
-  · cases h
+/-- Each key's code represents what `δ` gives the key, given `Wf` codes that represent its arguments. -/
+def CallCode.Reps (cl : CallCode) (δ : Callee) : Prop :=
+  ∀ c os A B (xs : Codes) (ss : List Sem) (ds : List Bool), (∀ x ∈ xs, x.2.2.Wf) → CodesRep xs ss → ∀ K, K.WF →
+    (cl c os A B xs ds).Reps K (δ c os ss A B)
 
-/-- `Code.args` keeps `η`'s table. -/
-theorem Code.args_sh (η : Code) : ∀ (ks : List Nat) (xs : Codes) (ds : List Bool), (Code.args η ks xs ds).sh = η.sh
-  | k :: ks, ⟨_, _, _⟩ :: xs, ds => Code.args_sh η ks xs ds.tail
-  | [], _, _ | _ :: _, [], _ => rfl
+/-- Every bit matrix `η` holds is `Rel.Wf`: each variable's code at every objects, and each entry's. -/
+def Code.Wf (η : Code) : Prop := (∀ k A B, (η k A B).Wf) ∧ η.cl.Wf
+
+/-- `η`'s table read at `δ`: each entry's code (`Defs.code`), filter (`Defs.filt_spec`) and coreflexive reading
+    (`Defs.corefl_den`) mean what `δ` gives its key, `δ` reads each entry as its body (`Callee.Tab`), and each body
+    meets `Tm.GenHyp`. `Code.bind` and `Code.args` keep all of it. -/
+def Code.Reads (η : Code) (δ : Callee) : Prop :=
+  η.cl.Reps δ ∧ (∀ c os A B g, η.fm c os A B = some g → FiltFn.Spec g (δ c os [] A B)) ∧
+    (∀ c os B, η.cf c os B B = true → ∀ a b, δ c os [] B B a b → a = b) ∧ Callee.Tab δ η.D ∧ ∀ e ∈ η.D, e.t.GenHyp
+
+/-- The code environment `η` represents the meaning environment `ρ`, at every variable and object and at every key of
+    its table, in every context, and every bit matrix it holds is `Rel.Wf`. -/
+def Sound (η : Code) (ρ : Val) : Prop := ((∀ k A B K, K.WF → (η k A B).Reps K (ρ k A B)) ∧ η.Reads ρ.δ) ∧ η.Wf
 
 /-- The empty table's code is `Wf` (`Tab.zero_wf`): what `Code.bind` and `Code.args` read at other objects. -/
 theorem GenK.zero_wf {A B : Obj} : (GenK.zero A B).Wf := GenK.tab_wf fun _ h => Tab.zero_wf h
@@ -165,14 +181,14 @@ theorem Code.Wf.bind {η : Code} (hη : η.Wf) (k : Nat) {A B : Obj} {r : Rel A 
     round (`GenK.const` of its table) or a call's argument (`Sound.args`). -/
 theorem Sound.bind {η : Code} {ρ : Val} (hs : Sound η ρ) (k : Nat) {A B : Obj} {r : Rel A B} {X : _root_.Rel (Obj.El A) (Obj.El B)}
     (hr : ∀ K, K.WF → r.Reps K X) (hw : r.Wf) : Sound (η.bind k r) (ρ.bind k X) := by
-  refine ⟨fun j A' B' K hK => ?_, hs.2.bind k hw⟩
+  refine ⟨⟨fun j A' B' K hK => ?_, hs.1.2⟩, hs.2.bind k hw⟩
   by_cases hj : j = k
   · simp only [Code.bind, Val.bind, hj, if_true]
     by_cases ho : A = A' ∧ B = B'
     · obtain ⟨rfl, rfl⟩ := ho
       rw [dif_pos ⟨rfl, rfl⟩, dif_pos ⟨rfl, rfl⟩]; exact hr K hK
     · rw [dif_neg ho, dif_neg ho]; exact GenK.zero_sound K hK
-  · simp only [Code.bind, Val.bind, hj, if_false]; exact hs.1 j A' B' K hK
+  · simp only [Code.bind, Val.bind, hj, if_false]; exact hs.1.1 j A' B' K hK
 
 /-- **A program's run-time names bound in statement order** (IO design A.3, the environment `n.io` computes in):
     each `(k, A, B, r, X)` of `bs` bound in turn, `r` a `Wf` code that represents `X` (an input's table,
@@ -205,16 +221,16 @@ abbrev ArgPair := (A : Obj) × (B : Obj) × (Rel A B × _root_.Rel (Obj.El A) (O
 
 /-- `Code.args` over a sound table (no variable bound) is `Sound` for `Val.args` of the same arguments, as meanings:
     what `n.io` runs a run-time definition's body under (`Expand.ioGo`: `Code.args` of the input tables). -/
-theorem Code.args_sound {η : Code} (hs : Sound η Val.empty) :
+theorem Code.args_sound {η : Code} {δ : Callee} (hs : Sound η (Val.empty δ)) :
     ∀ (ks : List Nat) (bs : List ArgPair) (ds : List Bool),
       (∀ b ∈ bs, (∀ K, K.WF → b.2.2.1.Reps K b.2.2.2) ∧ b.2.2.1.Wf) →
       Sound (Code.args η ks (bs.map fun b => ⟨b.1, b.2.1, b.2.2.1⟩) ds)
-        (Val.args ks (bs.map fun b => ⟨b.1, b.2.1, b.2.2.2⟩))
+        ⟨(Val.args ks (bs.map fun b => ⟨b.1, b.2.1, b.2.2.2⟩)).v, δ⟩
   | k :: ks, b :: bs, ds, hb =>
     (Code.args_sound hs ks bs ds.tail fun c hc => hb c (List.mem_cons_of_mem _ hc)).bind k (hb b List.mem_cons_self).1
       (hb b List.mem_cons_self).2
   | [], _, _, _ | _ :: _, [], _, _ =>
-    ⟨fun _ _ _ K hK => GenK.zero_sound K hK, ⟨fun _ _ _ => GenK.zero_wf, hs.2.2⟩⟩
+    ⟨⟨fun _ _ _ K hK => GenK.zero_sound K hK, hs.1.2⟩, ⟨fun _ _ _ => GenK.zero_wf, hs.2.2⟩⟩
 
 /-- The rows whose case of `Tm.gen_sound` is proved (`rowsProved_ok`); `rowGens_proved` checks every row of
     `rowGens` is one. -/
@@ -225,82 +241,48 @@ def rowsProved : List String :=
    "toList", "toNonEmpty", "bagify", "α", "α°"] ++
   floatOps.map (·.1) ++ arithOps.map (·.1) ++ ["succ", "mix", "at", "splitAt", "rsplitAt"] ++ cmpOps.map (·.1) ++ cmpOps.map (ordSym ·.2)
 
-/-- What `Tm.gen_sound` asks of `t`: the body of each fixed point positive in its variable (`Tm.pol`, which
-    `Tm.den_mono` reads), and `P k R` at each slot call `Tm.slot k R` (`Codes.Shares`). `Λ`'s order law asks nothing,
-    since it is a theorem (`Vals.lamLaw`). -/
-def Tm.GenHyp (P : {A B : Obj} → Nat → Tm A B → Prop) : {A B : Obj} → Tm A B → Prop
-  | _, _, .call _ c _ _ R => (∀ k, c.slot? = some k → P k R) ∧ R.GenHyp P
-  | _, _, .lam R | _, _, .top R | _, _, .conv R => R.GenHyp P
-  | _, _, .comp R S | _, _, .meet R S | _, _, .join R S | _, _, .diff R S | _, _, .pair R S
-  | _, _, .fold R S | _, _, .foldr R S | _, _, .arg R S => R.GenHyp P ∧ S.GenHyp P
-  | _, _, .ldiv R S U V | _, _, .rdiv R S U V => R.GenHyp P ∧ S.GenHyp P ∧ U.GenHyp P ∧ V.GenHyp P
-  | _, _, .nu k S b => b.pol true k = true ∧ S.GenHyp P ∧ b.GenHyp P
-  -- the children's term asks no more than the body (`Tm.genHyp_kids`)
-  | _, _, .mu k _ _ b | _, _, .hylo k _ b => b.pol true k = true ∧ b.GenHyp P
-  -- every other constructor spelled out: a catch-all's equation lemmas time `simp` out
-  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi ..
-  | _, _, .var .. | _, _, .prim _ | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. => True
-
-/-- A wrapper read through (`Tm.Peel`) asks no more than the term round it. -/
-theorem Tm.Peel.genHyp {P : {A B : Obj} → Nat → Tm A B → Prop} {A B : Obj} {t u : Tm A B} (h : Tm.Peel t u)
-    (ht : t.GenHyp P) : u.GenHyp P := by
+/-- A wrapper read through (`Tm.Peel`) asks no more than the term round it, each body of `D` meeting `Tm.GenHyp`. -/
+theorem Tm.Peel.genHyp {D : Defs} (hD : ∀ e ∈ D, e.t.GenHyp) {A B : Obj} {t u : Tm A B} (h : Tm.Peel D t u)
+    (ht : t.GenHyp) : u.GenHyp := by
   induction h with
   | refl => exact ht
-  | call _ _ _ _ _ ih => exact ih ht.2
+  | call _ _ _ hf _ _ ih => exact ih (hD _ (Defs.find?_mem hf))
 
 /-- `F(f, 𝟙)` at the shape rows (`Tm.CMap`) asks no more than `m`: its const parts are `m`'s, the rest asks nothing. -/
-theorem Tm.CMap.genHyp {P : {A B : Obj} → Nat → Tm A B → Prop} {S : Obj} {b b' : Bool} {F : Lang.PF Obj b}
+theorem Tm.CMap.genHyp {S : Obj} {D : Defs} (hD : ∀ e ∈ D, e.t.GenHyp) {b b' : Bool} {F : Lang.PF Obj b}
     {F' : Lang.PF Obj b'} {m : Tm (F.app fun _ => S) (F'.app fun _ => S)}
-    {n : Tm (F.app fun _ => .one) (F'.app fun _ => .one)} (c : Tm.CMap S F F' m n) (hm : m.GenHyp P) :
-    n.GenHyp P := by
+    {n : Tm (F.app fun _ => .one) (F'.app fun _ => .one)} (c : Tm.CMap S D F F' m n) (hm : m.GenHyp) :
+    n.GenHyp := by
   induction c with
   | one | X => exact trivial
   | const => exact hm
   | prod h h₁ h₂ _ _ ih₁ ih₂ =>
-    have hp := h.genHyp hm
-    exact ⟨⟨trivial, ih₁ (h₁.genHyp hp.1).2⟩, ⟨trivial, ih₂ (h₂.genHyp hp.2).2⟩⟩
+    have hp := h.genHyp hD hm
+    exact ⟨⟨trivial, ih₁ (h₁.genHyp hD hp.1).2⟩, ⟨trivial, ih₂ (h₂.genHyp hD hp.2).2⟩⟩
   | sum h h₁ k₁ h₂ k₂ _ _ ih₁ ih₂ =>
-    have hp := h.genHyp hm
-    exact ⟨⟨trivial, ih₁ (k₁.genHyp (h₁.genHyp hp.1).2).1, trivial⟩,
-      ⟨trivial, ih₂ (k₂.genHyp (h₂.genHyp hp.2).2).1, trivial⟩⟩
+    have hp := h.genHyp hD hm
+    exact ⟨⟨trivial, ih₁ (k₁.genHyp hD (h₁.genHyp hD hp.1).2).1, trivial⟩,
+      ⟨trivial, ih₂ (k₂.genHyp hD (h₂.genHyp hD hp.2).2).1, trivial⟩⟩
 
-/-- `Tm.GenHyp` with nothing asked at a slot (`Tm.monoOK_iff`): what `GenSoundTest` evaluates beside
-    `Tm.hasCode`. -/
+/-- `Tm.GenHyp` decided (`Tm.monoOK_iff`): what `emit` checks of every term and body (`n.proof.all`) and
+    `GenSoundTest` evaluates beside `Tm.hasCode`. -/
 def Tm.monoOK : {A B : Obj} → Tm A B → Bool
-  | _, _, .lam R | _, _, .top R | _, _, .conv R
-  | _, _, .call _ _ _ _ R => R.monoOK
+  | _, _, .lam R | _, _, .top R | _, _, .conv R => R.monoOK
   | _, _, .comp R S | _, _, .meet R S | _, _, .join R S | _, _, .diff R S | _, _, .pair R S
   | _, _, .fold R S | _, _, .foldr R S | _, _, .arg R S => R.monoOK && S.monoOK
   | _, _, .ldiv R S U V | _, _, .rdiv R S U V => R.monoOK && S.monoOK && U.monoOK && V.monoOK
   | _, _, .nu k S b => b.pol true k && S.monoOK && b.monoOK
   | _, _, .mu k _ _ b | _, _, .hylo k _ b => b.pol true k && b.monoOK
   | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi ..
-  | _, _, .var .. | _, _, .prim _ | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. => true
+  | _, _, .var .. | _, _, .prim _ | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .call .. => true
 
-theorem Tm.monoOK_iff {A B : Obj} (t : Tm A B) : t.monoOK = true ↔ t.GenHyp fun _ _ => True := by
+theorem Tm.monoOK_iff {A B : Obj} (t : Tm A B) : t.monoOK = true ↔ t.GenHyp := by
   induction t <;> simp [Tm.monoOK, Tm.GenHyp, and_assoc, *]
 
-/-- `Tm.GenHyp` with each slot call's body closed (`Tm.shareOK_iff`): the premise of `Code.program_sound`. -/
-def Tm.shareOK : {A B : Obj} → Tm A B → Bool
-  | _, _, .call _ c _ _ R => (c.slot?.isNone || R.fv.isEmpty) && R.shareOK
-  | _, _, .lam R | _, _, .top R | _, _, .conv R => R.shareOK
-  | _, _, .comp R S | _, _, .meet R S | _, _, .join R S | _, _, .diff R S | _, _, .pair R S
-  | _, _, .fold R S | _, _, .foldr R S | _, _, .arg R S => R.shareOK && S.shareOK
-  | _, _, .ldiv R S U V | _, _, .rdiv R S U V => R.shareOK && S.shareOK && U.shareOK && V.shareOK
-  | _, _, .nu k S b => b.pol true k && S.shareOK && b.shareOK
-  | _, _, .mu k _ _ b | _, _, .hylo k _ b => b.pol true k && b.shareOK
-  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi ..
-  | _, _, .var .. | _, _, .prim _ | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. => true
-
-theorem Tm.shareOK_iff {A B : Obj} (t : Tm A B) : t.shareOK = true ↔ t.GenHyp fun _ R => R.fv = [] := by
-  induction t <;> simp [Tm.shareOK, Tm.GenHyp, and_assoc, *]
-  case call =>
-    rcases h : (‹Lean.Name›).slot? with _ | k <;> simp [h, List.isEmpty_iff, *]
-
-theorem Tm.genHyp_memAt {P : {A B : Obj} → Nat → Tm A B → Prop} (C E : Obj) : (Tm.memAt C E).GenHyp P := by
+theorem Tm.genHyp_memAt (C E : Obj) : (Tm.memAt C E).GenHyp := by
   unfold Tm.memAt; split <;> (try split) <;> (try subst_vars) <;> simp [Tm.GenHyp]
 
-theorem Tm.genHyp_idAt {P : {A B : Obj} → Nat → Tm A B → Prop} (C E : Obj) : (Tm.idAt C E).GenHyp P := by
+theorem Tm.genHyp_idAt (C E : Obj) : (Tm.idAt C E).GenHyp := by
   unfold Tm.idAt; split <;> (try subst_vars) <;> simp [Tm.GenHyp]
 
 /-- `inl°`, `inr°`, `α°`'s code (`Tm.convInj`) is `Wf` and is their meaning, on the sum values in demand. -/
@@ -319,8 +301,8 @@ theorem Tm.convInj_sound {A B : Obj} {R : Tm A B} {c : Rel B A} (ρ : Val) (h : 
 
 /-- The children's term of `t` (`Tm.kids`) asks no more than `t`: `kids` builds it of `t`'s parts, `𝟙`, `𝟘`, `∪`,
     `juncD` and `∋`, none of which asks anything. -/
-theorem Tm.genHyp_kids {P : {A B : Obj} → Nat → Tm A B → Prop} (k : Nat) (A : Obj)
-    {C D : Obj} (t : Tm C D) (h : t.GenHyp P) : ((t.kids k A).getD .zero).GenHyp P := by
+theorem Tm.genHyp_kids (k : Nat) (A : Obj)
+    {C D : Obj} (t : Tm C D) (h : t.GenHyp) : ((t.kids k A).getD .zero).GenHyp := by
   induction t
   case arg f x _ _ =>
     cases f <;> unfold Tm.kids <;> (try dsimp only) <;> (repeat' split) <;>
@@ -361,13 +343,6 @@ theorem Tm.code_of {η : Code} {A B : Obj} {t : Tm A B} {X : _root_.Rel A.El B.E
 
 /-! ### The rows: `Prim.den` unfolded once, then one `Tab` law per row -/
 
-/-- The codes `xs` represent the meanings `ss`, one for one at the same objects, in every context. -/
-def CodesRep : Codes → List Sem → Prop
-  | [], [] => True
-  | ⟨X, Y, x⟩ :: xs, ⟨X', Y', T⟩ :: ss =>
-    (if h : X' = X ∧ Y' = Y then ∀ K, K.WF → x.Reps K (h.1 ▸ h.2 ▸ T) else False) ∧ CodesRep xs ss
-  | _, _ => False
-
 /-- Codes `xs` that represent `ss` are at their objects, which `Prim.objs` reads. -/
 theorem CodesRep.objs : ∀ {xs : Codes} {ss : List Sem}, CodesRep xs ss →
     ss.map (fun s => (s.1, s.2.1)) = xs.map fun x => (x.1, x.2.1)
@@ -381,7 +356,8 @@ theorem CodesRep.objs : ∀ {xs : Codes} {ss : List Sem}, CodesRep xs ss →
 /-- `Wf` codes `xs` that represent `ss`, bound at `ks`, represent `ss` bound at `ks`: what a call's body is built
     and read under (`Sound.bind` per argument). -/
 theorem Sound.args {η : Code} {ρ : Val} (hs : Sound η ρ) : ∀ (ks : List Nat) (xs : Codes) (ss : List Sem),
-    ∀ (ds : List Bool), (∀ x ∈ xs, x.2.2.Wf) → CodesRep xs ss → Sound (Code.args η ks xs ds) (Val.args ks ss)
+    ∀ (ds : List Bool), (∀ x ∈ xs, x.2.2.Wf) → CodesRep xs ss →
+      Sound (Code.args η ks xs ds) ⟨(Val.args ks ss).v, ρ.δ⟩
   | k :: ks, ⟨X, Y, x⟩ :: xs, ⟨X', Y', T⟩ :: ss, ds, hw, hr => by
     simp only [CodesRep] at hr
     split at hr
@@ -389,7 +365,8 @@ theorem Sound.args {η : Code} {ρ : Val} (hs : Sound η ρ) : ∀ (ks : List Na
       exact (Sound.args hs ks xs ss ds.tail (fun y hy => hw y (List.mem_cons_of_mem _ hy)) hr.2).bind k hr.1
         (hw _ List.mem_cons_self)
     · exact hr.1.elim
-  | [], _, _, _, _, _ | _ :: _, [], [], _, _, _ => ⟨fun _ _ _ => GenK.zero_sound, fun _ _ _ => GenK.zero_wf, hs.2.2⟩
+  | [], _, _, _, _, _ | _ :: _, [], [], _, _, _ =>
+    ⟨⟨fun _ _ _ => GenK.zero_sound, hs.1.2⟩, fun _ _ _ => GenK.zero_wf, hs.2.2⟩
   | _ :: _, [], _ :: _, _, _, hr | _ :: _, _ :: _, [], _, _, hr => by simp [CodesRep] at hr
 
 /-- Row `s`'s cases of `Tm.gen_wf` and `Tm.gen_sound`: at every objects, given as many relation codes `xs` as it
@@ -1748,19 +1725,21 @@ theorem Tm.code_wf {η : Code} {A B : Obj} {t : Tm A B} (h : (t.gen η).Wf) : (t
 /-- **`Tm.treeMapGen` represents the hylo's meaning** where `other` does and `code` is sound on the smaller terms: a
     `Tm.treeMapOf?` hit runs `GenK.treeMap` of its shape-row map `g`, whose `GenHyp` is the body's (`Tm.CMap.genHyp`),
     and the hylo means `T(g.den ρ)` (`Tm.TreeMapBody.mu_den`). -/
-theorem Tm.treeMapGen_reps {P : {A B : Obj} → Nat → Tm A B → Prop} {k : Nat} {A B : Obj} {b : Tm A B}
-    {code : {C D : Obj} → (s : Tm C D) → s.size < b.size → Rel C D} {other : Rel A B} {ρ : Val} (hb : b.GenHyp P)
-    (hc : ∀ {C D : Obj} (s : Tm C D) hs, s.GenHyp P → (∀ K, K.WF → (code s hs).Reps K (s.den ρ)) ∧ (code s hs).Wf)
+theorem Tm.treeMapGen_reps {D : Defs} {hw : Defs.wf D = true} {k : Nat} {A B : Obj} {b : Tm A B}
+    {code : {C E : Obj} → (s : Tm C E) → s.sizeW (Defs.size D) < b.sizeW (Defs.size D) → Rel C E} {other : Rel A B}
+    {ρ : Val} (hb : b.GenHyp) (hl : Callee.Tab ρ.δ D) (hD : ∀ e ∈ D, e.t.GenHyp)
+    (hc : ∀ {C E : Obj} (s : Tm C E) hs, s.GenHyp → (∀ K, K.WF → (code s hs).Reps K (s.den ρ)) ∧ (code s hs).Wf)
     (ho : ∀ K, K.WF → other.Reps K (Core.Rel.mu fun X => b.den (ρ.bind k X))) :
-    ∀ K, K.WF → (Tm.treeMapGen k b code other).Reps K (Core.Rel.mu fun X => b.den (ρ.bind k X)) := by
+    ∀ K, K.WF → (Tm.treeMapGen D hw k b code other).Reps K (Core.Rel.mu fun X => b.den (ρ.bind k X)) := by
   unfold Tm.treeMapGen
   split
   · next F F' hA hB m g c t _ =>
     subst hA hB
     simp only [cast_eq] at t
     obtain ⟨hb', -, -, -, hh, -, -⟩ := _root_.id t
-    have hg : g.GenHyp P := c.genHyp (hh.genHyp (hb'.genHyp hb).2).1
-    exact GenK.treeMap_sound (hc g _ hg).1 (hc g _ hg).2 (t.mu_den c ρ) ho
+    have hm := (hh.genHyp hD (hb'.genHyp hD hb).2).1
+    have hg : g.GenHyp := c.genHyp hD hm
+    exact GenK.treeMap_sound (hc g _ hg).1 (hc g _ hg).2 (t.mu_den c ρ hl) ho
   · exact ho
 
 /-- The `arithOps` row named `s` means `stepOn` of its verb (`rowDens`). -/
@@ -1893,8 +1872,8 @@ theorem GenK.select_sound {A B C : Obj} {R : Rel A B} {X : _root_.Rel A.El B.El}
   GenK.lift1_sound (fun _ hK => hK.dom) hR wR fun _ r _ hu wr hr a c ha _ _ =>
     ((Tm.map?_spec t h r wr hu).2 ρ a c).trans (exists_congr fun b => and_congr_left' (hr a b ha rfl trivial))
 /-- `Tm.compGen` keeps every table `WF`. -/
-theorem Tm.compGen_wf {A B C : Obj} (S : Tm B C) {r : Rel A B}
-    {code : {X Y : Obj} → (s : Tm X Y) → s.size ≤ S.size → Rel X Y} (wr : r.Wf)
+theorem Tm.compGen_wf {m : Calls fun _ _ => Nat} {A B C : Obj} (S : Tm B C) {r : Rel A B}
+    {code : {X Y : Obj} → (s : Tm X Y) → s.sizeW m ≤ S.sizeW m → Rel X Y} (wr : r.Wf)
     (wc : ∀ {X Y : Obj} (s : Tm X Y) h, (code s h).Wf) : (Tm.compGen S r code).Wf := by
   unfold Tm.compGen; split
   · exact GenK.select_wf ‹_› wr
@@ -1906,8 +1885,8 @@ theorem Tm.compGen_wf {A B C : Obj} (S : Tm B C) {r : Rel A B}
 
 /-- **`Tm.compGen` represents `R ≫ S`**: a selection by `GenK.select_sound`, `s ≫ T` by associativity, any other
     `S` by `GenK.comp_sound`; `P` (`Tm.GenHyp`) is what the code of a part needs, and passes from `s ≫ T` to `T`. -/
-theorem Tm.compGen_sound {A B C : Obj} (ρ : Val) (P : {D : Obj} → Tm D C → Prop) (S : Tm B C) {r : Rel A B}
-    {X : _root_.Rel A.El B.El} {code : {X Y : Obj} → (s : Tm X Y) → s.size ≤ S.size → Rel X Y}
+theorem Tm.compGen_sound {m : Calls fun _ _ => Nat} {A B C : Obj} (ρ : Val) (P : {D : Obj} → Tm D C → Prop) (S : Tm B C)
+    {r : Rel A B} {X : _root_.Rel A.El B.El} {code : {X Y : Obj} → (s : Tm X Y) → s.sizeW m ≤ S.sizeW m → Rel X Y}
     (hr : ∀ K, K.WF → r.Reps K X) (wr : r.Wf)
     (hc : ∀ {D : Obj} (s : Tm D C) h, P s → (∀ K, K.WF → (code s h).Reps K (s.den ρ)) ∧ (code s h).Wf)
     (hP : P S) (hPT : ∀ {D E : Obj} (S₁ : Tm D E) (T : Tm E C), P (.comp S₁ T) → P T) :
@@ -1924,12 +1903,14 @@ theorem Tm.compGen_sound {A B C : Obj} (ρ : Val) (P : {D : Obj} → Tm D C → 
 
 /-- **`Tm.joinGen` yields `Wf` codes**: `GenK.joinBy` answers a `joinRuns` table of `WF` ones (`Tab.joinRuns_wf`), else
     `other yc`. -/
-theorem Tm.joinGen_wf {A B C D : Obj} {f : Tm A B} {yc : Rel C D}
-    {code : {X Y : Obj} → (s : Tm X Y) → s.size ≤ f.size → Rel X Y} {other : Rel C D → Rel A B} (hyw : yc.Wf)
-    (wc : ∀ {X Y : Obj} (s : Tm X Y) h, (code s h).Wf) (ho : (other yc).Wf) : (Tm.joinGen f yc code other).Wf := by
+theorem Tm.joinGen_wf {Dd : Defs} {m : Calls fun _ _ => Nat} {A B C D : Obj} {f : Tm A B} {yc : Rel C D}
+    {code : {X Y : Obj} → (s : Tm X Y) → s.sizeW m ≤ f.sizeW m → Rel X Y} {other : Rel C D → Rel A B} (hyw : yc.Wf)
+    (wc : ∀ {X Y : Obj} (s : Tm X Y) h, (code s h).Wf) (ho : (other yc).Wf) : (Tm.joinGen Dd f yc code other).Wf := by
   unfold Tm.joinGen
   split
   · split
+    swap; · exact ho
+    split
     · rename_i h
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
       dsimp only
@@ -1950,16 +1931,19 @@ theorem Tm.joinGen_wf {A B C D : Obj} {f : Tm A B} {yc : Rel C D}
 /-- **`Tm.joinGen` represents `f y`**: where it fuses, `X = ⟦x⟧`, `Y = ⟦y⟧` are their codes' tables (`GenK.reps_iff` in
     the empty context), `a`, `b` read row by row (`Tm.sel?_spec`), and the joined rows are the body's meaning
     (`Tab.joinRuns_spec`, `Tm.JoinBody.den`); elsewhere it is `other yc`. -/
-theorem Tm.joinGen_reps {A B C D : Obj} {f : Tm A B} {y : Tm C D} {yc : Rel C D}
-    {code : {X Y : Obj} → (s : Tm X Y) → s.size ≤ f.size → Rel X Y} {other : Rel C D → Rel A B}
-    (ρ : Val) (η : Code) (hf : f.GenHyp η.sh.Shares) (hy : ∀ K, K.WF → yc.Reps K (y.den ρ)) (hyw : yc.Wf)
-    (hc : ∀ {X Y : Obj} (s : Tm X Y) (h : s.size ≤ f.size), s.GenHyp η.sh.Shares →
+theorem Tm.joinGen_reps {Dd : Defs} {m : Calls fun _ _ => Nat} {A B C D : Obj} {f : Tm A B} {y : Tm C D}
+    {yc : Rel C D} {code : {X Y : Obj} → (s : Tm X Y) → s.sizeW m ≤ f.sizeW m → Rel X Y} {other : Rel C D → Rel A B}
+    (ρ : Val) (hl : Callee.Tab ρ.δ Dd) (hf : f.GenHyp) (hy : ∀ K, K.WF → yc.Reps K (y.den ρ)) (hyw : yc.Wf)
+    (hc : ∀ {X Y : Obj} (s : Tm X Y) (h : s.sizeW m ≤ f.sizeW m), s.GenHyp →
       (code s h).Wf ∧ ∀ K, K.WF → (code s h).Reps K (s.den ρ))
     (ho : ∀ K, K.WF → (other yc).Reps K (f.argDen ρ [⟨C, D, y.den ρ⟩])) :
-    ∀ K, K.WF → (Tm.joinGen f yc code other).Reps K (f.argDen ρ [⟨C, D, y.den ρ⟩]) := by
+    ∀ K, K.WF → (Tm.joinGen Dd f yc code other).Reps K (f.argDen ρ [⟨C, D, y.den ρ⟩]) := by
   unfold Tm.joinGen
   split
   · split
+    swap; · exact ho
+    rename_i hfd
+    split
     · rename_i h
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
       dsimp only
@@ -1974,7 +1958,7 @@ theorem Tm.joinGen_reps {A B C D : Obj} {f : Tm A B} {y : Tm C D} {yc : Rel C D}
           split at hT'
           · rename_i T hT
             simp only [Rel.Rel.runE, Except.ok.injEq] at hT'; subst hT'
-            have hx := hc _ (by simp only [Tm.size]; omega) hf.2
+            have hx := hc _ (by simp only [Tm.sizeW]; omega) hf.2
             have hXd : rep X = _ := (GenK.agrees_empty ((GenK.reps_iff _ _ _).1 (hx.2 {} Known.wf_empty) X hX)).symm
             have hYd : rep Y = y.den ρ := (GenK.agrees_empty ((GenK.reps_iff _ _ _).1 (hy {} Known.wf_empty) Y hY)).symm
             have wX := hx.1.runE Known.wf_empty hX
@@ -1984,7 +1968,7 @@ theorem Tm.joinGen_reps {A B C D : Obj} {f : Tm A B} {y : Tm C D} {yc : Rel C D}
             have e := Tab.joinRuns_spec _ _ (sa.2 ρ) (sb.2 ρ) wX wY (sa.1 wX.2) (sb.1 wY.2) hT
             intro p q _ _ _
             simp only [Tm.argDen]
-            rw [hb.down.den, ← hXd, ← hYd, ← e]
+            rw [hl _ (Defs.find?_mem hfd), hb.down.den _ _ _ _ _ hl, ← hXd, ← hYd, ← e]
           · exact (GenK.reps_iff _ _ _).1 (ho K hK) T' hT'
         · exact (GenK.reps_iff _ _ _).1 (ho K hK) T' hT'
       · exact ho
@@ -1992,8 +1976,8 @@ theorem Tm.joinGen_reps {A B C D : Obj} {f : Tm A B} {y : Tm C D} {yc : Rel C D}
   · exact ho
 
 /-- **`Tm.ascGen` yields `Wf` codes**: the row's code of `Wf` codes (`primGen_ok`), else `other xc`. -/
-theorem Tm.ascGen_wf {A B C D : Obj} {f : Tm A B} {x : Tm C D} {xc : Rel C D} {other : Rel C D → Rel A B} (hxw : xc.Wf)
-    (ho : (other xc).Wf) : (Tm.ascGen f x xc other).Wf := by
+theorem Tm.ascGen_wf {Dd : Defs} {cf : Calls fun _ _ => Bool} {A B C D : Obj} {f : Tm A B} {x : Tm C D} {xc : Rel C D}
+    {other : Rel C D → Rel A B} (hxw : xc.Wf) (ho : (other xc).Wf) : (Tm.ascGen Dd cf f x xc other).Wf := by
   unfold Tm.ascGen
   split
   · rename_i h; obtain ⟨rfl, rfl, rfl⟩ := h
@@ -2008,10 +1992,12 @@ theorem Tm.ascGen_wf {A B C D : Obj} {f : Tm A B} {x : Tm C D} {xc : Rel C D} {o
 /-- **`Tm.ascGen` represents `f x`**: where it fuses, `f x` on the coreflexive `⟦x⟧` (`Tm.Corefl.den`) means the row
     `asc` of it (`Tm.AscFn.argDen`, `Prim.den_ascRow`), which the row's code represents (`primGen_ok`); elsewhere it is
     `other xc`. -/
-theorem Tm.ascGen_reps {A B C D : Obj} {f : Tm A B} {x : Tm C D} {xc : Rel C D} {other : Rel C D → Rel A B}
-    (ρ : Val) (hx : ∀ K, K.WF → xc.Reps K (x.den ρ)) (hxw : xc.Wf)
+theorem Tm.ascGen_reps {Dd : Defs} {cf : Calls fun _ _ => Bool} {A B C D : Obj} {f : Tm A B} {x : Tm C D} {xc : Rel C D}
+    {other : Rel C D → Rel A B} (ρ : Val) (hl : Callee.Tab ρ.δ Dd)
+    (hcf : ∀ c os B, cf c os B B = true → ∀ a b, ρ.δ c os [] B B a b → a = b)
+    (hx : ∀ K, K.WF → xc.Reps K (x.den ρ)) (hxw : xc.Wf)
     (ho : ∀ K, K.WF → (other xc).Reps K (f.argDen ρ [⟨C, D, x.den ρ⟩])) :
-    ∀ K, K.WF → (Tm.ascGen f x xc other).Reps K (f.argDen ρ [⟨C, D, x.den ρ⟩]) := by
+    ∀ K, K.WF → (Tm.ascGen Dd cf f x xc other).Reps K (f.argDen ρ [⟨C, D, x.den ρ⟩]) := by
   unfold Tm.ascGen
   split
   · rename_i h; obtain ⟨rfl, rfl, rfl⟩ := h
@@ -2019,71 +2005,74 @@ theorem Tm.ascGen_reps {A B C D : Obj} {f : Tm A B} {x : Tm C D} {xc : Rel C D} 
     split
     · rename_i hf hc _ _
       split
-      · rw [hf.down.argDen ρ (hc.down.den ρ), ← Prim.den_ascRow]
+      · rw [hf.down.argDen ρ hl (hc.down.den ρ hcf), ← Prim.den_ascRow]
         exact (primGen_ok ascRow _ _ _ fun y hy => by rw [List.mem_singleton.1 hy]; exact hxw).2 _
           ⟨by rw [dif_pos ⟨rfl, rfl⟩]; exact hx, trivial⟩
       · exact ho
     · exact ho
   · exact ho
-
 /-- **Every bit matrix `Tm.gen` passes on is `Rel.Wf`**: only `comp` builds one (`GenK.comp_wf`), a variable reads
     `η`'s, and every other op returns tables. -/
 theorem Tm.gen_wf_spine {A B : Obj} (t : Tm A B) :
     (∀ η : Code, η.Wf → (t.gen η).Wf) ∧
     ∀ (η : Code) (xs : Codes) (ds : List Bool), η.Wf → (∀ x ∈ xs, x.2.2.Wf) → (t.argGen η xs ds).Wf := by
-  -- strong induction on `Tm.size`: a `hylo`'s children's term (`Tm.kids`) is no subterm, only no larger than its body
-  suffices H : ∀ n {A B : Obj} (t : Tm A B), t.size ≤ n → (∀ η : Code, η.Wf → (t.gen η).Wf) ∧
-      ∀ (η : Code) (xs : Codes) (ds : List Bool), η.Wf → (∀ x ∈ xs, x.2.2.Wf) → (t.argGen η xs ds).Wf from H _ t (Nat.le_refl _)
+  -- strong induction on `Tm.sizeW` at the table's sizes `z`, what `Tm.gen` recurses on: a matcher reads a body
+  -- through a call (`Tm.Peel`), and a `hylo`'s children's term (`Tm.kids`) is no subterm, only no larger than its body
+  suffices H : ∀ n (z : Calls fun _ _ => Nat) {A B : Obj} (t : Tm A B), t.sizeW z ≤ n →
+      (∀ η : Code, Defs.size η.D = z → η.Wf → (t.gen η).Wf) ∧
+      ∀ (η : Code) (xs : Codes) (ds : List Bool), Defs.size η.D = z → η.Wf → (∀ x ∈ xs, x.2.2.Wf) →
+        (t.argGen η xs ds).Wf from
+    ⟨fun η hη => (H _ _ t (Nat.le_refl _)).1 η rfl hη, fun η xs ds hη hx => (H _ _ t (Nat.le_refl _)).2 η xs ds rfl hη hx⟩
   intro n
   induction n
-  case zero => intro A B t h; cases t <;> simp [Tm.size] at h
+  case zero => intro z A B t h; cases t <;> simp [Tm.sizeW] at h
   rename_i n H
-  have c : ∀ {C D : Obj} (s : Tm C D), s.size ≤ n → ∀ η : Code, η.Wf → (s.code η).Wf :=
-    fun s hs η hη => code_wf ((H s hs).1 η hη)
+  intro z
+  have c : ∀ {C D : Obj} (s : Tm C D), s.sizeW z ≤ n → ∀ η : Code, Defs.size η.D = z → η.Wf → (s.code η).Wf :=
+    fun s hs η he hη => code_wf ((H z s hs).1 η he hη)
   intro A B t hn
-  cases t <;> simp only [Tm.size] at hn
+  cases t <;> simp only [Tm.sizeW] at hn
   case prim r =>
-    refine ⟨fun η _ => ?_, fun η xs ds _ hx => ?_⟩ <;> simp only [Tm.gen, Tm.argGen]
+    refine ⟨fun η _ _ => ?_, fun η xs ds _ _ hx => ?_⟩ <;> simp only [Tm.gen, Tm.argGen]
     · exact (primGen_ok r _ _ [] fun _ h => nomatch h).1
     · exact (primGen_ok r _ _ xs hx).1
   case arg C D f x =>
-    have hw (η : Code) (hη : η.Wf) (xs : Codes) (ds : List Bool) (hx : ∀ y ∈ xs, y.2.2.Wf) :
+    have hw (η : Code) (he : Defs.size η.D = z) (hη : η.Wf) (xs : Codes) (ds : List Bool) (hx : ∀ y ∈ xs, y.2.2.Wf) :
         (Tm.argGen η x (⟨C, D, f.code η⟩ :: xs) ds).Wf :=
-      (H x (by omega)).2 η _ _ hη fun y hy => by
+      (H z x (by omega)).2 η _ _ he hη fun y hy => by
         rcases List.mem_cons.1 hy with rfl | hy
-        exacts [c f (by omega) η hη, hx y hy]
-    refine ⟨fun η hη => ?_, fun η xs ds hη hx => ?_⟩ <;> simp only [Tm.gen, Tm.argGen]
-    · exact Tm.filterGen_wf (c f (by omega) η hη)
-        (Tm.joinGen_wf (c f (by omega) η hη) (fun s hs => c s (by omega) η hη)
-          (Tm.ascGen_wf (c f (by omega) η hη) (hw η hη [] _ fun _ h => nomatch h)))
-    · exact hw η hη xs _ hx
-  case call ks _ _ _ b =>
-    refine ⟨fun η hη => ?_, fun η xs ds hη hx => ?_⟩ <;> simp only [Tm.gen, Tm.argGen]
-    · split
-      · rename_i h; obtain ⟨_, _, h⟩ := Option.bind_eq_some_iff.1 h; exact Codes.at_wf hη.2 h
-      · exact c b (by omega) _ (Code.args_wf hη ks [] [] fun _ h => nomatch h)
-    · exact c b (by omega) _ (Code.args_wf hη ks xs ds hx)
+        exacts [c f (by omega) η he hη, hx y hy]
+    refine ⟨fun η he hη => ?_, fun η xs ds he hη hx => ?_⟩ <;> simp only [Tm.gen, Tm.argGen]
+    · exact Tm.filterGen_wf (c f (by omega) η he hη)
+        (Tm.joinGen_wf (c f (by omega) η he hη) (fun s hs => c s (by rw [he] at hs; omega) η he hη)
+          (Tm.ascGen_wf (c f (by omega) η he hη) (hw η he hη [] _ fun _ h => nomatch h)))
+    · exact hw η he hη xs _ hx
+  -- a call reads its entry's code in the table (`Defs.code`), `Wf` by `Code.Wf`
+  case call =>
+    refine ⟨fun η _ hη => ?_, fun η xs ds _ hη hx => ?_⟩ <;> simp only [Tm.gen, Tm.argGen]
+    · exact hη.2 _ _ _ _ [] [] fun _ h => nomatch h
+    · exact hη.2 _ _ _ _ xs ds hx
   -- a spine headed by neither a row nor a call is an error table
-  all_goals refine ⟨fun η hη => ?_, fun η xs ds _ _ => by unfold Tm.argGen; exact trivial⟩
+  all_goals refine ⟨fun η he hη => ?_, fun η xs ds _ _ _ => by unfold Tm.argGen; exact trivial⟩
   case alpha F h => subst h; simp only [Tm.gen]; exact GenK.ofVals_wf fun _ _ _ hX h => Tab.alpha_wf h hX
   all_goals simp only [Tm.gen]
   case var k => exact hη.1 k _ _
   case hylo k w b =>
-    have := Tm.size_kids k A b
+    have := Tm.sizeW_kids z k A b
     have node : ∀ {a : Rel A B}, (a = if (b.kids k A).isNone then .tab (.error s!"Tm.gen: {w} gives the hylo no children (Tm.kids)") else
         GenK.hylo A B w (((b.kids k A).getD .zero).code η) fun X => b.code (η.bind k (GenK.const A B (.ok X)))) → a.Wf := by
       intro a ha; subst ha; split
       · trivial
-      · exact GenK.hylo_wf (c _ (by omega) η hη) fun X wX => c b (by omega) _ (hη.bind k (GenK.const_wf wX))
-    refine Tm.treeMapGen_wf (fun s hsb => c s (by omega) η hη) ?_
+      · exact GenK.hylo_wf (c _ (by omega) η he hη) fun X wX => c b (by omega) _ (by exact he) (hη.bind k (GenK.const_wf wX))
+    refine Tm.treeMapGen_wf (fun s hsb => c s (by rw [he] at hsb; omega) η he hη) ?_
     split
     · next F e h hz _ =>
       split
-      · next hp => subst e; exact GenK.cata_wf (c h (by have := hz.1; omega) η hη) (node rfl) hp
+      · next hp => subst e; exact GenK.cata_wf (c h (by have := hz.1; rw [he] at this; omega) η he hη) (node rfl) hp
       · exact node rfl
     · exact node rfl
   -- each op's `GenK.*_wf` on its operands' codes `w`, a fixed point's body under its variable bound to a `WF` table
-  all_goals have w := fun {C D : Obj} (s : Tm C D) (h : s.size ≤ n) => c s h η hη
+  all_goals have w := fun {C D : Obj} (s : Tm C D) (h : s.sizeW z ≤ n) => c s h η he hη
   case val =>
     refine GenK.val_wf fun h => ?_
     simp only [Bind.bind] at h; rw [Except.bind_eq_ok'] at h; obtain ⟨_, h₁, h₂⟩ := h
@@ -2098,7 +2087,7 @@ theorem Tm.gen_wf_spine {A B : Obj} (t : Tm A B) :
   case mem => exact GenK.ofVals_wf fun _ _ _ hX h => Tab.mem_wf h hX
   case inl => exact GenK.ofVals_wf fun _ _ _ hX h => Tab.inl_wf h hX
   case inr => exact GenK.ofVals_wf fun _ _ _ hX h => Tab.inr_wf h hX
-  case comp R S => exact Tm.compGen_wf S (w _ (by omega)) fun s _ => w s (by omega)
+  case comp R S => exact Tm.compGen_wf S (w _ (by omega)) fun s hs => w s (by rw [he] at hs; omega)
   case conv R =>
     split
     · next hc => exact Tm.convInj_wf hc
@@ -2112,8 +2101,8 @@ theorem Tm.gen_wf_spine {A B : Obj} (t : Tm A B) :
   case lam => exact GenK.lam_wf (w _ (by omega))
   case fold => exact GenK.fold_wf (w _ (by omega)) (w _ (by omega))
   case foldr => exact GenK.foldr_wf (w _ (by omega)) (w _ (by omega))
-  case nu => exact GenK.nu_wf (w _ (by omega)) fun X wX => c _ (by omega) _ (hη.bind _ (GenK.const_wf wX))
-  case mu => exact GenK.mu_wf fun X wX => c _ (by omega) _ (hη.bind _ (GenK.const_wf wX))
+  case nu => exact GenK.nu_wf (w _ (by omega)) fun X wX => c _ (by omega) _ (by exact he) (hη.bind _ (GenK.const_wf wX))
+  case mu => exact GenK.mu_wf fun X wX => c _ (by omega) _ (by exact he) (hη.bind _ (GenK.const_wf wX))
 
 /-- **Every bit matrix `Tm.gen` passes on is `Rel.Wf`** (`Tm.gen_wf_spine`, its first half). -/
 theorem Tm.gen_wf {A B : Obj} (t : Tm A B) :
@@ -2122,16 +2111,17 @@ theorem Tm.gen_wf {A B : Obj} (t : Tm A B) :
 /-- `Tm.gen_sound` with its spine half: a spine given codes `xs` that are `Wf` and represent `ss` generates code
     that represents its meaning of `ss` (`Tm.argGen`, `Tm.argDen`). -/
 theorem Tm.gen_sound_spine {A B : Obj} (t : Tm A B) :
-    (∀ (η : Code) (ρ : Val), t.GenHyp η.sh.Shares → Sound η ρ → ∀ K, K.WF → (t.gen η).Reps K (t.den ρ)) ∧
+    (∀ (η : Code) (ρ : Val), t.GenHyp → Sound η ρ → ∀ K, K.WF → (t.gen η).Reps K (t.den ρ)) ∧
     ∀ (η : Code) (ρ : Val) (xs : Codes) (ss : List Sem) (ds : List Bool),
-      t.GenHyp η.sh.Shares → Sound η ρ → (∀ x ∈ xs, x.2.2.Wf) → CodesRep xs ss →
+      t.GenHyp → Sound η ρ → (∀ x ∈ xs, x.2.2.Wf) → CodesRep xs ss →
         ∀ K, K.WF → (t.argGen η xs ds).Reps K (t.argDen ρ ss) := by
-  -- strong induction on `Tm.size`: a `hylo`'s children's term (`Tm.kids`) is no subterm, only no larger than its body
-  suffices H : ∀ n {A B : Obj} (t : Tm A B), t.size ≤ n →
-      (∀ (η : Code) (ρ : Val), t.GenHyp η.sh.Shares → Sound η ρ → ∀ K, K.WF → (t.gen η).Reps K (t.den ρ)) ∧
-      ∀ (η : Code) (ρ : Val) (xs : Codes) (ss : List Sem) (ds : List Bool),
-        t.GenHyp η.sh.Shares → Sound η ρ → (∀ x ∈ xs, x.2.2.Wf) → CodesRep xs ss →
-          ∀ K, K.WF → (t.argGen η xs ds).Reps K (t.argDen ρ ss) from H _ t (Nat.le_refl _)
+  -- strong induction on `Tm.sizeW` at the table's sizes `z`, as `Tm.gen_wf_spine`
+  suffices H : ∀ n (z : Calls fun _ _ => Nat) {A B : Obj} (t : Tm A B), t.sizeW z ≤ n →
+      (∀ (η : Code) (ρ : Val), Defs.size η.D = z → t.GenHyp → Sound η ρ → ∀ K, K.WF → (t.gen η).Reps K (t.den ρ)) ∧
+      ∀ (η : Code) (ρ : Val) (xs : Codes) (ss : List Sem) (ds : List Bool), Defs.size η.D = z →
+        t.GenHyp → Sound η ρ → (∀ x ∈ xs, x.2.2.Wf) → CodesRep xs ss →
+          ∀ K, K.WF → (t.argGen η xs ds).Reps K (t.argDen ρ ss) from
+    ⟨fun η ρ => (H _ _ t (Nat.le_refl _)).1 η ρ rfl, fun η ρ xs ss ds => (H _ _ t (Nat.le_refl _)).2 η ρ xs ss ds rfl⟩
   -- a fixed point's round binds its variable to its table (`Sound.bind`)
   have hconst {A B : Obj} (Y : Tab A B) : ∀ K, K.WF → (GenK.const A B (.ok Y)).Reps K (rep Y) :=
     fun _ _ => (GenK.reps_iff _ _ _).2 fun t ht x y _ _ _ => by cases ht; exact Iff.rfl
@@ -2140,45 +2130,42 @@ theorem Tm.gen_sound_spine {A B : Obj} (t : Tm A B) :
     fun _ _ => (GenK.reps_iff _ _ _).2 fun t h => by simp [Rel.Rel.runE] at h
   intro n
   induction n
-  case zero => intro A B t h; cases t <;> simp [Tm.size] at h
+  case zero => intro z A B t h; cases t <;> simp [Tm.sizeW] at h
   rename_i n H
-  intro A B t
-  induction t <;> intro hn <;> simp only [Tm.size] at hn
+  intro z A B t
+  induction t <;> intro hn <;> simp only [Tm.sizeW] at hn
   case prim r =>
-    refine ⟨fun η ρ _ _ => ?_, fun η ρ xs ss ds _ _ hx hr => ?_⟩ <;>
+    refine ⟨fun η ρ _ _ _ => ?_, fun η ρ xs ss ds _ _ _ hx hr => ?_⟩ <;>
       simp only [Tm.gen, Tm.den, Tm.argGen, Tm.argDen]
     · exact (primGen_ok r _ _ [] fun _ h => nomatch h).2 [] trivial
     · exact (primGen_ok r _ _ xs hx).2 ss hr
   case arg C D f x ihf ihx =>
-    have step (η ρ) (xs : Codes) (ss : List Sem) (ds : List Bool)
-        (hl : f.GenHyp η.sh.Shares ∧ x.GenHyp η.sh.Shares) (hs : Sound η ρ) (hx : ∀ y ∈ xs, y.2.2.Wf) (hr : CodesRep xs ss) :
+    have step (η ρ) (he : Defs.size (Code.D η) = z) (xs : Codes) (ss : List Sem) (ds : List Bool)
+        (hl : f.GenHyp ∧ x.GenHyp) (hs : Sound η ρ) (hx : ∀ y ∈ xs, y.2.2.Wf) (hr : CodesRep xs ss) :
         ∀ K, K.WF → (f.argGen η (⟨C, D, x.code η⟩ :: xs) ds).Reps K (f.argDen ρ (⟨C, D, x.den ρ⟩ :: ss)) :=
-      (ihf (by omega)).2 η ρ _ _ _ hl.1 hs (fun y hy => by
+      (ihf (by omega)).2 η ρ _ _ _ he hl.1 hs (fun y hy => by
           rcases List.mem_cons.1 hy with rfl | hy
           · exact code_wf (gen_wf x η hs.2)
           · exact hx y hy)
-        ⟨by rw [dif_pos ⟨rfl, rfl⟩]; exact code_of ((ihx (by omega)).1 η ρ hl.2 hs), hr⟩
-    refine ⟨fun η ρ hl hs => ?_, fun η ρ xs ss ds hl hs hx hr => ?_⟩ <;>
+        ⟨by rw [dif_pos ⟨rfl, rfl⟩]; exact code_of ((ihx (by omega)).1 η ρ he hl.2 hs), hr⟩
+    refine ⟨fun η ρ he hl hs => ?_, fun η ρ xs ss ds he hl hs hx hr => ?_⟩ <;>
       simp only [Tm.GenHyp] at hl <;> simp only [Tm.gen, Tm.den, Tm.argGen, Tm.argDen]
-    · exact Tm.filterGen_reps ρ (code_of ((ihx (by omega)).1 η ρ hl.2 hs)) (code_wf (gen_wf x η hs.2))
-        (Tm.joinGen_reps ρ η hl.1 (code_of ((ihx (by omega)).1 η ρ hl.2 hs)) (code_wf (gen_wf x η hs.2))
-          (fun s hsz hs' => ⟨code_wf (gen_wf s η hs.2), code_of ((H s (by omega)).1 η ρ hs' hs)⟩)
-          (Tm.ascGen_reps ρ (code_of ((ihx (by omega)).1 η ρ hl.2 hs)) (code_wf (gen_wf x η hs.2))
-            (step η ρ [] [] _ hl hs (fun _ h => nomatch h) trivial)))
-    · exact step η ρ xs ss _ hl hs hx hr
-  -- a slot where the table has one (`Codes.Shares`; its meaning is the body's under no variable, `Val.args ks []`),
-  -- else the body under its arguments bound at `ks` (`Sound.args`), whatever the caller's `η`, `ρ`; same table
-  case call ks _ _ _ b ih =>
-    refine ⟨fun η ρ hl hs => ?_, fun η ρ xs ss ds hl hs hx hr => ?_⟩ <;>
-      simp only [Tm.GenHyp] at hl <;> simp only [Tm.gen, Tm.den, Tm.argGen, Tm.argDen]
-    · intro K; split
-      · rename_i r h; obtain ⟨k, hk, h⟩ := Option.bind_eq_some_iff.1 h; cases ks <;> exact hl.1 k hk r h K
-      · exact code_of ((ih (by omega)).1 _ _ (by rw [Code.args_sh]; exact hl.2)
-          (Sound.args hs ks [] [] [] (fun _ h => nomatch h) trivial)) K
-    · exact code_of ((ih (by omega)).1 _ _ (by rw [Code.args_sh]; exact hl.2)
-        (Sound.args hs ks xs ss ds hx hr))
+    · have hxr := code_of ((ihx (by omega)).1 η ρ he hl.2 hs)
+      exact Tm.filterGen_reps ρ hs.1.2.2.2.2.1 hs.1.2.2.1 hxr (code_wf (gen_wf x η hs.2))
+        (Tm.joinGen_reps ρ hs.1.2.2.2.2.1 hl.1 hxr (code_wf (gen_wf x η hs.2))
+          (fun s hsz hs' => ⟨code_wf (gen_wf s η hs.2),
+            code_of ((H z s (by rw [he] at hsz; omega)).1 η ρ he hs' hs)⟩)
+          (Tm.ascGen_reps ρ hs.1.2.2.2.2.1 hs.1.2.2.2.1 hxr (code_wf (gen_wf x η hs.2))
+            (step η ρ he [] [] _ hl hs (fun _ h => nomatch h) trivial)))
+    · exact step η ρ he xs ss _ hl hs hx hr
+  -- a call reads its entry's code in the table, which represents what `ρ.δ` gives its key (`Code.Reads`)
+  case call =>
+    refine ⟨fun η ρ _ _ hs => ?_, fun η ρ xs ss ds _ _ hs hx hr => ?_⟩ <;>
+      simp only [Tm.gen, Tm.den, Tm.argGen, Tm.argDen]
+    · exact hs.1.2.1 _ _ _ _ [] [] [] (fun _ h => nomatch h) trivial
+    · exact hs.1.2.1 _ _ _ _ xs ss ds hx hr
   -- a spine headed by neither a row nor a call is an error table
-  all_goals refine ⟨fun η ρ hl hs => ?_, fun η ρ xs ss ds _ _ _ _ => by unfold Tm.argGen; exact herr _ _⟩
+  all_goals refine ⟨fun η ρ he hl hs => ?_, fun η ρ xs ss ds _ _ _ _ _ => by unfold Tm.argGen; exact herr _ _⟩
   case alpha F h => subst h; simp only [Tm.gen, Tm.den]; exact GenK.ofVals_row_sound fun _ _ _ hX h => Tab.alpha_holds h hX
   all_goals simp only [Tm.GenHyp] at hl <;> simp only [Tm.gen, Tm.den]
   case val R =>
@@ -2188,61 +2175,61 @@ theorem Tm.gen_sound_spine {A B : Obj} (t : Tm A B) :
   case uni U => exact GenK.uni_sound _ fun h => Vals.cellsOk_wf (ValsB.cellsOkK_ok h)
   case zero => exact GenK.zero_sound
   case id => exact GenK.id_sound
-  case top V ih => exact GenK.top_sound (code_of ((ih (by omega)).1 η ρ hl hs)) (code_wf (gen_wf V η hs.2))
+  case top V ih => exact GenK.top_sound (code_of ((ih (by omega)).1 η ρ he hl hs)) (code_wf (gen_wf V η hs.2))
   case outl => exact GenK.ofVals_row_sound fun _ _ _ hX h => Tab.outl_holds h hX
   case pi R k hA hB => simpa only [Relation.eq_comp, Tm.den] using GenK.select_sound (t := .pi R k hA hB) rfl ρ GenK.id_sound GenK.id_wf
   case outr => exact GenK.ofVals_row_sound fun _ _ _ hX h => Tab.outr_holds h hX
   case comp R S ihR ihS =>
-    exact Tm.compGen_sound ρ (fun s => s.GenHyp η.sh.Shares) S (code_of ((ihR (by omega)).1 η ρ hl.1 hs))
-      (code_wf (gen_wf R η hs.2)) (fun s _ hP => ⟨code_of ((H s (by omega)).1 η ρ hP hs), code_wf (gen_wf s η hs.2)⟩)
+    exact Tm.compGen_sound ρ (fun s => s.GenHyp) S (code_of ((ihR (by omega)).1 η ρ he hl.1 hs))
+      (code_wf (gen_wf R η hs.2)) (fun s hsz hP => ⟨code_of ((H z s (by rw [he] at hsz; omega)).1 η ρ he hP hs), code_wf (gen_wf s η hs.2)⟩)
       hl.2 fun _ _ h => h.2
   case conv R ih =>
     split
     · next hc => exact Tm.convInj_sound ρ hc
-    · exact GenK.conv_sound (code_of ((ih (by omega)).1 η ρ hl hs)) (code_wf (gen_wf R η hs.2))
+    · exact GenK.conv_sound (code_of ((ih (by omega)).1 η ρ he hl hs)) (code_wf (gen_wf R η hs.2))
   case meet R S ihR ihS =>
-    exact GenK.meet_sound (code_of ((ihR (by omega)).1 η ρ hl.1 hs)) (code_of ((ihS (by omega)).1 η ρ hl.2 hs))
+    exact GenK.meet_sound (code_of ((ihR (by omega)).1 η ρ he hl.1 hs)) (code_of ((ihS (by omega)).1 η ρ he hl.2 hs))
       (code_wf (gen_wf R η hs.2)) (code_wf (gen_wf S η hs.2))
   case join R S ihR ihS =>
-    exact GenK.join_sound (code_of ((ihR (by omega)).1 η ρ hl.1 hs)) (code_of ((ihS (by omega)).1 η ρ hl.2 hs))
+    exact GenK.join_sound (code_of ((ihR (by omega)).1 η ρ he hl.1 hs)) (code_of ((ihS (by omega)).1 η ρ he hl.2 hs))
       (code_wf (gen_wf R η hs.2)) (code_wf (gen_wf S η hs.2))
   case diff R S ihR ihS =>
-    exact GenK.diff_sound (code_of ((ihR (by omega)).1 η ρ hl.1 hs)) (code_of ((ihS (by omega)).1 η ρ hl.2 hs))
+    exact GenK.diff_sound (code_of ((ihR (by omega)).1 η ρ he hl.1 hs)) (code_of ((ihS (by omega)).1 η ρ he hl.2 hs))
       (code_wf (gen_wf R η hs.2)) (code_wf (gen_wf S η hs.2))
   case rdiv R S U V ihR ihS ihU ihV =>
-    exact GenK.rdiv_sound (code_of ((ihR (by omega)).1 η ρ hl.1 hs)) (code_of ((ihS (by omega)).1 η ρ hl.2.1 hs))
-      (code_of ((ihU (by omega)).1 η ρ hl.2.2.1 hs)) (code_of ((ihV (by omega)).1 η ρ hl.2.2.2 hs))
+    exact GenK.rdiv_sound (code_of ((ihR (by omega)).1 η ρ he hl.1 hs)) (code_of ((ihS (by omega)).1 η ρ he hl.2.1 hs))
+      (code_of ((ihU (by omega)).1 η ρ he hl.2.2.1 hs)) (code_of ((ihV (by omega)).1 η ρ he hl.2.2.2 hs))
       (code_wf (gen_wf R η hs.2)) (code_wf (gen_wf S η hs.2)) (code_wf (gen_wf U η hs.2)) (code_wf (gen_wf V η hs.2))
   case ldiv R S U V ihR ihS ihU ihV =>
-    exact GenK.ldiv_sound (code_of ((ihR (by omega)).1 η ρ hl.1 hs)) (code_of ((ihS (by omega)).1 η ρ hl.2.1 hs))
-      (code_of ((ihU (by omega)).1 η ρ hl.2.2.1 hs)) (code_of ((ihV (by omega)).1 η ρ hl.2.2.2 hs))
+    exact GenK.ldiv_sound (code_of ((ihR (by omega)).1 η ρ he hl.1 hs)) (code_of ((ihS (by omega)).1 η ρ he hl.2.1 hs))
+      (code_of ((ihU (by omega)).1 η ρ he hl.2.2.1 hs)) (code_of ((ihV (by omega)).1 η ρ he hl.2.2.2 hs))
       (code_wf (gen_wf R η hs.2)) (code_wf (gen_wf S η hs.2)) (code_wf (gen_wf U η hs.2)) (code_wf (gen_wf V η hs.2))
   case pair R S ihR ihS =>
-    exact GenK.pair_sound (code_of ((ihR (by omega)).1 η ρ hl.1 hs)) (code_of ((ihS (by omega)).1 η ρ hl.2 hs))
+    exact GenK.pair_sound (code_of ((ihR (by omega)).1 η ρ he hl.1 hs)) (code_of ((ihS (by omega)).1 η ρ he hl.2 hs))
       (code_wf (gen_wf R η hs.2)) (code_wf (gen_wf S η hs.2))
   case fold R S ihR ihS =>
-    exact GenK.fold_sound (code_of ((ihR (by omega)).1 η ρ hl.1 hs)) (code_wf (gen_wf R η hs.2)) (code_of ((ihS (by omega)).1 η ρ hl.2 hs))
+    exact GenK.fold_sound (code_of ((ihR (by omega)).1 η ρ he hl.1 hs)) (code_wf (gen_wf R η hs.2)) (code_of ((ihS (by omega)).1 η ρ he hl.2 hs))
       (code_wf (gen_wf S η hs.2))
   case foldr R S ihR ihS =>
-    exact GenK.foldr_sound (code_of ((ihR (by omega)).1 η ρ hl.1 hs)) (code_wf (gen_wf R η hs.2)) (code_of ((ihS (by omega)).1 η ρ hl.2 hs))
+    exact GenK.foldr_sound (code_of ((ihR (by omega)).1 η ρ he hl.1 hs)) (code_wf (gen_wf R η hs.2)) (code_of ((ihS (by omega)).1 η ρ he hl.2 hs))
       (code_wf (gen_wf S η hs.2))
-  case lam R ih => exact GenK.lam_sound (code_of ((ih (by omega)).1 η ρ hl hs)) (code_wf (gen_wf R η hs.2))
+  case lam R ih => exact GenK.lam_sound (code_of ((ih (by omega)).1 η ρ he hl hs)) (code_wf (gen_wf R η hs.2))
   case mem => exact GenK.ofVals_row_sound fun _ _ _ hX h => Tab.mem_holds h hX
   case inl => exact GenK.ofVals_row_sound fun _ _ _ hX h => Tab.inl_holds h hX
   case inr => exact GenK.ofVals_row_sound fun _ _ _ hX h => Tab.inr_holds h hX
-  case var k => exact hs.1 k _ _
+  case var k => exact hs.1.1 k _ _
   case nu k S b ihS ihb =>
-    exact GenK.nu_sound (code_of ((ihS (by omega)).1 η ρ hl.2.1 hs)) (code_wf (gen_wf S η hs.2))
-      (fun X wX => code_of ((ihb (by omega)).1 _ _ hl.2.2 (hs.bind k (hconst X) wX)))
+    exact GenK.nu_sound (code_of ((ihS (by omega)).1 η ρ he hl.2.1 hs)) (code_wf (gen_wf S η hs.2))
+      (fun X wX => code_of ((ihb (by omega)).1 _ _ (by exact he) hl.2.2 (hs.bind k (hconst X) wX)))
       (fun X wX => code_wf (gen_wf b _ (hs.bind k (hconst X) wX).2)) fun _ _ h => Tm.den_mono hl.1 h
   case mu k w m b ih =>
-    exact GenK.mu_sound (fun X wX => code_of ((ih (by omega)).1 _ _ hl.2 (hs.bind k (hconst X) wX)))
+    exact GenK.mu_sound (fun X wX => code_of ((ih (by omega)).1 _ _ (by exact he) hl.2 (hs.bind k (hconst X) wX)))
       (fun X wX => code_wf (gen_wf b _ (hs.bind k (hconst X) wX).2)) (fun _ _ h => Tm.den_mono hl.1 h)
       fun hlin X Y => Tm.den_linIn hlin _ X Y
   -- children `Tm.kids` reads in no shape: `Tm.gen`'s error table
   case hylo A' B' k w b ih =>
     have hc := Tm.genHyp_kids k A' b hl.2
-    have hsz := Tm.size_kids k A' b
+    have hsz := Tm.sizeW_kids z k A' b
     -- the node-wise run: the error table where `Tm.kids` reads no shape, else `GenK.hylo`
     have node : ∀ {a : Rel A' B'}, (a = if (b.kids k A').isNone then .tab (.error s!"Tm.gen: {w} gives the hylo no children (Tm.kids)") else
         GenK.hylo A' B' w (((b.kids k A').getD .zero).code η) fun X => b.code (η.bind k (GenK.const A' B' (.ok X)))) →
@@ -2254,14 +2241,15 @@ theorem Tm.gen_sound_spine {A B : Obj} (t : Tm A B) :
       | some c =>
         intro hc hsz
         simp only [Option.isNone_some, Option.getD_some, Bool.false_eq_true, ↓reduceIte] at hc hsz ⊢
-        exact GenK.hylo_sound ((H c (by omega)).1 η ρ hc hs |> code_of) (code_wf (gen_wf c η hs.2))
-          (fun Y wY => code_of ((ih (by omega)).1 _ _ hl.2 (hs.bind k (hconst Y) wY)))
+        exact GenK.hylo_sound ((H z c (by omega)).1 η ρ he hc hs |> code_of) (code_wf (gen_wf c η hs.2))
+          (fun Y wY => code_of ((ih (by omega)).1 _ _ (by exact he) hl.2 (hs.bind k (hconst Y) wY)))
           (fun Y wY => code_wf (gen_wf b _ (hs.bind k (hconst Y) wY).2))
           (fun _ _ h => Tm.den_mono hl.1 h) (fun X Y a h => Tm.den_local k ρ X Y b c hk a h)
     -- the type functor `T(f)` (`Tm.treeMapOf?`): `GenK.treeMap`, its meaning the fold `T(Q)` (`Tm.treeMapGen_reps`)
-    refine Tm.treeMapGen_reps hl.2 (fun s hsb hg => ⟨code_of ((H s (by omega)).1 η ρ hg hs), code_wf (gen_wf s η hs.2)⟩) ?_
+    refine Tm.treeMapGen_reps hl.2 hs.1.2.2.2.2.1 hs.1.2.2.2.2.2
+      (fun s hsb hg => ⟨code_of ((H z s (by rw [he] at hsb; omega)).1 η ρ he hg hs), code_wf (gen_wf s η hs.2)⟩) ?_
     -- a catamorphism on a 64-bit platform: `GenK.cata`, its meaning the slice fold (`cata_den_slice`), `node` its fallback
-    cases hco : Tm.cataOf? k A' B' b with
+    cases hco : Tm.cataOf? η.D η.wf k A' B' b with
     | none => simp only [Tm.gen, hco]; exact node rfl
     | some p =>
       obtain ⟨F, e, h, hq⟩ := p
@@ -2269,397 +2257,27 @@ theorem Tm.gen_sound_spine {A B : Obj} (t : Tm A B) :
       by_cases hp : System.Platform.numBits = 64
       · rw [if_pos hp]
         subst e
-        have hh : h.GenHyp η.sh.Shares := by
-          obtain ⟨hb, -, -, -⟩ := (hq.2.2 : Tm.CataPeel k F h b); exact (hb.genHyp hl.2).2
-        have hsz' : h.size ≤ n := by have := hq.1; omega
-        exact GenK.cata_sound (H := h.den ρ) (fun K hK => code_of ((H h hsz').1 η ρ hh hs) K hK)
+        have hh : h.GenHyp := by
+          obtain ⟨hb, -, -, -⟩ := (hq.2.2 : Tm.CataPeel η.D k F h b); exact (hb.genHyp hs.1.2.2.2.2.2 hl.2).2
+        have hsz' : h.sizeW z ≤ n := by have := hq.1; rw [he] at this; omega
+        exact GenK.cata_sound (H := h.den ρ) (fun K hK => code_of ((H z h hsz').1 η ρ he hh hs) K hK)
           (code_wf (gen_wf h η hs.2)) hp (node rfl) fun {n m lo up d S X} hX wX i hi hok y => by
             subst hX
             change _ ↔ Core.Rel.mu (fun X => den (ρ.bind k X) b) (Obj.treeOf F (sliceRows (o := false) lo up ⟨i, hi⟩ (Lang.PF.row S))) y
             rw [sliceRows_rowSlice]
-            exact (cata_den_slice hco ρ hok y).symm
+            exact (cata_den_slice hco ρ hs.1.2.2.2.2.1 hok y).symm
       · rw [if_neg hp]; exact node rfl
 
 /-- **`Tm.gen` is sound**: the code of every term represents its meaning in every context, given each fixed point's body
-    positive and each shared slot its part's meaning (`Tm.GenHyp`), and an environment `η` that represents `ρ`;
+    positive (`Tm.GenHyp`), and an environment `η` that represents `ρ` and reads its table at `ρ.δ`;
     where the code is an error table (`Tm.hasCode` false) the run fails, which represents every meaning. -/
 theorem Tm.gen_sound {A B : Obj} (t : Tm A B) :
-    ∀ (η : Code) (ρ : Val), t.GenHyp η.sh.Shares → Sound η ρ → ∀ K, K.WF → (t.gen η).Reps K (t.den ρ) :=
+    ∀ (η : Code) (ρ : Val), t.GenHyp → Sound η ρ → ∀ K, K.WF → (t.gen η).Reps K (t.den ρ) :=
   (Tm.gen_sound_spine t).1
-
-/-! ### `Code.program` meets `Codes.Shares`
-
-The share table `Code.shares ts` is `Sound` and its slot `k` represents `ts[k]`'s meaning wherever every slot term
-reads the table literally (`Res.Slot`: at each `share j R`, `R` is slot `j`'s term). `Tm.number` keeps that
-(`Tm.number_spec`), so the terms `Code.program` numbers meet `Tm.GenHyp` under their table (`Code.program_sound`). -/
-
-/-- `R` is the term of slot `k` of `ts` at its objects. -/
-def Res.Slot (ts : Array Res) {A B : Obj} (k : Nat) (R : Tm A B) : Prop := ts[k]? = some ⟨A, B, R⟩
-
-theorem Tm.GenHyp.mono {P Q : {A B : Obj} → Nat → Tm A B → Prop}
-    (hPQ : ∀ {A B : Obj} (k : Nat) (R : Tm A B), P k R → Q k R) {A B : Obj} {t : Tm A B} (h : t.GenHyp P) :
-    t.GenHyp Q := by
-  induction t <;> simp_all [Tm.GenHyp]
-
-theorem Tm.GenHyp.slot {P : {A B : Obj} → Nat → Tm A B → Prop} {A B : Obj} {k : Nat} {R : Tm A B} (h : P k R)
-    (hR : R.GenHyp P) : (Tm.slot k R).GenHyp P :=
-  ⟨fun j hj => by obtain rfl := Option.some.inj (hj.symm.trans rfl); exact h, hR⟩
-
-theorem Tm.pol_of_fv{A B : Obj} (t : Tm A B) : ∀ (s : Bool) (k : Nat), k ∉ t.fv → t.pol s k = true := by
-  induction t with
-  | arg f x ihf ihx => intro s k h; cases f <;> simp_all [Tm.pol, Tm.fv] <;> grind
-  | _ => intro s k h; simp only [Tm.pol, Tm.fv] at h ⊢ <;> grind
-
-/-- Every slot's term reads the table as a definition does: at each `share j R`, `R` is slot `j`'s term. -/
-def Shares.Inv (s : Shares) : Prop := ∀ x ∈ s.1, x.2.2.GenHyp (Res.Slot s.1)
-
-/-- `ts'` keeps every slot of `ts`. -/
-abbrev Shares.Ext (ts ts' : Array Res) : Prop := ∀ (k : Nat) (x : Res), ts[k]? = some x → ts'[k]? = some x
-
-theorem Shares.Ext.trans {a b c : Array Res} (h1 : Shares.Ext a b) (h2 : Shares.Ext b c) : Shares.Ext a c :=
-  fun k x h => h2 k x (h1 k x h)
-
-theorem Shares.Ext.push (ts : Array Res) (y : Res) : Shares.Ext ts (ts.push y) := fun k x h => by
-  have : k < ts.size := (Array.getElem?_eq_some_iff.1 h).1
-  rw [Array.getElem?_push, if_neg (by omega)]; exact h
-
-theorem Tm.GenHyp.ext {ts ts' : Array Res} (he : Shares.Ext ts ts') {A B : Obj} {t : Tm A B}
-    (h : t.GenHyp (Res.Slot ts)) : t.GenHyp (Res.Slot ts') :=
-  Tm.GenHyp.mono (fun k _ hR => he k _ hR) h
-
-/-- What numbering `t` to `t'` keeps, the table at `ts`: `t'` reads it (`Res.Slot`), has no more free variables,
-    no worse a sign of any, and a row stays itself (a spine's head, `Tm.pol`). -/
-def NOut {A B : Obj} (t t' : Tm A B) (ts : Array Res) : Prop :=
-  t'.GenHyp (Res.Slot ts) ∧ (∀ k ∈ t'.fv, k ∈ t.fv) ∧ (∀ s k, t.pol s k = true → t'.pol s k = true) ∧
-    (∀ r, t = .prim r → t' = t)
-
-theorem NOut.ext {A B : Obj} {t t' : Tm A B} {ts ts' : Array Res} (h : NOut t t' ts) (he : Shares.Ext ts ts') :
-    NOut t t' ts' := ⟨h.1.ext he, h.2⟩
-
-theorem NOut.trans {A B : Obj} {t t1 t2 : Tm A B} {ts : Array Res} (h1 : NOut t t1 ts) (h2 : NOut t1 t2 ts) :
-    NOut t t2 ts :=
-  ⟨h2.1, fun k hk => h1.2.1 k (h2.2.1 k hk), fun s k h => h2.2.2.1 s k (h1.2.2.1 s k h),
-    fun r h => by rw [h2.2.2.2 r (by rw [h1.2.2.2 r h]; exact h), h1.2.2.2 r h]⟩
-
-/-- `x`, run from a table every slot of which reads it, keeps that, keeps every slot, and numbers `t`. -/
-def NSpec {A B : Obj} (t : Tm A B) (x : StateM Shares (Tm A B)) : Prop :=
-  ∀ s, Shares.Inv s → Shares.Inv (x.run s).2 ∧ Shares.Ext s.1 (x.run s).2.1 ∧ NOut t (x.run s).1 (x.run s).2.1
-
-theorem closed_prim {A B : Obj} (r : Prim) : Tm.closed (Tm.prim (A := A) (B := B) r) = false := by
-  simp [Tm.closed, Tm.dem]
-
-theorem numberSlot_spec {A B : Obj} (t : Tm A B) (s : Shares) (hs : Shares.Inv s) (ht : t.GenHyp (Res.Slot s.1)) :
-    Shares.Inv (t.numberSlot.run s).2 ∧ Shares.Ext s.1 (t.numberSlot.run s).2.1 ∧
-      NOut t (t.numberSlot.run s).1 (t.numberSlot.run s).2.1 := by
-  have refl : NOut t t s.1 := ⟨ht, fun _ h => h, fun _ _ h => h, fun _ _ => rfl⟩
-  have np : Tm.closed t = true → ∀ r, t ≠ .prim r := fun h r e => by
-    subst e; rw [closed_prim] at h; cases h
-  -- a new slot: `t` pushed
-  have new : ∀ m : Std.HashMap Lean.Expr Nat × Expand.Lits, Tm.closed t = true →
-      let s' : Shares := (s.1.push ⟨A, B, t⟩, m)
-      Shares.Inv s' ∧ Shares.Ext s.1 s'.1 ∧ NOut t (.slot s.1.size t) s'.1 := fun m h => by
-    have he := Shares.Ext.push s.1 ⟨A, B, t⟩
-    refine ⟨fun x hx => ?_, he, ⟨.slot (by simp [Res.Slot]) (ht.ext he), by simp [Tm.slot, Tm.fv], fun _ _ _ => by simp [Tm.slot, Tm.pol],
-      by simp [np h]⟩⟩
-    rcases Array.mem_push.1 hx with hx | hx
-    · exact (hs x hx).ext he
-    · subst hx; exact ht.ext he
-  obtain ⟨ts, m, l⟩ := s
-  simp only [Tm.numberSlot, StateT.run]
-  by_cases h : Tm.closed t = true
-  · simp only [h, Bool.not_true, Bool.false_eq_true, if_false]
-    split
-    · exact new (m, _) h
-    · split
-      · exact new (_, _) h
-      · split
-        · split
-          · rename_i hAB
-            obtain ⟨rfl, rfl⟩ := hAB
-            rename_i hk _
-            refine ⟨hs, fun _ _ x => x, ⟨.slot hk (hs _ (Array.mem_of_getElem? hk)), by simp [Tm.slot, Tm.fv],
-              fun _ _ _ => by simp [Tm.slot, Tm.pol], fun r e => absurd e (np h r)⟩⟩
-          · exact new (m, _) h
-        · exact new (m, _) h
-  · simp only [h, Bool.not_false, if_true]
-    exact ⟨hs, fun _ _ x => x, refl⟩
-
-/-- One step of `Code.shares`: the slot of `x` under the slots `σ` before it. -/
-private abbrev shStep (σ : Codes) (x : Res) : Codes := σ ++ [⟨x.1, x.2.1, x.2.2.code { Code.empty with sh := σ }⟩]
-
-private theorem shFold_take : ∀ (l : List Res) (acc : Codes),
-    (l.foldl shStep acc).take acc.length = acc ∧ (l.foldl shStep acc).length = acc.length + l.length
-  | [], acc => by simp
-  | x :: l, acc => by
-    obtain ⟨h1, h2⟩ := shFold_take l (shStep acc x)
-    refine ⟨?_, by simp [h2]; omega⟩
-    simp only [List.foldl_cons]
-    calc _ = ((l.foldl shStep (shStep acc x)).take (shStep acc x).length).take acc.length := by
-            rw [List.take_take]; congr 1; simp
-      _ = acc := by rw [h1]; simp
-
-private theorem shFold_get : ∀ (l : List Res) (acc : Codes) (i : Nat) (x : Res), l[i]? = some x →
-    (l.foldl shStep acc)[acc.length + i]? =
-      some ⟨x.1, x.2.1, x.2.2.code { Code.empty with sh := (l.foldl shStep acc).take (acc.length + i) }⟩
-  | [], _, _, _, h => by simp at h
-  | y :: l, acc, 0, x, h => by
-    simp only [List.getElem?_cons_zero, Option.some.injEq] at h; subst h
-    have h0 := (shFold_take (y :: l) acc).1
-    have h1 := (shFold_take l (shStep acc y)).1
-    simp only [List.foldl_cons] at h0 ⊢
-    simp only [Nat.add_zero, h0]
-    rw [← List.getElem?_take_of_lt (Nat.lt_succ_self acc.length),
-      show acc.length.succ = (shStep acc y).length by simp, h1]; simp
-  | y :: l, acc, i + 1, x, h => by
-    simp only [List.getElem?_cons_succ] at h
-    have := shFold_get l (shStep acc y) i x h
-    simp only [List.foldl_cons]
-    have e : (shStep acc y).length + i = acc.length + (i + 1) := by simp; omega
-    rw [e] at this; exact this
-
-private theorem shFold_wf : ∀ (l : List Res) (acc : Codes), (∀ x ∈ acc, x.2.2.Wf) →
-    ∀ x ∈ l.foldl shStep acc, x.2.2.Wf
-  | [], _, h => h
-  | y :: l, acc, h => shFold_wf l _ fun x hx => by
-    rcases List.mem_append.1 hx with hx | hx
-    · exact h x hx
-    · simp only [List.mem_singleton] at hx; subst hx
-      exact Tm.code_wf (Tm.gen_wf _ _ ⟨fun _ _ _ => GenK.zero_wf, h⟩)
-
-private theorem shares_sh (ts : Array Res) : (Code.shares ts).sh = ts.toList.foldl shStep [] := by
-  simp only [Code.shares]; rw [← Array.foldl_toList]
-
-/-- **The share table is sound** where each slot's term reads, at each of its `share j R`, the slot `j` itself
-    (`Res.Slot`): the table represents the empty context, and its slot `k` the meaning of the term numbered `k`
-    (`Codes.Shares`), so a term that reads the table the same way meets `Tm.GenHyp` (`Tm.GenHyp.mono`). -/
-theorem Code.shares_sound (ts : Array Res) (hts : ∀ x ∈ ts, x.2.2.GenHyp (Res.Slot ts)) :
-    Sound (Code.shares ts) Val.empty ∧
-      ∀ {A B : Obj} (k : Nat) (R : Tm A B), Res.Slot ts k R → (Code.shares ts).sh.Shares k R := by
-  have hwf : ∀ x ∈ (Code.shares ts).sh, x.2.2.Wf := by
-    rw [shares_sh]; exact shFold_wf _ _ fun _ h => nomatch h
-  have hs : ∀ k, Sound { Code.empty with sh := (Code.shares ts).sh.take k } Val.empty := fun k =>
-    ⟨fun _ _ _ K => GenK.zero_sound K, fun _ _ _ => GenK.zero_wf, fun x hx => hwf x (List.mem_of_mem_take hx)⟩
-  refine ⟨⟨fun _ _ _ K => GenK.zero_sound K, fun _ _ _ => GenK.zero_wf, hwf⟩, ?_⟩
-  suffices H : ∀ n k, k < n → ∀ {A B : Obj} (R : Tm A B), Res.Slot ts k R → (Code.shares ts).sh.Shares k R from
-    fun {_ _} k R h => H (k + 1) k (by omega) R h
-  intro n
-  induction n with
-  | zero => intro k hk; omega
-  | succ n ih =>
-    intro k hk A B R hR r hr K
-    have hget := shFold_get ts.toList [] k ⟨A, B, R⟩ (by simpa [Res.Slot] using hR)
-    rw [← shares_sh] at hget
-    simp only [List.length_nil, Nat.zero_add] at hget
-    unfold Codes.at at hr; rw [hget] at hr; simp at hr; subst hr
-    refine Tm.code_of (Tm.gen_sound R _ _ ?_ (hs k)) K
-    refine Tm.GenHyp.mono ?_ (hts _ (Array.mem_of_getElem? hR))
-    intro A' B' j R' hj r' hr'
-    by_cases hjk : j < k
-    · have e : Codes.at ((Code.shares ts).sh.take k) j A' B' = (Code.shares ts).sh.at j A' B' := by
-        simp [Codes.at, hjk]
-      exact ih j (by omega) R' hj r' (e ▸ hr')
-    · simp [Codes.at, List.getElem?_take, hjk] at hr'
-
-theorem NSpec.bindSlot {A B : Obj} {t : Tm A B} {x : StateM Shares (Tm A B)} (h : NSpec t x) :
-    NSpec t (x >>= Tm.numberSlot) := fun s hs => by
-  obtain ⟨i1, e1, o1⟩ := h s hs
-  obtain ⟨i2, e2, o2⟩ := numberSlot_spec _ _ i1 o1.1
-  exact ⟨i2, e1.trans e2, (o1.ext e2).trans o2⟩
-
-theorem NSpec.bindWrap {A B : Obj} {t : Tm A B} {x : StateM Shares (Tm A B)} (h : NSpec t x) (hd : Bool) :
-    NSpec t (x >>= Tm.numberWrap hd) := by
-  cases hd
-  · exact NSpec.bindSlot h
-  · exact fun s hs => h s hs
-
-theorem NSpec.pure {A B : Obj} {t : Tm A B} (h : ∀ ts, t.GenHyp (Res.Slot ts)) : NSpec t (pure t) := fun _ hs =>
-  ⟨hs, fun _ _ x => x, h _, fun _ h => h, fun _ _ h => h, fun _ _ => rfl⟩
-
-theorem NSpec.map1 {A B A' B' : Obj} {t : Tm A B} {R : Tm A' B'} {x : StateM Shares (Tm A' B')}
-    (C : Tm A' B' → Tm A B) (h : NSpec R x) (hC : ∀ ts a, NOut R a ts → NOut t (C a) ts) :
-    NSpec t (do return C (← x)) := fun s hs => by
-  obtain ⟨i1, e1, o1⟩ := h s hs
-  exact ⟨i1, e1, hC _ _ o1⟩
-
-theorem NSpec.map2 {A B A1 B1 A2 B2 : Obj} {t : Tm A B} {R : Tm A1 B1} {S : Tm A2 B2}
-    {x : StateM Shares (Tm A1 B1)} {y : StateM Shares (Tm A2 B2)}
-    (C : Tm A1 B1 → Tm A2 B2 → Tm A B) (hx : NSpec R x) (hy : NSpec S y)
-    (hC : ∀ ts a b, NOut R a ts → NOut S b ts → NOut t (C a b) ts) :
-    NSpec t (do return C (← x) (← y)) := fun s hs => by
-  obtain ⟨i1, e1, o1⟩ := hx s hs
-  obtain ⟨i2, e2, o2⟩ := hy _ i1
-  exact ⟨i2, e1.trans e2, hC _ _ _ (o1.ext e2) o2⟩
-
-/-- `NSpec.map2` given a fact `Q` of every term `x` returns, which `hC` reads (a spine's head, `Tm.number_spine`). -/
-theorem NSpec.map2Q {A B A1 B1 A2 B2 : Obj} {t : Tm A B} {R : Tm A1 B1} {S : Tm A2 B2}
-    {x : StateM Shares (Tm A1 B1)} {y : StateM Shares (Tm A2 B2)} {Q : Tm A1 B1 → Prop}
-    (C : Tm A1 B1 → Tm A2 B2 → Tm A B) (hx : NSpec R x) (hq : ∀ s, Shares.Inv s → Q (x.run s).1)
-    (hy : NSpec S y) (hC : ∀ ts a b, Q a → NOut R a ts → NOut S b ts → NOut t (C a b) ts) :
-    NSpec t (do return C (← x) (← y)) := fun s hs => by
-  obtain ⟨i1, e1, o1⟩ := hx s hs
-  obtain ⟨i2, e2, o2⟩ := hy _ i1
-  exact ⟨i2, e1.trans e2, hC _ _ _ (hq s hs) (o1.ext e2) o2⟩
-
-theorem NSpec.map4 {A B A1 B1 A2 B2 A3 B3 A4 B4 : Obj} {t : Tm A B} {R : Tm A1 B1} {S : Tm A2 B2}
-    {U : Tm A3 B3} {V : Tm A4 B4} {x : StateM Shares (Tm A1 B1)} {y : StateM Shares (Tm A2 B2)}
-    {z : StateM Shares (Tm A3 B3)} {w : StateM Shares (Tm A4 B4)}
-    (C : Tm A1 B1 → Tm A2 B2 → Tm A3 B3 → Tm A4 B4 → Tm A B) (hx : NSpec R x) (hy : NSpec S y) (hz : NSpec U z)
-    (hw : NSpec V w) (hC : ∀ ts a b c d, NOut R a ts → NOut S b ts → NOut U c ts → NOut V d ts → NOut t (C a b c d) ts) :
-    NSpec t (do return C (← x) (← y) (← z) (← w)) := fun s hs => by
-  obtain ⟨i1, e1, o1⟩ := hx s hs
-  obtain ⟨i2, e2, o2⟩ := hy _ i1
-  obtain ⟨i3, e3, o3⟩ := hz _ i2
-  obtain ⟨i4, e4, o4⟩ := hw _ i3
-  exact ⟨i4, e1.trans (e2.trans (e3.trans e4)), hC _ _ _ _ _ (((o1.ext e2).ext e3).ext e4) ((o2.ext e3).ext e4)
-    (o3.ext e4) o4⟩
-
-/-- The side conditions of one constructor: each part's numbering reads the table, so the node does. -/
-local macro "nout" : tactic => `(tactic| (
-  intros
-  simp only [NOut] at *
-  refine ⟨?_, ?_, ?_, fun _ e => by cases e⟩
-  · (try simp only [Tm.GenHyp] at *); grind
-  · (try simp only [Tm.fv, List.mem_append, List.mem_filter, List.not_mem_nil] at *); grind
-  · (try simp only [Tm.pol, Tm.fv, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', Bool.eq_false_iff,
-      List.contains_iff_mem, decide_eq_true_eq, decide_eq_false_iff_not, beq_iff_eq] at *); grind))
-
-/-- The constructors `Tm.number` numbers through `Tm.mapMSz`: all but a spine's nodes (a call, a slot included). -/
-def Tm.numGeneric : {A B : Obj} → Tm A B → Bool
-  | _, _, .arg .. | _, _, .call .. => false
-  | _, _, _ => true
-
-theorem Tm.number_mapMSz {A B : Obj} (t : Tm A B) (h : t.numGeneric = true) (hd : Bool) :
-    t.number hd = (t.mapMSz fun c _ => c.number) >>= Tm.numberSlot := by
-  cases t <;> simp only [Tm.numGeneric, Bool.false_eq_true] at h <;> rw [Tm.number.eq_def]
-
-set_option hygiene false in
-local macro "gh" : tactic =>
-  `(tactic| first | exact hg | exact hg.1 | exact hg.2 | exact hg.2.1 | exact hg.2.2 | exact hg.2.2.1 | exact hg.2.2.2)
-
-set_option hygiene false in
-/-- One goal of a `NSpec.map*`: a part's spec by `ih`, the node's `NOut`, or a part's term (fixed by the others). -/
-local macro "part" : tactic =>
-  `(tactic| first | (refine ih _ ?_ ?_ <;> first | (simp only [Tm.size]; omega) | gh) | nout | skip)
-
-theorem Tm.mapMSz_spec {A B : Obj} (t : Tm A B) (h : t.numGeneric = true) (hg : t.GenHyp fun _ R => R.fv = [])
-    (ih : ∀ {C D : Obj} (c : Tm C D), c.size < t.size → c.GenHyp (fun _ R => R.fv = []) → NSpec c (c.number false)) :
-    NSpec t (t.mapMSz fun c _ => c.number) := by
-  cases t <;> simp only [Tm.numGeneric, Bool.false_eq_true] at h <;> simp only [Tm.GenHyp] at hg <;>
-    dsimp only [Tm.mapMSz]
-  all_goals first
-    | exact NSpec.pure fun _ => by simp [Tm.GenHyp]
-    | (refine NSpec.map1 (R := ?_) _ ?_ ?_ <;> part)
-    | (refine NSpec.map2 (R := ?_) (S := ?_) _ ?_ ?_ ?_ <;> part)
-    | (refine NSpec.map4 (R := ?_) (S := ?_) (U := ?_) (V := ?_) _ ?_ ?_ ?_ ?_ ?_ <;> part)
-
-/-- A spine numbered at its head (`hd`) stays a spine of its row with each argument's sign kept: no slot is made
-    at the head (`Tm.numberWrap`), a row is never closed (`closed_prim`), and each argument keeps `Tm.pol` (`NOut`). -/
-theorem Tm.number_spine {A B : Obj} (t : Tm A B) (s : Bool) (k : Nat) (hg : t.GenHyp fun _ R => R.fv = [])
-    (ih : ∀ {C D : Obj} (c : Tm C D), c.size ≤ t.size → c.GenHyp (fun _ R => R.fv = []) → ∀ hd,
-      NSpec c (c.number hd))
-    (hp : t.spinePol s k = true) (st : Shares) (hs : Shares.Inv st) :
-    ((t.number true).run st).1.spinePol s k = true := by
-  induction t generalizing st with
-  | prim r => rw [(ih _ (Nat.le_refl _) hg true st hs).2.2.2.2.2 r rfl]; exact hp
-  | arg f x ihf _ =>
-    simp only [Tm.spinePol, Bool.and_eq_true] at hp
-    simp only [Tm.GenHyp] at hg
-    have hf := ih f (by simp only [Tm.size]; omega) hg.1 true st hs
-    have hx := ih x (by simp only [Tm.size]; omega) hg.2 false _ hf.1
-    rw [Tm.number.eq_def]
-    show Tm.spinePol s k (.arg ((f.number true).run st).1 ((x.number).run ((f.number true).run st).2).1) = true
-    simp only [Tm.spinePol, Bool.and_eq_true]
-    exact ⟨ihf hg.1 (fun c hc => ih c (by simp only [Tm.size]; omega)) hp.1 st hs, hx.2.2.2.2.1 s k hp.2⟩
-  | _ => simp [Tm.spinePol] at hp
-
-/-- **`Tm.number` keeps the table read literally**: from a table each slot of which reads it (`Shares.Inv`), a term
-    whose every shared part is closed numbers to one that reads the extended table (`NSpec`). -/
-theorem Tm.number_spec : ∀ (n : Nat) {A B : Obj} (t : Tm A B), t.size ≤ n →
-    t.GenHyp (fun _ R => R.fv = []) → ∀ hd, NSpec t (t.number hd) := by
-  intro n
-  induction n with
-  | zero => intro A B t h; cases t <;> simp [Tm.size] at h
-  | succ n ih =>
-    intro A B t hn hg hd
-    cases hk : t.numGeneric
-    · cases t <;> simp only [Tm.numGeneric, Bool.true_eq_false] at hk <;> simp only [Tm.GenHyp] at hg <;>
-        simp only [Tm.size] at hn <;> rw [Tm.number.eq_def] <;> dsimp only
-      case call ks c cv os b =>
-        by_cases hc : c.slot?.isSome = true
-        · -- a slot is its body numbered, whose part is closed
-          rw [if_pos hc]
-          intro s hs
-          obtain ⟨k, hk⟩ := Option.isSome_iff_exists.1 hc
-          obtain ⟨i, e, o⟩ := ih b (by omega) hg.2 hd s hs
-          have hn : ∀ j, j ∉ ((b.number hd).run s).1.fv := fun j hj => by simpa [hg.1 k hk] using o.2.1 j hj
-          exact ⟨i, e, o.1, fun j hj => absurd hj (hn j), fun b j _ => Tm.pol_of_fv _ b j (hn j),
-            fun _ e => by cases e⟩
-        · rw [if_neg hc]
-          have hc' : ∀ k, c.slot? ≠ some k := fun k h => hc (by simp [h])
-          exact NSpec.bindWrap (NSpec.map1 _ (ih b (by omega) hg.2 false) (by nout)) hd
-      case arg C D f x =>
-        -- `cases` binds the function as `x` and the argument as `f`
-        refine NSpec.bindWrap (NSpec.map2Q (Q := fun a => ∀ s k, x.spinePol s k = true → a.spinePol s k = true)
-          (fun a b => .arg a b) (ih x (by omega) hg.1 true)
-          (fun st hst s k h => Tm.number_spine x s k hg.1 (fun c hc hgc => ih c (by omega) hgc) h st hst)
-          (ih f (by omega) hg.2 false) ?_) hd
-        intro ts a b q ⟨g1, f1, p1, r1⟩ ⟨g2, f2, p2, _⟩
-        refine ⟨⟨g1, g2⟩, fun k hk => ?_, fun s k hp => ?_, fun _ e => by cases e⟩
-        · simp only [Tm.fv, List.mem_append] at hk ⊢; grind
-        · by_cases hk : k ∈ (Tm.arg a b).fv
-          · have hk' : k ∈ (Tm.arg x f).fv := by simp only [Tm.fv, List.mem_append] at hk ⊢; grind
-            have hp : x.spinePol s k = true ∧ f.pol s k = true := by simpa [Tm.pol, hk'] using hp
-            simp only [Tm.pol, Bool.or_eq_true, Bool.and_eq_true]
-            exact Or.inl ⟨q s k hp.1, p2 s k hp.2⟩
-          · exact Tm.pol_of_fv _ s k hk
-    · rw [Tm.number_mapMSz t hk]
-      exact NSpec.bindSlot (Tm.mapMSz_spec t hk hg fun c hc hgc => ih c (by omega) hgc false)
-
-theorem Code.program_go : ∀ (ds : List Res), (∀ d ∈ ds, d.2.2.GenHyp fun _ R => R.fv = []) → ∀ s, Shares.Inv s →
-    let r := (ds.mapM (m := StateM Shares) fun (r : Res) => do pure (⟨r.1, r.2.1, ← r.2.2.number⟩ : Res)).run s
-    Shares.Inv r.2 ∧ Shares.Ext s.1 r.2.1 ∧ ∀ d ∈ r.1, d.2.2.GenHyp (Res.Slot r.2.1)
-  | [], _, s, hs => ⟨hs, fun _ _ x => x, fun _ h => nomatch h⟩
-  | d :: ds, h, s, hs => by
-    obtain ⟨i1, e1, o1⟩ := Tm.number_spec _ d.2.2 (Nat.le_refl _) (h d List.mem_cons_self) false s hs
-    obtain ⟨i2, e2, o2⟩ := Code.program_go ds (fun x hx => h x (List.mem_cons_of_mem _ hx)) _ i1
-    simp only [List.mapM_cons]
-    refine ⟨i2, e1.trans e2, fun x hx => ?_⟩
-    rcases List.mem_cons.1 hx with rfl | hx
-    · exact o1.1.ext e2
-    · exact o2 x hx
-
-/-- **`Code.program` meets `Codes.Shares`**: for terms whose every shared part is closed, the share table the program
-    numbers is `Sound` for the empty context, and every numbered term meets `Tm.GenHyp` under it, so `Tm.gen_sound`
-    applies to each. -/
-theorem Code.program_sound (ds : List Res) (h : ∀ d ∈ ds, d.2.2.GenHyp fun _ R => R.fv = []) :
-    Sound (Code.shares (Code.program ds).2) Val.empty ∧
-      ∀ d ∈ (Code.program ds).1, d.2.2.GenHyp (Code.shares (Code.program ds).2).sh.Shares := by
-  obtain ⟨i, -, o⟩ := Code.program_go ds h (#[], {}, {}) fun _ h => nomatch h
-  have hs := Code.shares_sound _ i
-  exact ⟨hs.1, fun d hd => Tm.GenHyp.mono hs.2 (o d hd)⟩
-
-/-- **The compiled code represents the denotation**: under the program's share table, every numbered term's generated
-    code `Reps` the term's denotation in the empty context, on every well-formed store. -/
-theorem Code.program_reps (ds : List Res) (h : ∀ d ∈ ds, d.2.2.GenHyp fun _ R => R.fv = []) :
-    ∀ d ∈ (Code.program ds).1, ∀ K, K.WF →
-      (d.2.2.gen (Code.shares (Code.program ds).2)).Reps K (d.2.2.den Val.empty) := fun d hd K hK =>
-  let s := Code.program_sound ds h
-  Tm.gen_sound d.2.2 _ _ (s.2 d hd) s.1 K hK
-
-/-- **`Code.program_reps` for the run-time definitions `n.io` computes**: a numbered body read under any arguments
-    bound at any variables `ks` (`Code.args` of the share table; `Expand.ioGo`) has code that `Reps` the body's
-    denotation under the same arguments as meanings (`Val.args`), each argument a `Wf` code representing its table. -/
-theorem Code.program_reps_args (ds : List Res) (h : ∀ d ∈ ds, d.2.2.GenHyp fun _ R => R.fv = []) :
-    ∀ d ∈ (Code.program ds).1, ∀ (ks : List Nat) (bs : List ArgPair) (dm : List Bool),
-      (∀ b ∈ bs, (∀ K, K.WF → b.2.2.1.Reps K b.2.2.2) ∧ b.2.2.1.Wf) → ∀ K, K.WF →
-      (d.2.2.gen (Code.args (Code.shares (Code.program ds).2) ks (bs.map fun b => ⟨b.1, b.2.1, b.2.2.1⟩) dm)).Reps K
-        (d.2.2.den (Val.args ks (bs.map fun b => ⟨b.1, b.2.1, b.2.2.2⟩))) := fun d hd ks bs dm hb K hK =>
-  let s := Code.program_sound ds h
-  Tm.gen_sound d.2.2 _ _ (by rw [Code.args_sh]; exact s.2 d hd) (Code.args_sound s.1 ks bs dm hb) K hK
 
 /-- **A table that is `WF` is a `Wf` code that represents it** (`GenK.val_sound`'s case, without the literal's
     canonicalisation): `Rel.tab (.ok t)` is what `Expand.tabRel` binds an input's or a run-time definition's table to
-    (`Expand.ioGo`), so this is `hb` of `Code.program_reps_args` for it. -/
+    (`Expand.ioGo`), so this is `hb` of `Code.ofDefs_reps` for it. -/
 theorem _root_.Rel.Rel.tab_input {A B : Obj} {t : Tab A B} (h : t.WF) :
     (∀ K, K.WF → (Rel.Rel.tab (.ok t) : Rel A B).Reps K (rep t)) ∧ (Rel.Rel.tab (.ok t) : Rel A B).Wf :=
   ⟨fun _ _ _ _ _ _ _ => Iff.rfl, h⟩
@@ -2674,34 +2292,77 @@ theorem _root_.Rel.Rel.runE_empty {A B : Obj} {r : Rel A B} {X : _root_.Rel A.El
 /-- A table bound to a variable of a run-time definition: its objects and the table (`Expand.ioGo`'s `σ`). -/
 abbrev TabArg := (A : Obj) × (B : Obj) × Tab A B
 
-/-- **`Code.program_reps_args` with `hb` discharged for the tables `n.io` binds**: each argument is `Rel.tab (.ok t)`
-    (`Expand.tabRel`) with its meaning `rep t`, and the one premise left is `t.WF`. For a table `Table.ofRun` returned
-    that is `Rel.Rel.runE_empty` of its body's `Tm.gen_sound` and `Tm.gen_wf`; for one `Table.read`, `readKeyed`,
-    `readCsvDict` or `readOwn` read from a file it is the format of the file, which no Lean statement about the
-    reader holds (they check schema, counts and symbols, not `Vals.WF`). -/
-theorem Code.program_reps_tabs (ds : List Res) (h : ∀ d ∈ ds, d.2.2.GenHyp fun _ R => R.fv = []) :
-    ∀ d ∈ (Code.program ds).1, ∀ (ks : List Nat) (bs : List TabArg) (dm : List Bool), (∀ b ∈ bs, b.2.2.WF) → ∀ K, K.WF →
-      (d.2.2.gen (Code.args (Code.shares (Code.program ds).2) ks
-        (bs.map fun b => ⟨b.1, b.2.1, (Rel.Rel.tab (.ok b.2.2) : Rel b.1 b.2.1)⟩) dm)).Reps K
-        (d.2.2.den (Val.args ks (bs.map fun b => ⟨b.1, b.2.1, rep b.2.2⟩))) := fun d hd ks bs dm hb K hK => by
-  have := Code.program_reps_args ds h d hd ks (bs.map fun b => ⟨b.1, b.2.1, Rel.Rel.tab (.ok b.2.2), rep b.2.2⟩) dm
-    (fun c hc => by
-      obtain ⟨b, hb', rfl⟩ := List.mem_map.1 hc
-      exact Rel.Rel.tab_input (hb b hb')) K hK
-  simpa only [List.map_map, Function.comp_def] using this
+/-! ### The program's table: each entry's code built once (`Defs.code`), sound at the table's meaning -/
 
-/-- `Code.program_reps`, `Code.program_reps_args` and `Code.program_reps_tabs`: what `n.proof.sound` states. -/
-theorem Code.program_sound_all (ds : List Res) (h : ∀ d ∈ ds, d.2.2.GenHyp fun _ R => R.fv = []) :
-    (∀ d ∈ (Code.program ds).1, ∀ K, K.WF →
-      (d.2.2.gen (Code.shares (Code.program ds).2)).Reps K (d.2.2.den Val.empty)) ∧
-    (∀ d ∈ (Code.program ds).1, ∀ (ks : List Nat) (bs : List ArgPair) (dm : List Bool),
+/-- **Each entry's code represents its entry** (`Defs.code`): under a base `η` with no variable bound, whose filters and
+    coreflexive readings mean what `δ` gives, whose table `δ` reads entry by entry (`Callee.Tab`) and whose bodies meet
+    `Tm.GenHyp`, the code built for every part `ds` of `η.D` represents `δ` at each key and is `Wf`: a key `ds` lacks is
+    the error table, an entry's code `Tm.gen_sound` of its body under the entries after it. -/
+theorem Defs.code_sound (η : Code) (δ : Callee) (hv : ∀ k A B, η k A B = GenK.zero A B)
+    (hr : (∀ c os A B g, η.fm c os A B = some g → FiltFn.Spec g (δ c os [] A B)) ∧
+      (∀ c os B, η.cf c os B B = true → ∀ a b, δ c os [] B B a b → a = b) ∧ Callee.Tab δ η.D ∧
+      ∀ e ∈ η.D, e.t.GenHyp) :
+    ∀ ds : Defs, (∀ e ∈ ds, e ∈ η.D) → (Defs.code η ds).Reps δ ∧ (Defs.code η ds).Wf
+  | [], _ => ⟨fun _ _ _ _ _ _ _ _ _ _ _ => by
+      simp only [Defs.code_nil, CallCode.none]; exact (GenK.reps_iff _ _ _).2 fun t h => by simp [Rel.Rel.runE] at h,
+    fun _ _ _ _ _ _ _ => trivial⟩
+  | e :: ds, hs => by
+    obtain ⟨hm, hmw⟩ := Defs.code_sound η δ hv hr ds fun e he => hs e (List.mem_cons_of_mem _ he)
+    have he := hs e List.mem_cons_self
+    -- the base with the entries after `e` as its calls: what `e`'s body is built under
+    have hw : Code.Wf { η with cl := Defs.code η ds } :=
+      ⟨fun k A B => by show (η k A B).Wf; rw [hv]; exact GenK.zero_wf, hmw⟩
+    have hsd : Sound { η with cl := Defs.code η ds } (Val.empty δ) :=
+      ⟨⟨fun k A B K hK => by show (η k A B).Reps K ⊥; rw [hv]; exact GenK.zero_sound K hK, hm, hr⟩, hw⟩
+    rcases e with ⟨c', os', ks, A', B', t⟩
+    have hg : t.GenHyp := hr.2.2.2 _ he
+    refine ⟨fun c os A B xs ss bs hx hxr K hK => ?_, fun c os A B xs bs hx => ?_⟩ <;> simp only [Defs.code_cons] <;> split
+    · rename_i h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+      rw [hr.2.2.1 _ he ss]
+      cases ks with
+      | nil => exact Tm.code_of (Tm.gen_sound t _ (Val.empty δ) hg hsd) K hK
+      | cons k ks => exact Tm.code_of (Tm.gen_sound t _ _ hg (Sound.args hsd (k :: ks) xs ss bs hx hxr)) K hK
+    · exact hm c os A B xs ss bs hx hxr K hK
+    · rename_i h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+      cases ks with
+      | nil => exact Tm.code_wf (Tm.gen_wf t _ hw)
+      | cons k ks => exact Tm.code_wf (Tm.gen_wf t _ (Code.args_wf hw (k :: ks) xs bs hx))
+    · exact hmw c os A B xs bs hx
+
+/-- **The program's table is sound** (`Code.ofDefs`): it represents the empty context at the table's meaning
+    (`Defs.den`, which reads each entry as its body: `Defs.den_get`), given every body meets `Tm.GenHyp`. -/
+theorem Code.ofDefs_sound (D : Defs) (hw : Defs.wf D = true) (hg : ∀ e ∈ D, e.t.GenHyp) :
+    Sound (Code.ofDefs D hw) (Val.empty (Defs.den D)) :=
+  have hl := Defs.den_get hw
+  have hc := Defs.code_sound (Code.base D hw) (Defs.den D) (fun _ _ _ => rfl)
+    ⟨Defs.filt_spec hw hl, Defs.corefl_den hl, hl, hg⟩ D fun _ h => h
+  ⟨⟨fun _ _ _ K hK => GenK.zero_sound K hK, hc.1, Defs.filt_spec hw hl, Defs.corefl_den hl, hl, hg⟩,
+    fun _ _ _ => GenK.zero_wf, hc.2⟩
+
+/-- **The compiled code represents the denotation** (what `n.proof.sound` states): under the program's table
+    (`Code.ofDefs`), every term's code represents its meaning at the table's meaning (`Defs.den`), on every well-formed
+    store: in the empty context; under any arguments bound at any variables `ks` (`Code.args`; `Expand.ioGo`), each a
+    `Wf` code that represents its meaning; and under tables bound so (`Rel.Rel.tab_input`). For a table `Table.ofRun`
+    returned, `t.WF` is `Rel.Rel.runE_empty`; for one read from a file it is the format of the file, which no Lean
+    statement about the reader holds (they check schema, counts and symbols, not `Vals.WF`). -/
+theorem Code.ofDefs_reps (D : Defs) (hw : Defs.wf D = true) (ts : List Res)
+    (h : (∀ d ∈ ts, d.2.2.GenHyp) ∧ ∀ e ∈ D, e.t.GenHyp) :
+    (∀ d ∈ ts, ∀ K, K.WF → (d.2.2.gen (Code.ofDefs D hw)).Reps K (d.2.2.den (Val.empty (Defs.den D)))) ∧
+    (∀ d ∈ ts, ∀ (ks : List Nat) (bs : List ArgPair) (dm : List Bool),
       (∀ b ∈ bs, (∀ K, K.WF → b.2.2.1.Reps K b.2.2.2) ∧ b.2.2.1.Wf) → ∀ K, K.WF →
-      (d.2.2.gen (Code.args (Code.shares (Code.program ds).2) ks (bs.map fun b => ⟨b.1, b.2.1, b.2.2.1⟩) dm)).Reps K
-        (d.2.2.den (Val.args ks (bs.map fun b => ⟨b.1, b.2.1, b.2.2.2⟩)))) ∧
-    ∀ d ∈ (Code.program ds).1, ∀ (ks : List Nat) (bs : List TabArg) (dm : List Bool), (∀ b ∈ bs, b.2.2.WF) → ∀ K, K.WF →
-      (d.2.2.gen (Code.args (Code.shares (Code.program ds).2) ks
+      (d.2.2.gen (Code.args (Code.ofDefs D hw) ks (bs.map fun b => ⟨b.1, b.2.1, b.2.2.1⟩) dm)).Reps K
+        (d.2.2.den ⟨(Val.args ks (bs.map fun b => ⟨b.1, b.2.1, b.2.2.2⟩)).v, Defs.den D⟩)) ∧
+    ∀ d ∈ ts, ∀ (ks : List Nat) (bs : List TabArg) (dm : List Bool), (∀ b ∈ bs, b.2.2.WF) → ∀ K, K.WF →
+      (d.2.2.gen (Code.args (Code.ofDefs D hw) ks
         (bs.map fun b => ⟨b.1, b.2.1, (Rel.Rel.tab (.ok b.2.2) : Rel b.1 b.2.1)⟩) dm)).Reps K
-        (d.2.2.den (Val.args ks (bs.map fun b => ⟨b.1, b.2.1, rep b.2.2⟩))) :=
-  ⟨Code.program_reps ds h, Code.program_reps_args ds h, Code.program_reps_tabs ds h⟩
+        (d.2.2.den ⟨(Val.args ks (bs.map fun b => ⟨b.1, b.2.1, rep b.2.2⟩)).v, Defs.den D⟩) :=
+  have hs := Code.ofDefs_sound D hw h.2
+  have ha (d : Res) (hd : d ∈ ts) (ks : List Nat) (bs : List ArgPair) (dm : List Bool)
+      (hb : ∀ b ∈ bs, (∀ K, K.WF → b.2.2.1.Reps K b.2.2.2) ∧ b.2.2.1.Wf) :=
+    Tm.gen_sound d.2.2 _ _ (h.1 d hd) (Code.args_sound hs ks bs dm hb)
+  ⟨fun d hd => Tm.gen_sound d.2.2 _ _ (h.1 d hd) hs, ha, fun d hd ks bs dm hb K hK => by
+    have := ha d hd ks (bs.map fun b => ⟨b.1, b.2.1, Rel.Rel.tab (.ok b.2.2), rep b.2.2⟩) dm
+      (fun c hc => by obtain ⟨b, hb', rfl⟩ := List.mem_map.1 hc; exact Rel.Rel.tab_input (hb b hb')) K hK
+    simpa only [List.map_map, Function.comp_def] using this⟩
 
 end Rel.Lang

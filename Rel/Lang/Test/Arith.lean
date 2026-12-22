@@ -1,9 +1,11 @@
 module   public import Rel.Programs.Prelude.Lean public meta import Rel.Programs.Prelude.Lean public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! The kernel's value verbs of §b on pairs of numbers, each `Alg.arith` with its opcode: a result outside the
-    declared object has no row (`minus` below `0`, as `succ` at the top), nor a zero divisor. The old file's
+    declared object has no row (`succ` at the top), nor a zero divisor. The old file's
     `test e₁ = e₂` rows on these fixtures are `#guard`s comparing both sides as sets (`doc/rel-lean-subset.zh.typ`,
     `test e = f` → `#guard`). Not ported: `arithLifted` (a family `Fm : J ⟶ K×N` given to `f(S : K ⟶ N)`, §e lifting,
     which a Lean def has no form for), the `errAt` row and `trips` (they read the `rel_program` text front end). -/
@@ -58,7 +60,8 @@ def As : X.L ⟶ X.L :=
 
 #guard (prog.wPlus.map Tab.toList).toOption == some [((2, 7), 9), ((3, 5), 8), ((7, 0), 7), ((7, 2), 9)]
 #guard (prog.wTimes.map Tab.toList).toOption == some [((2, 7), 14), ((3, 5), 15), ((7, 0), 0), ((7, 2), 14)]
-#guard (prog.wMinus.map Tab.toList).toOption == some [((7, 0), 7), ((7, 2), 5)]
+-- `N` is `Obj.long`: `minus` below `0` is a number of `N`, so it has its row
+#guard (prog.wMinus.map Tab.toList).toOption == some [((2, 7), -5), ((3, 5), -2), ((7, 0), 7), ((7, 2), 5)]
 #guard (prog.wDiv.map Tab.toList).toOption == some [((2, 7), 0), ((3, 5), 0), ((7, 2), 3)]
 #guard (prog.wMod.map Tab.toList).toOption == some [((2, 7), 2), ((3, 5), 3), ((7, 2), 1)]
 #guard (prog.wMax.map Tab.toList).toOption == some [((2, 7), 7), ((3, 5), 5), ((7, 0), 7), ((7, 2), 7)]

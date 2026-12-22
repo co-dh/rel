@@ -29,36 +29,7 @@ def Codes.at (xs : Codes) (i : Nat) (X Y : Obj) : Option (Rel X Y) := match xs[i
   | some ⟨X', Y', x⟩ => if h : X' = X ∧ Y' = Y then some (h.1 ▸ h.2 ▸ x) else none
   | none => none
 
-/-- The code each variable `k` reads at the objects a term asks for (`Val`'s twin, what `Expand.node`'s `ρ` binds),
-    beside the share table `sh`: slot `k` the code of the closed part numbered `k` (`Tm.share`), built once per
-    program (`Code.shares`) and kept under every binder and call (`Code.bind`, `Code.args`). -/
-structure Code where
-  var : Nat → (A B : Obj) → Rel A B
-  sh : Codes := []
-  /-- The demand bit of each variable, bound with its code (`Tm.dem`'s `δ`). -/
-  dem : Dem := Dem.empty
-
-instance : CoeFun Code fun _ => Nat → (A B : Obj) → Rel A B := ⟨Code.var⟩
-
-/-- No variable bound and no slot: `Val.empty`'s twin. -/
-def Code.empty : Code := { var := fun _ A B => GenK.zero A B }
-
-/-- `η`'s table and no variable: `Val.empty`'s twin, what a `share` is built under. -/
-def Code.closed (η : Code) : Code := { Code.empty with sh := η.sh }
-
-/-- `η` with `k` bound to `r`, `Val.bind`'s twin: a use at other objects reads `𝟘`. -/
-def Code.bind (η : Code) (k : Nat) {A B : Obj} (r : Rel A B) (d : Bool := false) : Code :=
-  { η with dem := η.dem.bind k d, var := fun j A' B' =>
-      if j = k then (if h : A = A' ∧ B = B' then h.1 ▸ h.2 ▸ r else GenK.zero A' B') else η j A' B' }
-
 /-! ### A row's code: `Expand.primE` run once per row of `kernRows`, at its object variables -/
-
-/-- The codes `xs` bound to the variables `ks`, one for one, the first outermost, under `η`'s table and no other
-    variable: `Val.args`'s twin, what a kernel twin's parameters are bound to (`Expand.emit`: `Once.binds.zip`, read
-    by `List.lookup`, which finds the first). -/
-def Code.args (η : Code) : List Nat → Codes → List Bool → Code
-  | k :: ks, ⟨_, _, x⟩ :: xs, ds => (Code.args η ks xs ds.tail).bind k x (ds.headD false)
-  | _, _, _ => η.closed
 
 /-- The pattern `o` at the objects `σ` of the variables `vs` (in order), a declared name `.long` (F6): `Prim.objs`
     read backwards. -/
@@ -184,34 +155,39 @@ def Tm.mapOf? (k : Nat) {S T : Obj} : {b : Bool} → (F : Lang.PF Obj b) → (m 
 def Tm.cataBody (k : Nat) {B : Obj} (F : Lang.PF Obj true) (h : Tm (F.app fun _ => B) B) : Tm (.fix F) B :=
   .comp (.comp (.conv (.alpha F rfl)) (Lang.PF.map Lang.PF.tmAlg F (σ := fun _ => .fix F) (τ := fun _ => B) fun _ => .var k)) h
 
-/-- `t` is `u` under nullary calls of closed bodies, the wrapper `Code.program` puts round a shared closed part
-    (`call [] slot none [] R`): such a call means its body (`Tm.den` reads it under `Val.args [] [] = Val.empty`, and a
-    closed body reads no variable, `Tm.den_congr`), so a matcher reads through it. -/
-inductive Tm.Peel : {A B : Obj} → Tm A B → Tm A B → Prop
-  | refl {A B : Obj} (t : Tm A B) : Tm.Peel t t
-  | call {A B : Obj} (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) {b t : Tm A B} (hb : b.fv = [])
-      (h : Tm.Peel b t) : Tm.Peel (.call [] c cv os b) t
+/-- `t` is `u` under calls of closed parameterless entries of `D`, the wrapper `Code.program` puts round a shared
+    closed part (a slot, `Tm.slot`): such a call means its body (`Defs.den` reads it under no variable, and a closed
+    body reads none, `Tm.den_congr`), so a matcher reads through it. -/
+inductive Tm.Peel (D : Defs) : {A B : Obj} → Tm A B → Tm A B → Prop
+  | refl {A B : Obj} (t : Tm A B) : Tm.Peel D t t
+  | call {A B : Obj} (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) {b t : Tm A B} {D' : Defs}
+      (hf : Defs.find? D c os A B = some ([], b, D')) (hb : b.fv = []) (h : Tm.Peel D b t) : Tm.Peel D (.call c cv os) t
 
-/-- `t` with the nullary calls of closed bodies at its head removed (`Tm.Peel`). -/
-def Tm.peel {A B : Obj} : (t : Tm A B) → (u : Tm A B) ×' Tm.Peel t u
-  | .call [] c cv os b => if hb : b.fv = [] then match Tm.peel b with | ⟨u, h⟩ => ⟨u, .call c cv os hb h⟩
-    else ⟨_, .refl _⟩
+/-- `t` with the calls of closed parameterless entries at its head read through (`Tm.Peel`). -/
+def Tm.peel (D : Defs) (hw : Defs.wf D = true) {A B : Obj} : (t : Tm A B) → (u : Tm A B) ×' Tm.Peel D t u
+  | .call c cv os => match hf : Defs.find? D c os A B with
+    | some ([], b, _) => if hb : b.fv = [] then match Tm.peel D hw b with | ⟨u, h⟩ => ⟨u, .call c cv os hf hb h⟩
+      else ⟨_, .refl _⟩
+    | _ => ⟨_, .refl _⟩
   | t => ⟨t, .refl t⟩
+termination_by t => t.sizeW (Defs.size D)
+decreasing_by obtain ⟨h1, -⟩ := Defs.size_find hw hf; simp only [Tm.sizeW]; rw [h1]; omega
 
-theorem Tm.Peel.size_le {A B : Obj} {t u : Tm A B} (h : Tm.Peel t u) : u.size ≤ t.size := by
+theorem Tm.Peel.size_le {D : Defs} (hw : Defs.wf D = true) {A B : Obj} {t u : Tm A B} (h : Tm.Peel D t u) :
+    u.sizeW (Defs.size D) ≤ t.sizeW (Defs.size D) := by
   induction h with
   | refl => exact Nat.le_refl _
-  | call _ _ _ _ _ ih => simp only [Tm.size]; omega
+  | call _ _ _ hf _ _ ih => obtain ⟨h1, -⟩ := Defs.size_find hw hf; simp only [Tm.sizeW]; rw [h1]; omega
 
 /-- **`m : F(S) ⟶ F'(S)` is `F(f, 𝟙)`** (architecture §8.7 "`T(f)` 与 `F(R)`"), `F` and `F'` walked together: `𝟙` at
     a pair of `X` places and of `1`s, any part at a pair of `const` places, `PF.map`'s `⟨π₁ ·, π₂ ·⟩` and
     `inl° · inl ∪ inr° · inr` between, each read through wrappers (`Tm.Peel`). `n : F(1) ⟶ F'(1)` is the same map at
     the shape rows: the const parts kept, `𝟙` at `X`. -/
-inductive Tm.CMap (S : Obj) : {b b' : Bool} → (F : Lang.PF Obj b) → (F' : Lang.PF Obj b') →
+inductive Tm.CMap (S : Obj) (D : Defs) : {b b' : Bool} → (F : Lang.PF Obj b) → (F' : Lang.PF Obj b') →
     Tm (F.app fun _ => S) (F'.app fun _ => S) → Tm (F.app fun _ => .one) (F'.app fun _ => .one) → Prop
-  | one {m : Tm .one .one} (h : Tm.Peel m .id) : Tm.CMap S .one .one m .id
-  | const {C C' : Obj} (m : Tm C C') : Tm.CMap S (.const C) (.const C') m m
-  | X {i j : Nat} {m : Tm S S} (h : Tm.Peel m .id) : Tm.CMap S (.X i) (.X j) m .id
+  | one {m : Tm .one .one} (h : Tm.Peel D m .id) : Tm.CMap S D .one .one m .id
+  | const {C C' : Obj} (m : Tm C C') : Tm.CMap S D (.const C) (.const C') m m
+  | X {i j : Nat} {m : Tm S S} (h : Tm.Peel D m .id) : Tm.CMap S D (.X i) (.X j) m .id
   | prod {a b c a' b' c' : Bool} {F : Lang.PF Obj a} {G : Lang.PF Obj b} {F' : Lang.PF Obj a'} {G' : Lang.PF Obj b'}
       {e : c = (a && b)} {e' : c' = (a' && b')}
       {m : Tm (.prod (F.app fun _ => S) (G.app fun _ => S)) (.prod (F'.app fun _ => S) (G'.app fun _ => S))}
@@ -219,9 +195,9 @@ inductive Tm.CMap (S : Obj) : {b b' : Bool} → (F : Lang.PF Obj b) → (F' : La
       {p₂ : Tm (.prod (F.app fun _ => S) (G.app fun _ => S)) (G'.app fun _ => S)}
       {m₁ : Tm (F.app fun _ => S) (F'.app fun _ => S)} {m₂ : Tm (G.app fun _ => S) (G'.app fun _ => S)}
       {n₁ : Tm (F.app fun _ => .one) (F'.app fun _ => .one)} {n₂ : Tm (G.app fun _ => .one) (G'.app fun _ => .one)}
-      (h : Tm.Peel m (.pair p₁ p₂)) (h₁ : Tm.Peel p₁ (.comp .outl m₁)) (h₂ : Tm.Peel p₂ (.comp .outr m₂))
-      (c₁ : Tm.CMap S F F' m₁ n₁) (c₂ : Tm.CMap S G G' m₂ n₂) :
-      Tm.CMap S (.prod F G e) (.prod F' G' e') m (.pair (.comp .outl n₁) (.comp .outr n₂))
+      (h : Tm.Peel D m (.pair p₁ p₂)) (h₁ : Tm.Peel D p₁ (.comp .outl m₁)) (h₂ : Tm.Peel D p₂ (.comp .outr m₂))
+      (c₁ : Tm.CMap S D F F' m₁ n₁) (c₂ : Tm.CMap S D G G' m₂ n₂) :
+      Tm.CMap S D (.prod F G e) (.prod F' G' e') m (.pair (.comp .outl n₁) (.comp .outr n₂))
   | sum {a b c a' b' c' : Bool} {F : Lang.PF Obj a} {G : Lang.PF Obj b} {F' : Lang.PF Obj a'} {G' : Lang.PF Obj b'}
       {e : c = (a || b)} {e' : c' = (a' || b')}
       {m : Tm (.sum (F.app fun _ => S) (G.app fun _ => S)) (.sum (F'.app fun _ => S) (G'.app fun _ => S))}
@@ -230,46 +206,46 @@ inductive Tm.CMap (S : Obj) : {b b' : Bool} → (F : Lang.PF Obj b) → (F' : La
       {q₂ : Tm (G.app fun _ => S) (.sum (F'.app fun _ => S) (G'.app fun _ => S))}
       {m₁ : Tm (F.app fun _ => S) (F'.app fun _ => S)} {m₂ : Tm (G.app fun _ => S) (G'.app fun _ => S)}
       {n₁ : Tm (F.app fun _ => .one) (F'.app fun _ => .one)} {n₂ : Tm (G.app fun _ => .one) (G'.app fun _ => .one)}
-      (h : Tm.Peel m (.join r₁ r₂)) (h₁ : Tm.Peel r₁ (.comp (.conv .inl) q₁)) (k₁ : Tm.Peel q₁ (.comp m₁ .inl))
-      (h₂ : Tm.Peel r₂ (.comp (.conv .inr) q₂)) (k₂ : Tm.Peel q₂ (.comp m₂ .inr))
-      (c₁ : Tm.CMap S F F' m₁ n₁) (c₂ : Tm.CMap S G G' m₂ n₂) :
-      Tm.CMap S (.sum F G e) (.sum F' G' e') m
+      (h : Tm.Peel D m (.join r₁ r₂)) (h₁ : Tm.Peel D r₁ (.comp (.conv .inl) q₁)) (k₁ : Tm.Peel D q₁ (.comp m₁ .inl))
+      (h₂ : Tm.Peel D r₂ (.comp (.conv .inr) q₂)) (k₂ : Tm.Peel D q₂ (.comp m₂ .inr))
+      (c₁ : Tm.CMap S D F F' m₁ n₁) (c₂ : Tm.CMap S D G G' m₂ n₂) :
+      Tm.CMap S D (.sum F G e) (.sum F' G' e') m
         (.join (.comp (.conv .inl) (.comp n₁ .inl)) (.comp (.conv .inr) (.comp n₂ .inr)))
 
-theorem Tm.CMap.size_le {S : Obj} {b b' : Bool} {F : Lang.PF Obj b} {F' : Lang.PF Obj b'}
+theorem Tm.CMap.size_le {S : Obj} {D : Defs} (hw : Defs.wf D = true) {b b' : Bool} {F : Lang.PF Obj b} {F' : Lang.PF Obj b'}
     {m : Tm (F.app fun _ => S) (F'.app fun _ => S)} {n : Tm (F.app fun _ => .one) (F'.app fun _ => .one)}
-    (c : Tm.CMap S F F' m n) : n.size ≤ m.size := by
+    (c : Tm.CMap S D F F' m n) : n.sizeW (Defs.size D) ≤ m.sizeW (Defs.size D) := by
   induction c with
-  | one h | X h => exact h.size_le
+  | one h | X h => exact h.size_le hw
   | const => exact Nat.le_refl _
   | prod h h₁ h₂ _ _ ih₁ ih₂ =>
-    have := h.size_le; have := h₁.size_le; have := h₂.size_le; simp only [Tm.size, Lang.PF.app] at *; omega
+    have := h.size_le hw; have := h₁.size_le hw; have := h₂.size_le hw; simp only [Tm.sizeW, Lang.PF.app] at *; omega
   | sum h h₁ k₁ h₂ k₂ _ _ ih₁ ih₂ =>
-    have := h.size_le; have := h₁.size_le; have := k₁.size_le; have := h₂.size_le; have := k₂.size_le
-    simp only [Tm.size, Lang.PF.app] at *; omega
+    have := h.size_le hw; have := h₁.size_le hw; have := k₁.size_le hw; have := h₂.size_le hw; have := k₂.size_le hw
+    simp only [Tm.sizeW, Lang.PF.app] at *; omega
 
 /-- `m` is `F(f, 𝟙)` (`Tm.CMap`): its map `n` at the shape rows, with the evidence; a missed match is `none`. -/
-def Tm.cmapOf? (S : Obj) : {b b' : Bool} → (F : Lang.PF Obj b) → (F' : Lang.PF Obj b') →
+def Tm.cmapOf? (S : Obj) (D : Defs) (hw : Defs.wf D = true) : {b b' : Bool} → (F : Lang.PF Obj b) → (F' : Lang.PF Obj b') →
     (m : Tm (F.app fun _ => S) (F'.app fun _ => S)) →
-    Option ((n : Tm (F.app fun _ => .one) (F'.app fun _ => .one)) ×' Tm.CMap S F F' m n)
+    Option ((n : Tm (F.app fun _ => .one) (F'.app fun _ => .one)) ×' Tm.CMap S D F F' m n)
   | _, _, .const _, .const _, m => some ⟨m, .const m⟩
-  | _, _, .one, .one, m => match Tm.peel m with
+  | _, _, .one, .one, m => match Tm.peel D hw m with
     | ⟨.id, h⟩ => some ⟨.id, .one h⟩
     | _ => none
-  | _, _, .X _, .X _, m => match Tm.peel m with
+  | _, _, .X _, .X _, m => match Tm.peel D hw m with
     | ⟨.id, h⟩ => some ⟨.id, .X h⟩
     | _ => none
-  | _, _, .prod F G _, .prod F' G' _, m => match Tm.peel m with
-    | ⟨.pair p₁ p₂, h⟩ => match Tm.peel p₁, Tm.peel p₂ with
-      | ⟨.comp .outl m₁, h₁⟩, ⟨.comp .outr m₂, h₂⟩ => match Tm.cmapOf? S F F' m₁, Tm.cmapOf? S G G' m₂ with
+  | _, _, .prod F G _, .prod F' G' _, m => match Tm.peel D hw m with
+    | ⟨.pair p₁ p₂, h⟩ => match Tm.peel D hw p₁, Tm.peel D hw p₂ with
+      | ⟨.comp .outl m₁, h₁⟩, ⟨.comp .outr m₂, h₂⟩ => match Tm.cmapOf? S D hw F F' m₁, Tm.cmapOf? S D hw G G' m₂ with
         | some ⟨_, c₁⟩, some ⟨_, c₂⟩ => some ⟨_, .prod h h₁ h₂ c₁ c₂⟩
         | _, _ => none
       | _, _ => none
     | _ => none
-  | _, _, .sum F G _, .sum F' G' _, m => match Tm.peel m with
-    | ⟨.join r₁ r₂, h⟩ => match Tm.peel r₁, Tm.peel r₂ with
-      | ⟨.comp (.conv .inl) q₁, h₁⟩, ⟨.comp (.conv .inr) q₂, h₂⟩ => match Tm.peel q₁, Tm.peel q₂ with
-        | ⟨.comp m₁ .inl, k₁⟩, ⟨.comp m₂ .inr, k₂⟩ => match Tm.cmapOf? S F F' m₁, Tm.cmapOf? S G G' m₂ with
+  | _, _, .sum F G _, .sum F' G' _, m => match Tm.peel D hw m with
+    | ⟨.join r₁ r₂, h⟩ => match Tm.peel D hw r₁, Tm.peel D hw r₂ with
+      | ⟨.comp (.conv .inl) q₁, h₁⟩, ⟨.comp (.conv .inr) q₂, h₂⟩ => match Tm.peel D hw q₁, Tm.peel D hw q₂ with
+        | ⟨.comp m₁ .inl, k₁⟩, ⟨.comp m₂ .inr, k₂⟩ => match Tm.cmapOf? S D hw F F' m₁, Tm.cmapOf? S D hw G G' m₂ with
           | some ⟨_, c₁⟩, some ⟨_, c₂⟩ => some ⟨_, .sum h h₁ k₁ h₂ k₂ c₁ c₂⟩
           | _, _ => none
         | _, _ => none
@@ -278,42 +254,42 @@ def Tm.cmapOf? (S : Obj) : {b b' : Bool} → (F : Lang.PF Obj b) → (F' : Lang.
   | _, _, _, _, _ => none
 
 /-- `t` read through wrappers is `α : F(fix F) ⟶ fix F`: its `F`, the equations of its objects, and the peel. -/
-def Tm.alphaOf? {A B : Obj} (t : Tm A B) : Option ((F : Lang.PF Obj true) ×' (hB : B = .fix F) ×'
-    (hA : A = F.app fun _ => .fix F) ×' Tm.Peel t (hB ▸ Tm.alpha F hA)) :=
-  match A, B, t, Tm.peel t with
+def Tm.alphaOf? (D : Defs) (hw : Defs.wf D = true) {A B : Obj} (t : Tm A B) : Option ((F : Lang.PF Obj true) ×'
+    (hB : B = .fix F) ×' (hA : A = F.app fun _ => .fix F) ×' Tm.Peel D t (hB ▸ Tm.alpha F hA)) :=
+  match A, B, t, Tm.peel D hw t with
   | _, _, _, ⟨.alpha F hX, p⟩ => some ⟨F, rfl, hX, p⟩
   | _, _, _, _ => none
 
 /-- `b` is `cataBody k F h` = `(α° ≫ F(k)) ≫ h` with each node read through wrappers (`Tm.Peel`): `Code.program`
     wraps the closed `α` and `α°` in slot calls, so the literal body is not what `Tm.gen` sees. -/
-inductive Tm.CataPeel (k : Nat) (F : Lang.PF Obj true) {B : Obj} (h : Tm (F.app fun _ => B) B) (b : Tm (.fix F) B) :
+inductive Tm.CataPeel (D : Defs) (k : Nat) (F : Lang.PF Obj true) {B : Obj} (h : Tm (F.app fun _ => B) B) (b : Tm (.fix F) B) :
     Prop
   | mk {a : Tm (.fix F) (F.app fun _ => B)} {c : Tm (.fix F) (F.app fun _ => .fix F)}
-      {c' : Tm (F.app fun _ => .fix F) (.fix F)} (hb : Tm.Peel b (.comp a h))
-      (ha : Tm.Peel a (.comp c (Lang.PF.map Lang.PF.tmAlg F (σ := fun _ => .fix F) (τ := fun _ => B) fun _ => .var k)))
-      (hc : Tm.Peel c (.conv c')) (hc' : Tm.Peel c' (.alpha F rfl))
+      {c' : Tm (F.app fun _ => .fix F) (.fix F)} (hb : Tm.Peel D b (.comp a h))
+      (ha : Tm.Peel D a (.comp c (Lang.PF.map Lang.PF.tmAlg F (σ := fun _ => .fix F) (τ := fun _ => B) fun _ => .var k)))
+      (hc : Tm.Peel D c (.conv c')) (hc' : Tm.Peel D c' (.alpha F rfl))
 
 /-- `b` is `cataBody k F h` read through wrappers (`Tm.CataPeel`), `h` free of the variable `k`: its `h`, smaller than
     `b`, with the evidence of the match (`Tm.mapOf?` matches `F(k)`, which holds `k` and so is never wrapped). -/
-def Tm.cataOf? (k : Nat) (A B : Obj) (b : Tm A B) :
-    Option ((F : Lang.PF Obj true) ×' (e : A = .fix F) ×'
-      {h : Tm (F.app fun _ => B) B // h.size < b.size ∧ h.fv.contains k = false ∧ Tm.CataPeel k F h (e ▸ b)}) := by
-  obtain ⟨u, hb⟩ := Tm.peel b
+def Tm.cataOf? (D : Defs) (hw : Defs.wf D = true) (k : Nat) (A B : Obj) (b : Tm A B) :
+    Option ((F : Lang.PF Obj true) ×' (e : A = .fix F) ×' {h : Tm (F.app fun _ => B) B //
+      h.sizeW (Defs.size D) < b.sizeW (Defs.size D) ∧ h.fv.contains k = false ∧ Tm.CataPeel D k F h (e ▸ b)}) := by
+  obtain ⟨u, hb⟩ := Tm.peel D hw b
   cases u
   case comp M a h =>
-    obtain ⟨u, ha⟩ := Tm.peel a
+    obtain ⟨u, ha⟩ := Tm.peel D hw a
     cases u
     case comp M₁ c fk =>
-      obtain ⟨u, hc⟩ := Tm.peel c
+      obtain ⟨u, hc⟩ := Tm.peel D hw c
       cases u
       case conv c' =>
-        match Tm.alphaOf? c' with
+        match Tm.alphaOf? D hw c' with
         | some ⟨F, hF, hX, hc'⟩ =>
           subst hF hX
           exact if hM : M = F.app fun _ => B then by
             subst hM
             exact if hk : h.fv.contains k = false then match Tm.mapOf? k F (S := .fix F) (T := B) fk with
-              | some ⟨hm⟩ => some ⟨F, rfl, h, by have := hb.size_le; simp only [Tm.size] at this; omega, hk,
+              | some ⟨hm⟩ => some ⟨F, rfl, h, by have := hb.size_le hw; simp only [Tm.sizeW] at this; omega, hk,
                   .mk hb (hm ▸ ha) hc hc'⟩
               | none => none
             else none
@@ -325,39 +301,39 @@ def Tm.cataOf? (k : Nat) (A B : Obj) (b : Tm A B) :
 
 /-- The hylo body `(α° ≫ F(k)) ≫ (m ≫ α')` of `T(f)` read through wrappers, node by node (`Tm.Peel`), with `m` free of
     `k`: what `Tm.treeMapOf?` matched, so its meaning is one unfolding `hyloStep` (`Tm.TreeMapBody.den`). -/
-inductive Tm.TreeMapBody (k : Nat) (F F' : Lang.PF Obj true) (m : Tm (F.app fun _ => .fix F') (F'.app fun _ => .fix F')) :
+inductive Tm.TreeMapBody (D : Defs) (k : Nat) (F F' : Lang.PF Obj true) (m : Tm (F.app fun _ => .fix F') (F'.app fun _ => .fix F')) :
     Tm (.fix F) (.fix F') → Prop
   | mk {b : Tm (.fix F) (.fix F')} {a : Tm (.fix F) (F.app fun _ => .fix F')} {h : Tm (F.app fun _ => .fix F') (.fix F')}
       {c : Tm (.fix F) (F.app fun _ => .fix F)} {c' : Tm (F.app fun _ => .fix F) (.fix F)}
-      {al : Tm (F'.app fun _ => .fix F') (.fix F')} (hb : Tm.Peel b (.comp a h))
-      (ha : Tm.Peel a (.comp c (Lang.PF.map Lang.PF.tmAlg F (σ := fun _ => .fix F) (τ := fun _ => .fix F')
+      {al : Tm (F'.app fun _ => .fix F') (.fix F')} (hb : Tm.Peel D b (.comp a h))
+      (ha : Tm.Peel D a (.comp c (Lang.PF.map Lang.PF.tmAlg F (σ := fun _ => .fix F) (τ := fun _ => .fix F')
         fun _ => .var k)))
-      (hc : Tm.Peel c (.conv c')) (hc' : Tm.Peel c' (.alpha F rfl)) (hh : Tm.Peel h (.comp m al))
-      (hal : Tm.Peel al (.alpha F' rfl)) (hk : m.fv.contains k = false) : Tm.TreeMapBody k F F' m b
+      (hc : Tm.Peel D c (.conv c')) (hc' : Tm.Peel D c' (.alpha F rfl)) (hh : Tm.Peel D h (.comp m al))
+      (hal : Tm.Peel D al (.alpha F' rfl)) (hk : m.fv.contains k = false) : Tm.TreeMapBody D k F F' m b
 
 /-- The map `m` of a `Tm.TreeMapBody` is smaller than the body, so `Tm.gen` may emit code for its shape-row map. -/
-theorem Tm.TreeMapBody.size_lt {k : Nat} {F F' : Lang.PF Obj true} {m : Tm (F.app fun _ => .fix F') (F'.app fun _ => .fix F')}
-    {b : Tm (.fix F) (.fix F')} (e : Tm.TreeMapBody k F F' m b) : m.size < b.size := by
+theorem Tm.TreeMapBody.size_lt {D : Defs} (hw : Defs.wf D = true) {k : Nat} {F F' : Lang.PF Obj true} {m : Tm (F.app fun _ => .fix F') (F'.app fun _ => .fix F')}
+    {b : Tm (.fix F) (.fix F')} (e : Tm.TreeMapBody D k F F' m b) : m.sizeW (Defs.size D) < b.sizeW (Defs.size D) := by
   obtain ⟨hb, -, -, -, hh, -, -⟩ := e
-  have := hb.size_le; have := hh.size_le; simp only [Tm.size] at *; omega
+  have := hb.size_le hw; have := hh.size_le hw; simp only [Tm.sizeW] at *; omega
 
 /-- **`b = (α° ≫ F(k)) ≫ (m ≫ α')` with `m = F(f, 𝟙)` free of `k`**, each node read through wrappers (`Tm.Peel`): the
     hylo body of the type functor `T(f) = ⦇F(f, 𝟙) α'⦈` at `fix F`, which `Tab.treeMap` runs as a column map. Returns
     `F`, `F'`, `m`, its map `n` at the shape rows (`Tm.cmapOf?`) and the match (`Tm.TreeMapBody`). -/
-def Tm.treeMapOf? (k : Nat) {A B : Obj} (b : Tm A B) : Option ((F F' : Lang.PF Obj true) ×' (hA : A = .fix F) ×'
+def Tm.treeMapOf? (D : Defs) (hw : Defs.wf D = true) (k : Nat) {A B : Obj} (b : Tm A B) : Option ((F F' : Lang.PF Obj true) ×' (hA : A = .fix F) ×'
     (hB : B = .fix F') ×' (m : Tm (F.app fun _ => .fix F') (F'.app fun _ => .fix F')) ×'
-    (n : Tm (F.app fun _ => .one) (F'.app fun _ => .one)) ×' Tm.CMap (.fix F') F F' m n ×'
-    Tm.TreeMapBody k F F' m (cast (congr (congrArg Tm hA) hB) b)) :=
-  match Tm.peel b with
-  | ⟨.comp (B := M) a h, hb⟩ => match Tm.peel a with
-    | ⟨.comp (B := M₁) c fk, ha⟩ => match Tm.peel c with
-      | ⟨.conv c', hc⟩ => match Tm.alphaOf? c', Tm.peel h with
-        | some ⟨F, hF, h₁, hc'⟩, ⟨.comp (B := M₂) m al, hh⟩ => match Tm.alphaOf? al with
+    (n : Tm (F.app fun _ => .one) (F'.app fun _ => .one)) ×' Tm.CMap (.fix F') D F F' m n ×'
+    Tm.TreeMapBody D k F F' m (cast (congr (congrArg Tm hA) hB) b)) :=
+  match Tm.peel D hw b with
+  | ⟨.comp (B := M) a h, hb⟩ => match Tm.peel D hw a with
+    | ⟨.comp (B := M₁) c fk, ha⟩ => match Tm.peel D hw c with
+      | ⟨.conv c', hc⟩ => match Tm.alphaOf? D hw c', Tm.peel D hw h with
+        | some ⟨F, hF, h₁, hc'⟩, ⟨.comp (B := M₂) m al, hh⟩ => match Tm.alphaOf? D hw al with
           | some ⟨F', hB, h₂, hal⟩ =>
             if hM : M = F.app (fun _ => B) then by
               subst hF hB h₁ h₂ hM
               exact if hk : m.fv.contains k = false then
-                match Tm.mapOf? k F (S := .fix F) (T := .fix F') fk, Tm.cmapOf? (.fix F') F F' m with
+                match Tm.mapOf? k F (S := .fix F) (T := .fix F') fk, Tm.cmapOf? (.fix F') D hw F F' m with
                 | some ⟨hm⟩, some ⟨n, cm⟩ => some ⟨F, F', rfl, rfl, m, n, cm, by subst hm; exact .mk hb ha hc hc' hh hal hk⟩
                 | _, _ => none
               else none
@@ -371,12 +347,13 @@ def Tm.treeMapOf? (k : Nat) {A B : Obj} (b : Tm A B) : Option ((F F' : Lang.PF O
 /-- A hylo body `b` that `Tm.treeMapOf?` matches runs as `GenK.treeMap` of its shape-row map's code (`code`, given
     on terms smaller than `b`) with `other` as the fallback; any other body runs `other`. Outside `Tm.gen`, whose
     termination proof loses its size facts under this dependent match. -/
-def Tm.treeMapGen (k : Nat) {A B : Obj} (b : Tm A B) (code : {C D : Obj} → (s : Tm C D) → s.size < b.size → Rel C D)
+def Tm.treeMapGen (D : Defs) (hw : Defs.wf D = true) (k : Nat) {A B : Obj} (b : Tm A B)
+    (code : {X Y : Obj} → (s : Tm X Y) → s.sizeW (Defs.size D) < b.sizeW (Defs.size D) → Rel X Y)
     (other : Rel A B) : Rel A B :=
-  match Tm.treeMapOf? k b with
+  match Tm.treeMapOf? D hw k b with
   | some ⟨F, F', hA, hB, _, g, c, t⟩ =>
     cast (by rw [hA, hB]) (GenK.treeMap F F' (code g (by
-      subst hA hB; exact Nat.lt_of_le_of_lt c.size_le (by simpa only [cast_eq] using t.size_lt)))
+      subst hA hB; exact Nat.lt_of_le_of_lt (c.size_le hw) (by simpa only [cast_eq] using t.size_lt hw)))
       (cast (by rw [hA, hB]) other))
   | none => other
 
@@ -405,23 +382,23 @@ def maskAnd (n : USize) : Option Enc → Option Enc → Except String (Option En
 
 /-- `S = T° ≫ {c}` (`lt`) or `S = T ≫ {c}` (`!lt`), `T` the row `<` at `i64` on its whole universe and `{c}` a one-row
     literal, each node read through wrappers (`Tm.Peel`): `dom(S)` keeps the values above `c` (`lt`) or below it. -/
-inductive Tm.CmpLit {E : Obj} : Tm .long E → Bool → Tab .long E → Prop
+inductive Tm.CmpLit (D : Defs) {E : Obj} : Tm .long E → Bool → Tab .long E → Prop
   | mk {S : Tm .long E} {a T : Tm .long .long} {b : Tm .long E} {u : Tm .long .long} {r : Prim} {R : Tab .long E} {lt : Bool}
-      (hS : Tm.Peel S (.comp a b)) (hb : Tm.Peel b (.val R)) (hn : R.n.toNat = 1)
-      (ha : lt = true ∧ (∃ a', Tm.Peel a (.conv a') ∧ Tm.Peel a' T) ∨ lt = false ∧ Tm.Peel a T)
-      (hT : Tm.Peel T (.arg (.prim r) u)) (hu : Tm.Peel u .id)
+      (hS : Tm.Peel D S (.comp a b)) (hb : Tm.Peel D b (.val R)) (hn : R.n.toNat = 1)
+      (ha : lt = true ∧ (∃ a', Tm.Peel D a (.conv a') ∧ Tm.Peel D a' T) ∨ lt = false ∧ Tm.Peel D a T)
+      (hT : Tm.Peel D T (.arg (.prim r) u)) (hu : Tm.Peel D u .id)
       (hr : r.sym = (cmpRelRow true).sym ∧ r.objs .long .long [(.long, .long)] =
-        (cmpRelRow true).objs .long .long [(.long, .long)]) : Tm.CmpLit S lt R
+        (cmpRelRow true).objs .long .long [(.long, .long)]) : Tm.CmpLit D S lt R
 
 /-- `T` is the row `<` at `i64` given `𝟙` (`Tm.CmpLit`'s `T`). -/
-def Tm.ltId? (T : Tm .long .long) : Option ((r : Prim) × (u : Tm .long .long) ×' Tm.Peel T (.arg (.prim r) u) ∧
-    Tm.Peel u .id ∧ (r.sym = (cmpRelRow true).sym ∧ r.objs .long .long [(.long, .long)] =
+def Tm.ltId? (D : Defs) (hw : Defs.wf D = true) (T : Tm .long .long) : Option ((r : Prim) × (u : Tm .long .long) ×'
+    Tm.Peel D T (.arg (.prim r) u) ∧ Tm.Peel D u .id ∧ (r.sym = (cmpRelRow true).sym ∧ r.objs .long .long [(.long, .long)] =
       (cmpRelRow true).objs .long .long [(.long, .long)])) :=
-  match Tm.peel T with
-  | ⟨.arg (C := C) (D := D) (.prim r) u, hT⟩ =>
-    if h : C = .long ∧ D = .long then by
+  match Tm.peel D hw T with
+  | ⟨.arg (C := C) (D := D₁) (.prim r) u, hT⟩ =>
+    if h : C = .long ∧ D₁ = .long then by
       obtain ⟨rfl, rfl⟩ := h
-      exact match Tm.peel u with
+      exact match Tm.peel D hw u with
       | ⟨.id, hu⟩ => if hr : r.sym = (cmpRelRow true).sym ∧ r.objs .long .long [(.long, .long)] =
           (cmpRelRow true).objs .long .long [(.long, .long)] then some ⟨r, u, hT, hu, hr⟩ else none
       | _ => none
@@ -429,19 +406,20 @@ def Tm.ltId? (T : Tm .long .long) : Option ((r : Prim) × (u : Tm .long .long) �
   | _ => none
 
 /-- `S` as `Tm.CmpLit` matches it: its flag and literal. -/
-def Tm.cmpLit? {E : Obj} (S : Tm .long E) : Option ((lt : Bool) × (R : Tab .long E) ×' Tm.CmpLit S lt R) :=
-  match Tm.peel S with
+def Tm.cmpLit? (D : Defs) (hw : Defs.wf D = true) {E : Obj} (S : Tm .long E) :
+    Option ((lt : Bool) × (R : Tab .long E) ×' Tm.CmpLit D S lt R) :=
+  match Tm.peel D hw S with
   | ⟨.comp (B := M) a b, hS⟩ =>
     if hM : M = .long then by
       subst hM
-      exact match Tm.peel b with
+      exact match Tm.peel D hw b with
       | ⟨.val R, hb⟩ =>
         if hn : R.n.toNat = 1 then
-          match Tm.peel a with
-          | ⟨.conv a', ha⟩ => match Tm.ltId? a' with
+          match Tm.peel D hw a with
+          | ⟨.conv a', ha⟩ => match Tm.ltId? D hw a' with
             | some ⟨_, _, hT, hu, hr⟩ => some ⟨true, R, .mk hS hb hn (T := a') (.inl ⟨rfl, a', ha, .refl _⟩) hT hu hr⟩
             | none => none
-          | _ => match Tm.ltId? a with
+          | _ => match Tm.ltId? D hw a with
             | some ⟨_, _, hT, hu, hr⟩ => some ⟨false, R, .mk hS hb hn (T := a) (.inr ⟨rfl, .refl _⟩) hT hu hr⟩
             | none => none
         else none
@@ -451,6 +429,9 @@ def Tm.cmpLit? {E : Obj} (S : Tm .long E) : Option ((lt : Bool) × (R : Tab .lon
 
 /-- The rows of `n` a filter still keeps: `none` every row, `some (K, sel)` the `K` positions `sel`, ascending. -/
 abbrev Surv := Option (USize × Enc)
+
+/-- A filter's run on the survivors of `n` rows (`Tm.filt?`): the rows mapped and each survivor's 0/1 word. -/
+abbrev FiltFn (A B : Obj) := (n : USize) → Vals A n → Surv → Except String (Vals B n × Option Enc)
 
 /-- How many rows `s` keeps of `n`: the length of a mask over them. -/
 def Surv.len (n : USize) : Surv → USize
@@ -470,16 +451,16 @@ def Surv.narrow (n : USize) (s : Surv) : Option Enc → Except String Surv
 /-- `dom(S)` at `A ⟶ A` (`r` the row `domRow`) given `S`'s run `sf` (`Tm.filt?`): every row kept where `S` relates
     it, a comparison with a literal (`Tm.cmpLit?`) by one `colMap` of its column read at the survivors only. Outside
     `Tm.filt?`, whose termination proof loses its size facts under the casts. -/
-def Tm.domFilt {A B C D : Obj} (r : Prim) (S : Tm C D)
-    (sf : Option ((n : USize) → Vals C n → Surv → Except String (Vals D n × Option Enc))) :
+def Tm.domFilt (D : Defs) (hw : Defs.wf D = true) {A B C E : Obj} (r : Prim) (S : Tm C E)
+    (sf : Option ((n : USize) → Vals C n → Surv → Except String (Vals E n × Option Enc))) :
     Option ((n : USize) → Vals A n → Surv → Except String (Vals B n × Option Enc)) :=
-  if h : A = B ∧ A = C ∧ r.sym = domRow.sym ∧ r.objs A A [(A, D)] = domRow.objs A A [(A, D)] then by
+  if h : A = B ∧ A = C ∧ r.sym = domRow.sym ∧ r.objs A A [(A, E)] = domRow.objs A A [(A, E)] then by
     obtain ⟨hB, hC, -⟩ := h; subst hB hC
     exact
       let gen := sf.map fun g n x s => do let (_, m) ← g n x s; pure (x, m)
       if hA : A = .long then by
         subst hA
-        exact match S.cmpLit? with
+        exact match Tm.cmpLit? D hw S with
         | some ⟨lt, R, w⟩ => some fun n x s => do
             let c ← Arr.read R.key ⟨0, by cases w; omega⟩
             let ch : List (Kernel.Op × UInt64) := [(if lt then .lt else .gt, c.toUInt64)]
@@ -495,70 +476,76 @@ def Tm.domFilt {A B C D : Obj} (r : Prim) (S : Tm C D)
     domain): the rows it maps them to, still `n`-row aligned, and a 0/1 word per survivor, `none` where every word is
     `1`, survivor `j` related to its image exactly where its word is `1`. A selection (`Tm.sel?`) keeps every row;
     `dom(S)` keeps a row where `S` relates it, a comparison with a literal (`Tm.cmpLit?`) one `colMap` over the
-    survivors; a composition `and`s its two masks; a nullary call of a closed body is its body. -/
-def Tm.filt? : {A B : Obj} → Tm A B → Option ((n : USize) → Vals A n → Surv → Except String (Vals B n × Option Enc))
+    survivors; a composition `and`s its two masks; a call its entry's (`fm`, `Defs.filt`: each body read once). -/
+def Tm.filt? (D : Defs) (hw : Defs.wf D = true) (fm : Calls fun A B => Option (FiltFn A B)) : {A B : Obj} → Tm A B → Option (FiltFn A B)
   | _, _, .comp R S => do
-    let f ← R.filt?; let g ← S.filt?
+    let f ← R.filt? D hw fm; let g ← S.filt? D hw fm
     pure fun n x s => do let (y, m) ← f n x s; let (z, m') ← g n y s; pure (z, ← maskAnd (Surv.len n s) m m')
-  | _, _, .arg (.prim r) S => Tm.domFilt r S S.filt?
-  | _, _, .call [] _ _ _ b => if b.fv = [] then b.filt? else none
+  | _, _, .arg (.prim r) S => Tm.domFilt D hw r S (S.filt? D hw fm)
+  | A, B, .call c _ os => fm c os A B
   | _, _, t => t.sel?.map fun f n x _ => pure (f n x, none)
-termination_by _ _ t => t.size
-decreasing_by all_goals simp only [Tm.size] at *; omega
+
+/-- Each closed parameterless entry's `Tm.filt?`, its calls read at the entries after it; any other entry none. -/
+@[macro_inline] def Defs.filt (D : Defs) (hw : Defs.wf D = true) : Calls fun A B => Option (FiltFn A B) :=
+  D.read (fun _ _ => none) fun e fm => if e.ks = [] ∧ e.t.fv = [] then e.t.filt? D hw fm else none
 
 /-- `t` as conjuncts run in the order written: each factor of its composition spine is a filter (`Tm.filt?`) run on
     the survivors `s` only, whose mask narrows them (`Surv.narrow`) before the next factor, so the first factor reads
     every row and each later one gathers its column at the survivors. -/
-def Tm.keep? : {A B : Obj} → Tm A B → Option ((n : USize) → Vals A n → Surv → Except String (Vals B n × Surv))
+def Tm.keep? (D : Defs) (hw : Defs.wf D = true) (fm : Calls fun A B => Option (FiltFn A B)) :
+    {A B : Obj} → Tm A B → Option ((n : USize) → Vals A n → Surv → Except String (Vals B n × Surv))
   | _, _, .comp R S => do
-    let f ← R.keep?; let g ← S.keep?
+    let f ← R.keep? D hw fm; let g ← S.keep? D hw fm
     pure fun n x s => do let (y, s₁) ← f n x s; g n y s₁
-  | _, _, t => t.filt?.map fun f n x s => do let (y, m) ← f n x s; pure (y, ← Surv.narrow n s m)
+  | _, _, t => (t.filt? D hw fm).map fun f n x s => do let (y, m) ← f n x s; pure (y, ← Surv.narrow n s m)
 
 /-- `f` is `asc` waiting for its set `S : B ⟶ B`: the row `ascRow`, or the prelude's `asc(S) ≜ iasc(S) S` as the call
     a program's `asc` lowers to (`ascRow` is not written), its row `iascRow`, each by symbol and objects. On a
     coreflexive `S` (`pull`, `ran`) both mean the numbering of `dom S` (`iascDen_corefl`), the row the fusions read. -/
-inductive Tm.AscFn {B : Obj} : Tm .long B → Prop
-  | row {a : Prim} (ha : a.sym = ascRow.sym ∧ a.objs .long B [(B, B)] = ascRow.objs .long B [(B, B)]) : Tm.AscFn (.prim a)
-  | call {i : Prim} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj}
-      (hi : i.sym = iascRow.sym ∧ i.objs .long B [(B, B)] = iascRow.objs .long B [(B, B)]) :
-      Tm.AscFn (.call [k] c cv os (.comp (B := B) (.arg (C := B) (D := B) (.prim i) (.var (A := B) (B := B) k))
-        (.var (A := B) (B := B) k)))
+inductive Tm.AscFn (D : Defs) {B : Obj} : Tm .long B → Prop
+  | row {a : Prim} (ha : a.sym = ascRow.sym ∧ a.objs .long B [(B, B)] = ascRow.objs .long B [(B, B)]) :
+      Tm.AscFn D (.prim a)
+  | call {i : Prim} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} {D' : Defs}
+      (hi : i.sym = iascRow.sym ∧ i.objs .long B [(B, B)] = iascRow.objs .long B [(B, B)])
+      (hf : Defs.find? D c os .long B = some ([k], .comp (B := B) (.arg (C := B) (D := B) (.prim i)
+        (.var (A := B) (B := B) k)) (.var (A := B) (B := B) k), D')) :
+      Tm.AscFn D (.call c cv os)
 
-/-- `f` as `Tm.AscFn` matches it. -/
-def Tm.ascFn? {B : Obj} (f : Tm .long B) : Option (PLift (Tm.AscFn f)) :=
+/-- `f` as `Tm.AscFn` matches it, a call by its entry's body. -/
+def Tm.ascFn? (D : Defs) {B : Obj} (f : Tm .long B) : Option (PLift (Tm.AscFn D f)) :=
   match f with
   | .prim a => if h : a.sym = ascRow.sym ∧ a.objs .long B [(B, B)] = ascRow.objs .long B [(B, B)] then some ⟨.row h⟩
     else none
-  | .call [k] _ _ _ (.comp (B := M) (.arg (C := C) (D := D) (.prim i) (.var j)) (.var j')) =>
-    if hi : i.sym = iascRow.sym ∧ i.objs .long B [(B, B)] = iascRow.objs .long B [(B, B)] then
-      if h : M = B ∧ C = B ∧ D = B ∧ k = j ∧ k = j' then by
-        obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h
-        exact some ⟨.call hi⟩
+  | .call c _ os => match hf : Defs.find? D c os .long B with
+    | some ([k], .comp (B := M) (.arg (C := C) (D := D₁) (.prim i) (.var j)) (.var j'), _) =>
+      if hi : i.sym = iascRow.sym ∧ i.objs .long B [(B, B)] = iascRow.objs .long B [(B, B)] then
+        if h : M = B ∧ C = B ∧ D₁ = B ∧ k = j ∧ k = j' then by
+          obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h
+          exact some ⟨.call hi hf⟩
+        else none
       else none
-    else none
+    | _ => none
   | _ => none
 
 /-- `t : B ⟶ B` is below `𝟙` by its form: `𝟙`; the rows `dom`, `ran`, `pull` by symbol and objects; a meet with one such
     side, a difference from one, a join of two; a call whose body is one. What `Tm.AscFn.argDen` asks of `asc`'s set. -/
-inductive Tm.Corefl {B : Obj} : Tm B B → Prop
-  | id : Tm.Corefl .id
+inductive Tm.Corefl (cf : Calls fun _ _ => Bool) {B : Obj} : Tm B B → Prop
+  | id : Tm.Corefl cf .id
   | dom {C : Obj} {d : Prim} {x : Tm B C}
-      (hd : d.sym = domRow.sym ∧ d.objs B B [(B, C)] = domRow.objs B B [(B, C)]) : Tm.Corefl (.arg (.prim d) x)
+      (hd : d.sym = domRow.sym ∧ d.objs B B [(B, C)] = domRow.objs B B [(B, C)]) : Tm.Corefl cf (.arg (.prim d) x)
   | ran {C : Obj} {r : Prim} {x : Tm C B}
-      (hr : r.sym = ranRow.sym ∧ r.objs B B [(C, B)] = ranRow.objs B B [(C, B)]) : Tm.Corefl (.arg (.prim r) x)
+      (hr : r.sym = ranRow.sym ∧ r.objs B B [(C, B)] = ranRow.objs B B [(C, B)]) : Tm.Corefl cf (.arg (.prim r) x)
   | pull {C : Obj} {p : Prim} {f : Tm B C} {Q : Tm C C}
       (hp : p.sym = pullRow.sym ∧ p.objs B B [(B, C), (C, C)] = pullRow.objs B B [(B, C), (C, C)]) :
-      Tm.Corefl (.arg (.arg (.prim p) f) Q)
-  | meetL {R S : Tm B B} (h : Tm.Corefl R) : Tm.Corefl (.meet R S)
-  | meetR {R S : Tm B B} (h : Tm.Corefl S) : Tm.Corefl (.meet R S)
-  | diff {R S : Tm B B} (h : Tm.Corefl R) : Tm.Corefl (.diff R S)
-  | join {R S : Tm B B} (hR : Tm.Corefl R) (hS : Tm.Corefl S) : Tm.Corefl (.join R S)
-  | call {ks : List Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} {b : Tm B B} (h : Tm.Corefl b) :
-      Tm.Corefl (.call ks c cv os b)
+      Tm.Corefl cf (.arg (.arg (.prim p) f) Q)
+  | meetL {R S : Tm B B} (h : Tm.Corefl cf R) : Tm.Corefl cf (.meet R S)
+  | meetR {R S : Tm B B} (h : Tm.Corefl cf S) : Tm.Corefl cf (.meet R S)
+  | diff {R S : Tm B B} (h : Tm.Corefl cf R) : Tm.Corefl cf (.diff R S)
+  | join {R S : Tm B B} (hR : Tm.Corefl cf R) (hS : Tm.Corefl cf S) : Tm.Corefl cf (.join R S)
+  | call {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (h : cf c os B B = true) : Tm.Corefl cf (.call c cv os)
 
 /-- `t` as `Tm.Corefl` matches it. -/
-def Tm.corefl? {B : Obj} (t : Tm B B) : Option (PLift (Tm.Corefl t)) :=
+def Tm.corefl? (cf : Calls fun _ _ => Bool) {B : Obj} (t : Tm B B) : Option (PLift (Tm.Corefl cf t)) :=
   match t with
   | .id => some ⟨.id⟩
   | .arg (C := C) (D := D) (.prim r) _ =>
@@ -578,31 +565,35 @@ def Tm.corefl? {B : Obj} (t : Tm B B) : Option (PLift (Tm.Corefl t)) :=
       exact if hp : p.sym = pullRow.sym ∧ p.objs C C [(C, D'), (D', D')] = pullRow.objs C C [(C, D'), (D', D')] then
         some ⟨.pull hp⟩ else none
     else none
-  | .meet R S => match R.corefl?, S.corefl? with
+  | .meet R S => match R.corefl? cf, S.corefl? cf with
     | some ⟨h⟩, _ => some ⟨.meetL h⟩
     | _, some ⟨h⟩ => some ⟨.meetR h⟩
     | _, _ => none
-  | .diff R _ => R.corefl?.map fun ⟨h⟩ => ⟨.diff h⟩
-  | .join R S => match R.corefl?, S.corefl? with
+  | .diff R _ => (R.corefl? cf).map fun ⟨h⟩ => ⟨.diff h⟩
+  | .join R S => match R.corefl? cf, S.corefl? cf with
     | some ⟨hR⟩, some ⟨hS⟩ => some ⟨.join hR hS⟩
     | _, _ => none
-  | .call _ _ _ _ b => b.corefl?.map fun ⟨h⟩ => ⟨.call h⟩
+  | .call c _ os => if h : cf c os B B = true then some ⟨.call h⟩ else none
   | _ => none
+
+/-- Each entry's `Tm.corefl?` at `B ⟶ B`, its calls read at the entries after it. -/
+@[macro_inline] def Defs.corefl (D : Defs) : Calls fun _ _ => Bool :=
+  D.read (fun _ _ => false) fun e cf => if h : e.A = e.B then ((h ▸ e.t : Tm e.B e.B).corefl? cf).isSome else false
 
 /-- `b` is the body of `filterBy(p, x) ≜ dom(x) asc(pull(x, p)) x` (`Rel/Programs/Frame`), `x` the variable `kx` at
     `ℕ ⟶ B` and `p` the variable `kp ≠ kx` at `B ⟶ B`, its rows `domRow`, `pullRow` by symbol and objects, `asc` as `Tm.AscFn`. -/
-inductive Tm.FilterBody {B : Obj} (kp kx : Nat) : Tm .long B → Prop
+inductive Tm.FilterBody (D : Defs) {B : Obj} (kp kx : Nat) : Tm .long B → Prop
   | mk {d p : Prim} {a : Tm .long .long} (hne : kp ≠ kx)
       (hd : d.sym = domRow.sym ∧ d.objs .long .long [(.long, B)] = domRow.objs .long .long [(.long, B)])
-      (ha : Tm.AscFn a)
+      (ha : Tm.AscFn D a)
       (hp : p.sym = pullRow.sym ∧ p.objs .long .long [(.long, B), (B, B)] = pullRow.objs .long .long [(.long, B), (B, B)]) :
-      Tm.FilterBody kp kx (.comp (B := .long) (.comp (B := .long) (.arg (.prim d) (.var (A := .long) (B := B) kx))
+      Tm.FilterBody D kp kx (.comp (B := .long) (.comp (B := .long) (.arg (.prim d) (.var (A := .long) (B := B) kx))
         (.arg (C := .long) (D := .long) a (.arg (.arg (.prim p) (.var (A := .long) (B := B) kx))
           (.var (A := B) (B := B) kp))))
         (.var (A := .long) (B := B) kx))
 
 /-- `b` as `Tm.FilterBody` matches it. -/
-def Tm.filterBody? {B : Obj} (kp kx : Nat) (b : Tm .long B) : Option (PLift (Tm.FilterBody kp kx b)) :=
+def Tm.filterBody? (D : Defs) {B : Obj} (kp kx : Nat) (b : Tm .long B) : Option (PLift (Tm.FilterBody D kp kx b)) :=
   match b with
   | .comp (B := M) (.comp (B := M') (.arg (C := C₁) (D := D₁) (.prim d) (.var j₁))
       (.arg (C := C₂) (D := D₂) a (.arg (C := C₃) (D := D₃) (.arg (C := C₄) (D := D₄) (.prim p) (.var j₂))
@@ -610,7 +601,7 @@ def Tm.filterBody? {B : Obj} (kp kx : Nat) (b : Tm .long B) : Option (PLift (Tm.
     if h : M = .long ∧ M' = .long ∧ C₁ = .long ∧ B = D₁ ∧ C₂ = .long ∧ D₂ = .long ∧ B = C₃ ∧ B = D₃ ∧ C₄ = .long ∧
         B = D₄ ∧ kx = j₁ ∧ kx = j₂ ∧ kp = j₃ ∧ kx = j₄ then by
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
-      exact match Tm.ascFn? a with
+      exact match Tm.ascFn? D a with
         | some ⟨ha⟩ => if hx : kp ≠ kx ∧
             (d.sym = domRow.sym ∧ d.objs .long .long [(.long, B)] = domRow.objs .long .long [(.long, B)]) ∧
             (p.sym = pullRow.sym ∧ p.objs .long .long [(.long, B), (B, B)] = pullRow.objs .long .long [(.long, B), (B, B)])
@@ -641,17 +632,21 @@ def GenK.filterBy {B : Obj} (m : (n : USize) → Vals B n → Surv → Except St
       | _ => other ()
     | .error _ => other ()
 
-/-- `f x` with `f = c(p)`, `c` a call whose body is `filterBy`'s (`Tm.filterBody?`) and `p` conjuncts (`Tm.keep?`), runs as
-    `GenK.filterBy` of `x`'s code `xc`; any other `f x` as `other xc`, `xc` built once. Outside `Tm.gen`, as `Tm.treeMapGen`. -/
-def Tm.filterGen {A B C D : Obj} (f : Tm A B) (xc : Rel C D) (other : Rel C D → Rel A B) : Rel A B :=
+/-- `f x` with `f = c(p)`, `c` a call whose entry's body is `filterBy`'s (`Tm.filterBody?`) and `p` conjuncts
+    (`Tm.keep?`), runs as `GenK.filterBy` of `x`'s code `xc`; any other `f x` as `other xc`, `xc` built once. Outside
+    `Tm.gen`, as `Tm.treeMapGen`. -/
+def Tm.filterGen (D : Defs) (hw : Defs.wf D = true) (fm : Calls fun A B => Option (FiltFn A B)) {A B C E : Obj}
+    (f : Tm A B) (xc : Rel C E) (other : Rel C E → Rel A B) : Rel A B :=
   match f with
-  | .arg (C := P₁) (D := P₂) (.call [kp, kx] _ _ _ b) p =>
-    if h : A = .long ∧ C = .long ∧ B = D ∧ B = P₁ ∧ B = P₂ then by
-      obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h
-      exact match Tm.filterBody? kp kx b, p.keep? with
-        | some _, some m => GenK.filterBy m xc fun _ => other xc
-        | _, _ => other xc
-    else other xc
+  | .arg (C := P₁) (D := P₂) (.call c _ os) p => match Defs.find? D c os A B with
+    | some ([kp, kx], b, _) =>
+      if h : A = .long ∧ C = .long ∧ B = E ∧ B = P₁ ∧ B = P₂ then by
+        obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h
+        exact match Tm.filterBody? D kp kx b, p.keep? D hw fm with
+          | some _, some m => GenK.filterBy m xc fun _ => other xc
+          | _, _ => other xc
+      else other xc
+    | _ => other xc
   | _ => other xc
 
 /-- Row `r` at `A ⟶ B` as a map after the keys (`GenK.after`'s form): the keyed op of a row of `arithOps`, `succ` or
@@ -687,43 +682,43 @@ def GenK.select {A B C : Obj} (R : Rel A B) (g : {K : Obj} → Tab K B → Excep
 /-- `R ≫ S` given `R`'s code `r` and the code of each term smaller than `S`: `S` or its head `s` (`S = s ≫ T`) a
     map runs as `r`'s rows mapped (`GenK.select`), read by `T`; any other `S` as `GenK.comp`. Outside
     `Tm.gen`, as `Tm.treeMapGen`, so its equations stay plain. -/
-def Tm.compGen {A B C : Obj} (S : Tm B C) (r : Rel A B)
-    (code : {X Y : Obj} → (s : Tm X Y) → s.size ≤ S.size → Rel X Y) : Rel A C :=
+def Tm.compGen {m : Calls fun _ _ => Nat} {A B C : Obj} (S : Tm B C) (r : Rel A B)
+    (code : {X Y : Obj} → (s : Tm X Y) → s.sizeW m ≤ S.sizeW m → Rel X Y) : Rel A C :=
   match S.map? with
   | some f => GenK.select r f
   | none => match S with
     | .comp S₁ T => match S₁.map? with
-      | some f => GenK.comp A _ C (GenK.select r f) (code T (by simp only [Tm.size]; omega))
+      | some f => GenK.comp A _ C (GenK.select r f) (code T (by simp only [Tm.sizeW]; omega))
       | none => GenK.comp A B C r (code (.comp S₁ T) (Nat.le_refl _))
     | S => GenK.comp A B C r (code S (Nat.le_refl _))
 
 /-- `b` is the body of `innerJoin(a, b, x, y) ≜ asc(ran(⟨𝟙, x a (y b)°⟩)) ⟨π₁ x, π₂ y⟩` (`Rel/Programs/FrameJoin`):
     `x`, `y` the variables `kx`, `ky` at `ℕ ⟶ B`, `ℕ ⟶ D`, `a`, `b` the variables `ka`, `kb` at `B ⟶ K`, `D ⟶ K`, the four
     distinct, its row `ranRow` by symbol and objects, `asc` as `Tm.AscFn`. -/
-inductive Tm.JoinBody {B D K : Obj} (ka kb kx ky : Nat) : Tm .long (.prod B D) → Prop
+inductive Tm.JoinBody (D : Defs) {B E K : Obj} (ka kb kx ky : Nat) : Tm .long (.prod B E) → Prop
   | mk {r : Prim} {s : Tm .long (.prod .long .long)} (hne : ka ≠ kb ∧ ka ≠ kx ∧ ka ≠ ky ∧ kb ≠ kx ∧ kb ≠ ky ∧ kx ≠ ky)
-      (hs : Tm.AscFn s)
+      (hs : Tm.AscFn D s)
       (hr : r.sym = ranRow.sym ∧ r.objs (.prod .long .long) (.prod .long .long) [(.long, .prod .long .long)] =
         ranRow.objs (.prod .long .long) (.prod .long .long) [(.long, .prod .long .long)]) :
-      Tm.JoinBody ka kb kx ky (.comp (B := .prod .long .long)
+      Tm.JoinBody D ka kb kx ky (.comp (B := .prod .long .long)
         (.arg (C := .prod .long .long) (D := .prod .long .long) s
           (.arg (C := .long) (D := .prod .long .long) (.prim r)
             (.pair .id (.comp (.comp (.var (A := .long) (B := B) kx) (.var (B := K) ka))
-              (.conv (.comp (.var (A := .long) (B := D) ky) (.var (B := K) kb)))))))
-        (.pair (.comp .outl (.var (A := .long) (B := B) kx)) (.comp .outr (.var (A := .long) (B := D) ky))))
+              (.conv (.comp (.var (A := .long) (B := E) ky) (.var (B := K) kb)))))))
+        (.pair (.comp .outl (.var (A := .long) (B := B) kx)) (.comp .outr (.var (A := .long) (B := E) ky))))
 
 /-- `b` as `Tm.JoinBody` matches it. -/
-def Tm.joinBody? {B D K : Obj} (ka kb kx ky : Nat) (b : Tm .long (.prod B D)) :
-    Option (PLift (Tm.JoinBody (K := K) ka kb kx ky b)) :=
+def Tm.joinBody? (D : Defs) {B E K : Obj} (ka kb kx ky : Nat) (b : Tm .long (.prod B E)) :
+    Option (PLift (Tm.JoinBody D (K := K) ka kb kx ky b)) :=
   match b with
   | .comp (B := .prod B₂ D₂) (.arg (C := P₁) (D := P₂) s (.arg (C := N₁) (.prim r)
       (.pair .id (.comp (B := K₁) (.comp (B := B₁) (.var j₁) (.var j₂))
         (.conv (.comp (A := M₀) (B := D₁) (.var j₃) (.var j₄)))))))
       (.pair (.comp .outl (.var j₅)) (.comp .outr (.var j₆))) =>
     if h : B₂ = .long ∧ D₂ = .long ∧ P₁ = .prod .long .long ∧ P₂ = .prod .long .long ∧ N₁ = .long ∧ M₀ = .long ∧
-        K₁ = K ∧ B₁ = B ∧ D₁ = D ∧ kx = j₁ ∧ ka = j₂ ∧ ky = j₃ ∧ kb = j₄ ∧ kx = j₅ ∧ ky = j₆ then by
+        K₁ = K ∧ B₁ = B ∧ D₁ = E ∧ kx = j₁ ∧ ka = j₂ ∧ ky = j₃ ∧ kb = j₄ ∧ kx = j₅ ∧ ky = j₆ then by
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
-      exact match Tm.ascFn? s with
+      exact match Tm.ascFn? D s with
         | some ⟨hs⟩ => if hx : (ka ≠ kb ∧ ka ≠ kx ∧ ka ≠ ky ∧ kb ≠ kx ∧ kb ≠ ky ∧ kx ≠ ky) ∧
             (r.sym = ranRow.sym ∧ r.objs (.prod .long .long) (.prod .long .long) [(.long, .prod .long .long)] =
               ranRow.objs (.prod .long .long) (.prod .long .long) [(.long, .prod .long .long)])
@@ -788,16 +783,19 @@ def GenK.joinBy {B D : Obj} {t : QAtomicType} (fa : (n : USize) → Vals B n →
 /-- `f y` with `f = c(a, b, x)`, `c` a call whose body is `innerJoin`'s (`Tm.joinBody?`) and `a`, `b` selections onto an
     atom (`Tm.sel?`), runs as `GenK.joinBy` of `x`'s code and `y`'s `yc`; any other `f y` as `other yc`. Outside
     `Tm.gen`, as `Tm.compGen`. -/
-def Tm.joinGen {A B C D : Obj} (f : Tm A B) (yc : Rel C D)
-    (code : {X Y : Obj} → (s : Tm X Y) → s.size ≤ f.size → Rel X Y) (other : Rel C D → Rel A B) : Rel A B :=
+def Tm.joinGen (D : Defs) {m : Calls fun _ _ => Nat} {A B C E : Obj} (f : Tm A B) (yc : Rel C E)
+    (code : {X Y : Obj} → (s : Tm X Y) → s.sizeW m ≤ f.sizeW m → Rel X Y) (other : Rel C E → Rel A B) : Rel A B :=
   match f with
-  | .arg (C := X₁) (D := X₂) (.arg (C := B₁) (D := B₂) (.arg (C := A₁) (D := .atom t) (.call [ka, kb, kx, ky] _ _ _ b) a) b') x =>
-    if h : A = .long ∧ C = .long ∧ X₁ = .long ∧ B = .prod X₂ D ∧ A₁ = X₂ ∧ B₂ = .atom t ∧ B₁ = D then by
-      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
-      exact match Tm.joinBody? (K := .atom t) ka kb kx ky b, a.sel?, b'.sel? with
-        | some _, some fa, some fb => GenK.joinBy fa fb (code x (by simp only [Tm.size]; omega)) yc fun _ => other yc
-        | _, _, _ => other yc
-    else other yc
+  | .arg (C := X₁) (D := X₂) (.arg (C := B₁) (D := B₂) (.arg (C := A₁) (D := .atom t) (.call c _ os) a) b') x =>
+    match Defs.find? D c os A B with
+    | some ([ka, kb, kx, ky], b, _) =>
+      if h : A = .long ∧ C = .long ∧ X₁ = .long ∧ B = .prod X₂ E ∧ A₁ = X₂ ∧ B₂ = .atom t ∧ B₁ = E then by
+        obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+        exact match Tm.joinBody? D (K := .atom t) ka kb kx ky b, a.sel?, b'.sel? with
+          | some _, some fa, some fb => GenK.joinBy fa fb (code x (by simp only [Tm.sizeW]; omega)) yc fun _ => other yc
+          | _, _, _ => other yc
+      else other yc
+    | _ => other yc
   | _ => other yc
 
 /-- Whether `primGen r A B` given codes at the objects `xs` returns code, not its error table, from the row table
@@ -811,11 +809,12 @@ def primHasCode (r : Prim) (A B : Obj) (xs : List (Obj × Obj)) : Bool :=
 /-- `f x` with `f` `asc` (`Tm.AscFn`) and `x` below `𝟙` by its form (`Tm.corefl?`) runs as the row `ascRow` of `x`'s
     code `xc`: on a coreflexive the prelude's `iasc(x) x` numbers the set `dom x` (`iascDen_corefl`), one sort of keys
     where the call grades pairs; any other `f x`, or a row with no code at `B`, as `other xc`. -/
-def Tm.ascGen {A B C D : Obj} (f : Tm A B) (x : Tm C D) (xc : Rel C D) (other : Rel C D → Rel A B) : Rel A B :=
-  if h : A = .long ∧ C = B ∧ D = B then by
+def Tm.ascGen (D : Defs) (cf : Calls fun _ _ => Bool) {A B C E : Obj} (f : Tm A B) (x : Tm C E) (xc : Rel C E)
+    (other : Rel C E → Rel A B) : Rel A B :=
+  if h : A = .long ∧ C = B ∧ E = B then by
     obtain ⟨rfl, rfl, rfl⟩ := h
-    exact match Tm.ascFn? f, x.corefl? with
-      | some _, some _ => if primHasCode ascRow .long D [(D, D)] then primGen ascRow .long D [⟨D, D, xc⟩] else other xc
+    exact match Tm.ascFn? D f, x.corefl? cf with
+      | some _, some _ => if primHasCode ascRow .long E [(E, E)] then primGen ascRow .long E [⟨E, E, xc⟩] else other xc
       | _, _ => other xc
   else other xc
 
@@ -848,7 +847,7 @@ partial def Tm.show {A B : Obj} (d : Nat) (t : Tm A B) : String :=
   | .foldr e S => s!"⦇{k e}, {k S}⦈ʳ"
   | .fold e S => s!"⦇{k e}, {k S}⦈"
   | .var i => s!"X{i}"
-  | .call _ c .. => toString c
+  | .call c .. => toString c
   | .arg f x => s!"{f.show d}({k x})"
   | .nu i S b => s!"νX{i}({k S}, {k b})"
   | .mu i w _ b => s!"μX{i} {w}({k b})"
@@ -862,17 +861,62 @@ def Tm.under {A B : Obj} (t : Tm A B) (e : String) : String :=
       if post.isEmpty then s!": {t.show 3}" else s!"{post} ← {t.show (if post.contains '←' then 1 else 3)}"
     | _ => l
 
+/-- What each entry's code is given its arguments' codes and bits, by its key (`Defs.code`). -/
+abbrev CallCode := Calls fun A B => Codes → List Bool → Rel A B
+
+/-- A key with no entry: an error table naming it, never a silent `𝟘`. -/
+def CallCode.none : CallCode := fun c _ _ _ _ _ => .tab (.error s!"Tm.gen: the call `{c}` has no table entry")
+
+/-- The code each variable `k` reads at the objects a term asks for (`Val`'s twin, what `Expand.node`'s `ρ` binds),
+    beside the program's table `D` and what each entry is read as, each built once per program (`Code.ofDefs`) and
+    kept under every binder and call (`Code.bind`, `Code.args`). -/
+structure Code where
+  var : Nat → (A B : Obj) → Rel A B
+  /-- The table: the bodies a matcher reads through a call (`Tm.Peel`), and the measure `Tm.gen` recurses on. -/
+  D : Defs
+  wf : Defs.wf D = true
+  /-- Each entry's code (`Defs.code`), its filter (`Defs.filt`) and whether it is below `𝟙` (`Defs.corefl`). -/
+  cl : CallCode
+  fm : Calls fun A B => Option (FiltFn A B)
+  cf : Calls fun _ _ => Bool
+  /-- The demand bit of each variable, bound with its code (`Tm.dem`'s `δ`). -/
+  dem : Dem
+
+instance : CoeFun Code fun _ => Nat → (A B : Obj) → Rel A B := ⟨Code.var⟩
+
+/-- No variable bound and an empty table: `Val.empty`'s twin. -/
+def Code.empty : Code :=
+  { var := fun _ A B => GenK.zero A B, D := [], wf := rfl, cl := CallCode.none, fm := fun _ _ _ _ => none,
+    cf := fun _ _ _ _ => false, dem := Dem.empty (Defs.dem []) }
+
+/-- `η`'s table and no variable: `Val.empty`'s twin, what an entry's body is built under. -/
+def Code.closed (η : Code) : Code := { η with var := fun _ A B => GenK.zero A B, dem := Dem.empty η.dem.cd }
+
+/-- `η` with `k` bound to `r`, `Val.bind`'s twin: a use at other objects reads `𝟘`. -/
+def Code.bind (η : Code) (k : Nat) {A B : Obj} (r : Rel A B) (d : Bool := false) : Code :=
+  { η with dem := η.dem.bind k d, var := fun j A' B' =>
+      if j = k then (if h : A = A' ∧ B = B' then h.1 ▸ h.2 ▸ r else GenK.zero A' B') else η j A' B' }
+
+/-- The codes `xs` bound to the variables `ks`, one for one, the first outermost, under `η`'s table and no other
+    variable: `Val.args`'s twin, what a kernel twin's parameters are bound to (`Expand.emit`: `Once.binds.zip`, read
+    by `List.lookup`, which finds the first). -/
+def Code.args (η : Code) : List Nat → Codes → List Bool → Code
+  | k :: ks, ⟨_, _, x⟩ :: xs, ds => (Code.args η ks xs ds.tail).bind k x (ds.headD false)
+  | _, _, _ => η.closed
+
+@[simp] theorem Code.bind_D (η : Code) (k : Nat) {A B : Obj} (r : Rel A B) (d : Bool) : (η.bind k r d).D = η.D := rfl
+
 mutual
-/-- `Expand.code`, its shared constants the slots of `η.sh` (`Tm.gen`): a `t` that needs no keys memoised
+/-- `Expand.code`, each call its entry's code `η.cl` (`Tm.gen`): a `t` that needs no keys memoised
     (`GenK.memo`), any other its node; a message it fails with names `t` (`Tm.under`). -/
 def Tm.code (η : Code) {A B : Obj} (t : Tm A B) : Rel A B :=
   (if !t.dem η.dem [] then GenK.memo A B (t.gen η) else t.gen η).mapErr t.under
-termination_by 2 * t.size + 1
+termination_by 2 * t.sizeW (Defs.size η.D) + 1
 
 /-- `Expand.node`: `t`'s own `GenK` op, its parts by `Tm.code`. A fixed point's variable reads its round's table
-    (`GenK.const`); `share` reads its slot of `η.sh`; a row is its `rowGens` entry (`Expand.primE` run once per
-    row); a call is its body's code with its arguments' codes bound at `ks` (`Code.args`): what `Expand.spine`'s
-    kernel twin computes, the two bound by the differential test (`test/TestCompile.lean`). -/
+    (`GenK.const`); a row is its `rowGens` entry (`Expand.primE` run once per row); a call is its entry's code
+    (`η.cl`, built once per entry), its arguments' codes bound at the entry's `ks`: what `Expand.spine`'s kernel
+    twin computes, the two bound by the differential test (`test/TestCompile.lean`). -/
 def Tm.gen (η : Code) {A B : Obj} (t : Tm A B) : Rel A B :=
   match A, B, t with
   -- a literal enters no `readVals`, so its cells are checked here (`ValsB.cellsOkK`, PLAN 8.5)
@@ -885,7 +929,7 @@ def Tm.gen (η : Code) {A B : Obj} (t : Tm A B) : Rel A B :=
   | .prod A B, _, .outr => GenK.outr A B
   | A, _, .pi R k hA hB => GenK.select (GenK.id A) fun r => pure ⟨r.n, r.key, Schema.projVals R k hA hB r.n r.val⟩
   -- `R ≫ s` and `R ≫ s ≫ T`, `s` a selection: `R`'s table with its columns selected (`GenK.select`), read by `T`
-  | _, _, .comp R S => Tm.compGen S (R.code η) fun s _ => s.code η
+  | _, _, .comp R S => Tm.compGen (m := Defs.size η.D) S (R.code η) fun s _ => s.code η
   | B, A, .conv R => match R.convInj with
     | some c => c
     | none => GenK.conv A B (R.code η)
@@ -907,7 +951,7 @@ def Tm.gen (η : Code) {A B : Obj} (t : Tm A B) : Rel A B :=
   | A, B, .mu k w n b => GenK.mu A B w n (b.linIn k) fun X => b.code (η.bind k (GenK.const A B (.ok X)))
   -- children `Tm.kids` reads in no shape bound no recursion: `Expand.node` refuses it, as here
   | A, B, .hylo k w b =>
-    have : ((b.kids k A).getD .zero).size ≤ b.size := Tm.size_kids k A b
+    have : ((b.kids k A).getD .zero).sizeW (Defs.size η.D) ≤ b.sizeW (Defs.size η.D) := Tm.sizeW_kids _ k A b
     -- a catamorphism (`Tm.cataOf?`) runs level by level (`GenK.cata`) where the platform has 64-bit words, by its nodes
     -- where that run does not apply (`GenK.cataLevels` answers `none`); every other hylo by its nodes
     let node : Rel A B :=
@@ -915,35 +959,80 @@ def Tm.gen (η : Code) {A B : Obj} (t : Tm A B) : Rel A B :=
       GenK.hylo A B w (((b.kids k A).getD .zero).code η) fun X => b.code (η.bind k (GenK.const A B (.ok X)))
     -- the type functor `T(f) = ⦇F(f, 𝟙) α'⦈` (`Tm.treeMapOf?`) maps the shape rows in one pass (`GenK.treeMap`), its
     -- body also a catamorphism's, so tried first
-    Tm.treeMapGen k b (fun s _ => s.code η) <| match Tm.cataOf? k A B b with
+    Tm.treeMapGen η.D η.wf k b (fun s _ => s.code η) <| match Tm.cataOf? η.D η.wf k A B b with
       | some ⟨F, e, h, _⟩ => if System.Platform.numBits = 64 then e ▸ GenK.cata F B (h.code η) (e ▸ node) else node
       | none => node
   | A, B, .prim r => primGen r A B []
   -- `filterBy(p, x)` (`Tm.filterGen`), `innerJoin(a, b, x, y)` on positions (`Tm.joinGen`) and `asc` of a coreflexive
   -- (`Tm.ascGen`) run fused, else the call
   -- as written; `x`'s code is built once and handed down
-  | _, _, .arg f x => Tm.filterGen f (x.code η) fun xc =>
-      Tm.joinGen f xc (fun s _ => s.code η) fun xc =>
-        Tm.ascGen f x xc fun xc => f.argGen η [⟨_, _, xc⟩] [x.dem η.dem []]
-  -- a slot (`Name.slot?`) is read from the table, computed once per program; where the table has none, built here
-  | A, B, .call ks c _ _ b => match c.slot?.bind (η.sh.at · A B) with
-    | some r => r
-    | none => b.code (Code.args η ks [] [])
-termination_by 2 * t.size
-decreasing_by all_goals simp only [Tm.size] at *; omega
+  | _, _, .arg f x => Tm.filterGen η.D η.wf η.fm f (x.code η) fun xc =>
+      Tm.joinGen η.D (m := Defs.size η.D) f xc (fun s _ => s.code η) fun xc =>
+        Tm.ascGen η.D η.cf f x xc fun xc => f.argGen η [⟨_, _, xc⟩] [x.dem η.dem []]
+  -- an entry's code, built once per program (`Defs.code`), read by its key
+  | A, B, .call c _ os => η.cl c os A B [] []
+termination_by 2 * t.sizeW (Defs.size η.D)
+decreasing_by all_goals simp only [Tm.sizeW, Code.bind_D] at *; omega
 
 /-- A spine `f` given its later relations' codes `xs` (`Expand.primOf`, `Expand.spine`), in the order `Tm.argDen`
-    reads their meanings: a row's code of all of them, or a call's body's code with them bound at its `ks`; `share`
-    seen through, built under no variable. A spine headed by neither is an error table. -/
+    reads their meanings: a row's code of all of them, or a call's entry's code given them (`η.cl`). A spine headed
+    by neither is an error table. -/
 def Tm.argGen (η : Code) {A B : Obj} (t : Tm A B) (xs : Codes) (ds : List Bool) : Rel A B :=
   match A, B, t with
   | A, B, .prim r => primGen r A B xs
   | _, _, .arg f x => f.argGen η (⟨_, _, x.code η⟩ :: xs) (x.dem η.dem [] :: ds)
-  | _, _, .call ks _ _ _ b => b.code (Code.args η ks xs ds)
+  | A, B, .call c _ os => η.cl c os A B xs ds
   | _, _, _ => .tab (.error "Tm.gen: a spine headed by neither a row nor a call")
-termination_by 2 * t.size
-decreasing_by all_goals simp only [Tm.size] at *; omega
+termination_by 2 * t.sizeW (Defs.size η.D)
+decreasing_by all_goals simp only [Tm.sizeW] at *; omega
 end
+
+/-- An entry's code given its arguments' codes and bits: its `Rel` where it has no parameter. -/
+abbrev CodeFn (A B : Obj) := Held.Fn (Codes × List Bool) (Rel A B)
+
+/-- The code held in `m`; the error table at a key it lacks. -/
+def Held.code (m : List (Held CodeFn)) : CallCode := fun c os A B xs bs =>
+  match Held.find m c os A B with
+  | none => CallCode.none c os A B xs bs
+  | some v => v.app (xs, bs)
+
+/-- `e`'s code under the codes `m` of the entries after it, beside `η`. -/
+def Entry.codeFn (η : Code) (e : Entry) (m : List (Held CodeFn)) : CodeFn e.A e.B :=
+  let η := { η with cl := Held.code m }
+  match e.ks with
+  | [] => .val (e.t.code η)
+  | ks => .fn fun (xs, bs) => e.t.code (Code.args η ks xs bs)
+
+/-- Each entry's code under the codes of the entries after it (`Defs.code_cons`), its matchers reading `η`'s whole table (which
+    reads each key alike, `Defs.wf`): built once per entry, a parameterless entry's `Rel` computed here, so every call
+    of it reads that one value (owner decision R). -/
+@[macro_inline] def Defs.code (η : Code) (D : Defs) : CallCode := Held.code (Held.all (Entry.codeFn η) D)
+
+theorem Defs.code_nil {η : Code} : Defs.code η [] = CallCode.none := rfl
+
+theorem Defs.code_cons {η : Code} {e : Entry} {ds : Defs} {c : Lean.Name} {os : List Obj} {A B : Obj} :
+    Defs.code η (e :: ds) c os A B =
+      if h : e.c = c ∧ e.os = os ∧ e.A = A ∧ e.B = B then h.2.2.1 ▸ h.2.2.2 ▸ (match e.ks with
+        | [] => fun _ _ => e.t.code { η with cl := Defs.code η ds }
+        | ks => fun xs bs => e.t.code (Code.args { η with cl := Defs.code η ds } ks xs bs))
+      else Defs.code η ds c os A B := by
+  funext xs bs
+  simp only [Defs.code, Held.all, Held.push]
+  rw [Held.code, Held.find]
+  by_cases h : e.c = c ∧ e.os = os ∧ e.A = A ∧ e.B = B
+  · obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+    simp only [and_self, dif_pos, Entry.codeFn]
+    cases e.ks <;> rfl
+  · simp only [dif_neg h]; rfl
+
+/-- The program's table under no variable, its calls not yet read (`CallCode.none`): what `Defs.code` builds each
+    entry's code under. -/
+def Code.base (D : Defs) (hw : Defs.wf D = true) : Code :=
+  -- `Code`'s fields in order: var, D, wf, cl, fm, cf, dem
+  ⟨fun _ A B => GenK.zero A B, D, hw, CallCode.none, Defs.filt D hw, Defs.corefl D, Dem.empty (Defs.dem D)⟩
+
+/-- The program's table as a `Code`: no variable, each entry read once (`Defs.code`, `Defs.filt`, `Defs.corefl`). -/
+def Code.ofDefs (D : Defs) (hw : Defs.wf D = true) : Code := { Code.base D hw with cl := Defs.code (Code.base D hw) D }
 
 -- `rowObjs` is what each `rowGens` entry checks and returns, at its placeholders and `𝟘` codes
 open Expand in
@@ -959,53 +1048,58 @@ open Expand in
 mutual
 /-- Whether `Tm.gen` emits real code at every node of `t`, by `Tm.gen`'s case split: false exactly where some node's
     `gen` (or `argGen`) returns its error table, where `Tm.gen_sound` holds because the code fails. -/
-def Tm.hasCode {A B : Obj} (t : Tm A B) : Bool :=
+def Tm.hasCode (hc : Calls fun _ _ => Bool) {A B : Obj} (t : Tm A B) : Bool :=
   match A, B, t with
   | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi .. | _, _, .mem
   | _, _, .inl | _, _, .inr | _, _, .alpha ..
   | _, _, .var .. => true
   | _, _, .top R | _, _, .conv R | _, _, .lam R
-  | _, _, .mu _ _ _ R => R.hasCode
+  | _, _, .mu _ _ _ R => R.hasCode hc
   | _, _, .comp R S | _, _, .meet R S | _, _, .join R S | _, _, .diff R S | _, _, .pair R S
   | _, _, .foldr R S | _, _, .fold R S
-  | _, _, .nu _ R S => R.hasCode && S.hasCode
-  | _, _, .ldiv R S U V | _, _, .rdiv R S U V => R.hasCode && S.hasCode && U.hasCode && V.hasCode
+  | _, _, .nu _ R S => R.hasCode hc && S.hasCode hc
+  | _, _, .ldiv R S U V | _, _, .rdiv R S U V => R.hasCode hc && S.hasCode hc && U.hasCode hc && V.hasCode hc
   | A, _, .hylo k _ b =>
     have : ((b.kids k A).getD .zero).size ≤ b.size := Tm.size_kids k A b
-    (b.kids k A).isSome && ((b.kids k A).getD .zero).hasCode && b.hasCode
+    (b.kids k A).isSome && ((b.kids k A).getD .zero).hasCode hc && b.hasCode hc
   | A, B, .prim r => primHasCode r A B []
-  | _, _, .arg (C := C) (D := D) f x => f.argHasCode [(C, D)] && x.hasCode
-  | _, _, .call _ _ _ _ b => b.hasCode
+  | _, _, .arg (C := C) (D := D) f x => f.argHasCode hc [(C, D)] && x.hasCode hc
+  | A, B, .call c _ os => hc c os A B
 termination_by t.size
 decreasing_by all_goals simp only [Tm.size] at *; omega
 
 /-- `Tm.argGen`'s case split: the spine `f` given later relations at the objects `xs` has code. -/
-def Tm.argHasCode {A B : Obj} (t : Tm A B) (xs : List (Obj × Obj)) : Bool :=
+def Tm.argHasCode (hc : Calls fun _ _ => Bool) {A B : Obj} (t : Tm A B) (xs : List (Obj × Obj)) : Bool :=
   match A, B, t with
   | A, B, .prim r => primHasCode r A B xs
-  | _, _, .arg (C := C) (D := D) f x => f.argHasCode ((C, D) :: xs) && x.hasCode
-  | _, _, .call _ _ _ _ b => b.hasCode
+  | _, _, .arg (C := C) (D := D) f x => f.argHasCode hc ((C, D) :: xs) && x.hasCode hc
+  | A, B, .call c _ os => hc c os A B
   | _, _, _ => false
 termination_by t.size
 decreasing_by all_goals simp only [Tm.size] at *; omega
 end
+
+/-- Each entry's `Tm.hasCode`, its calls read at the entries after it: a call has code where its entry's body does. -/
+@[macro_inline] def Defs.hasCode (D : Defs) : Calls fun _ _ => Bool := D.read (fun _ _ => false) fun e hc => e.t.hasCode hc
 
 -- `⦇𝟘⦈` at `fix(1+X)`, the body `(α° ≫ F(k)) ≫ h`: `cataOf?` finds `h`, and not where `h` reads `k` or `F(k)` is another map
 def cataBodyT (h : Tm (NatF.app fun _ => .atom .i64) (.atom .i64)) (m : Tm (NatF.app fun _ => .fix NatF) (NatF.app fun _ => .atom .i64)) :
     Tm (.fix NatF) (.atom .i64) := .comp (.comp (.conv (.alpha NatF rfl)) m) h
 def cataMapT : Tm (NatF.app fun _ => .fix NatF) (NatF.app fun _ => .atom .i64) :=
   Lang.PF.map Lang.PF.tmAlg NatF (σ := fun _ => .fix NatF) (τ := fun _ => .atom .i64) fun _ => .var 0
-#guard (Tm.cataOf? 0 _ _ (cataBodyT .zero cataMapT)).isSome
-#guard (Tm.cataOf? 0 _ _ (cataBodyT (.var 0) cataMapT)).isNone
-#guard (Tm.cataOf? 0 _ _ (cataBodyT .zero (Lang.PF.map Lang.PF.tmAlg NatF (σ := fun _ => .fix NatF) (τ := fun _ => .atom .i64) fun _ => .var 1))).isNone
+#guard (Tm.cataOf? [] rfl 0 _ _ (cataBodyT .zero cataMapT)).isSome
+#guard (Tm.cataOf? [] rfl 0 _ _ (cataBodyT (.var 0) cataMapT)).isNone
+#guard (Tm.cataOf? [] rfl 0 _ _ (cataBodyT .zero (Lang.PF.map Lang.PF.tmAlg NatF (σ := fun _ => .fix NatF) (τ := fun _ => .atom .i64) fun _ => .var 1))).isNone
 -- the code it emits, `GenK.cata`, run on the cells `0, 1, 2` of `natX`: six `(cell, w)` rows
 #guard (do pure ((← (GenK.cata NatF (.atom .i64) natH (.tab (.error "node path"))).runE { dom := some ⟨_, natX⟩ }).n == 6) :
   Except String Bool) matches .ok true
 
-#guard (Tm.comp (Tm.call (A := .long) (B := .long) [] `c none [] .zero) .id).hasCode
-#guard !(Tm.call [] `c none [] (Tm.arg (Tm.zero (A := .long) (B := .long)) (Tm.id (A := .long)))).hasCode
-#guard !(Tm.arg (Tm.zero (A := .long) (B := .long)) (Tm.id (A := .long))).hasCode
-#guard (Tm.ldiv (A := .long) (B := .long) (C := .long) .id .id .id .id).hasCode
+#guard (Tm.comp (Tm.call (A := .long) (B := .long) `c none []) .id).hasCode (Defs.hasCode [⟨`c, [], [], .long, .long, .zero⟩])
+#guard !(Tm.call (A := .long) (B := .long) `c none []).hasCode
+  (Defs.hasCode [⟨`c, [], [], .long, .long, Tm.arg (Tm.zero (A := .long) (B := .long)) (Tm.id (A := .long))⟩])
+#guard !(Tm.call (A := .long) (B := .long) `c none []).hasCode (Defs.hasCode [])
+#guard !(Tm.arg (Tm.zero (A := .long) (B := .long)) (Tm.id (A := .long))).hasCode (Defs.hasCode [])
+#guard (Tm.ldiv (A := .long) (B := .long) (C := .long) .id .id .id .id).hasCode (Defs.hasCode [])
 
 
 /-! ### A term as the `Expr` that builds it: what `rel_program` emits `Tm.gen` of -/
@@ -1025,27 +1119,27 @@ instance : ToExpr Prim where
   toTypeExpr := mkConst ``Prim
 
 /-- `t` as the `Expr` that builds it, constructor by constructor, its objects by `oE` and a constant by `relE`,
-    `valsE`; a `share k R` whose slot `sh` names (`emit`'s constant of slot `k`) by that constant, not by `R`
-    again. Not a `ToExpr`: it fails where those do (a symbol, general or ALP payload is not rebuilt). -/
-def tmE (sh : Array Lean.Expr) : {A B : Obj} → Tm A B → LitM Lean.Expr
+    `valsE`; a call by its key. Not a `ToExpr`: it fails where those do (a symbol, general or ALP payload is not
+    rebuilt). -/
+def tmE : {A B : Obj} → Tm A B → LitM Lean.Expr
   | _, _, .val (A := A) (B := B) R => return g ``Tm.val #[oE A, oE B, fst (g ``Tab #[oE A, oE B]) (← relE R)]
   | _, _, .uni (A := A) (m := m) U => return g ``Tm.uni #[oE A, uE m, fst (g ``Vals #[oE A, uE m]) (← valsE false A m U)]
   | _, _, .zero (A := A) (B := B) => return g ``Tm.zero #[oE A, oE B]
   | _, _, .id (A := A) => return g ``Tm.id #[oE A]
-  | _, _, .top (A := A) (B := B) V => return g ``Tm.top #[oE A, oE B, ← tmE sh V]
+  | _, _, .top (A := A) (B := B) V => return g ``Tm.top #[oE A, oE B, ← tmE V]
   | _, _, .outl (A := A) (B := B) => return g ``Tm.outl #[oE A, oE B]
   | _, _, .outr (A := A) (B := B) => return g ``Tm.outr #[oE A, oE B]
-  | _, _, .comp (A := A) (B := B) (C := C) R S => return g ``Tm.comp #[oE A, oE B, oE C, ← tmE sh R, ← tmE sh S]
-  | _, _, .conv (A := A) (B := B) R => return g ``Tm.conv #[oE A, oE B, ← tmE sh R]
-  | _, _, .meet (A := A) (B := B) R S => return g ``Tm.meet #[oE A, oE B, ← tmE sh R, ← tmE sh S]
-  | _, _, .join (A := A) (B := B) R S => return g ``Tm.join #[oE A, oE B, ← tmE sh R, ← tmE sh S]
-  | _, _, .diff (A := A) (B := B) R S => return g ``Tm.diff #[oE A, oE B, ← tmE sh R, ← tmE sh S]
+  | _, _, .comp (A := A) (B := B) (C := C) R S => return g ``Tm.comp #[oE A, oE B, oE C, ← tmE R, ← tmE S]
+  | _, _, .conv (A := A) (B := B) R => return g ``Tm.conv #[oE A, oE B, ← tmE R]
+  | _, _, .meet (A := A) (B := B) R S => return g ``Tm.meet #[oE A, oE B, ← tmE R, ← tmE S]
+  | _, _, .join (A := A) (B := B) R S => return g ``Tm.join #[oE A, oE B, ← tmE R, ← tmE S]
+  | _, _, .diff (A := A) (B := B) R S => return g ``Tm.diff #[oE A, oE B, ← tmE R, ← tmE S]
   | _, _, .ldiv (A := A) (B := B) (C := C) R S U V =>
-    return g ``Tm.ldiv #[oE A, oE B, oE C, ← tmE sh R, ← tmE sh S, ← tmE sh U, ← tmE sh V]
+    return g ``Tm.ldiv #[oE A, oE B, oE C, ← tmE R, ← tmE S, ← tmE U, ← tmE V]
   | _, _, .rdiv (A := A) (B := B) (C := C) R S U V =>
-    return g ``Tm.rdiv #[oE A, oE B, oE C, ← tmE sh R, ← tmE sh S, ← tmE sh U, ← tmE sh V]
-  | _, _, .pair (A := A) (B := B) (C := C) R S => return g ``Tm.pair #[oE A, oE B, oE C, ← tmE sh R, ← tmE sh S]
-  | _, _, .lam (A := A) (B := B) R => return g ``Tm.lam #[oE A, oE B, ← tmE sh R]
+    return g ``Tm.rdiv #[oE A, oE B, oE C, ← tmE R, ← tmE S, ← tmE U, ← tmE V]
+  | _, _, .pair (A := A) (B := B) (C := C) R S => return g ``Tm.pair #[oE A, oE B, oE C, ← tmE R, ← tmE S]
+  | _, _, .lam (A := A) (B := B) R => return g ``Tm.lam #[oE A, oE B, ← tmE R]
   | _, _, .mem (B := B) => return g ``Tm.mem #[oE B]
   | _, _, .inl (A := A) (B := B) => return g ``Tm.inl #[oE A, oE B]
   | _, _, .inr (A := A) (B := B) => return g ``Tm.inr #[oE A, oE B]
@@ -1057,91 +1151,85 @@ def tmE (sh : Array Lean.Expr) : {A B : Obj} → Tm A B → LitM Lean.Expr
     return g ``Tm.pi #[oE A, oE B, toExpr R, toExpr k, mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Rel.Obj) (oE A),
       mkApp2 (mkConst ``Eq.refl [1]) (mkApp (mkConst ``Option [0]) (mkConst ``Rel.Obj)) (mkApp2 (mkConst ``Option.some [0]) (mkConst ``Rel.Obj) (oE B))]
   | _, _, .prim (A := A) (B := B) r => return g ``Tm.prim #[oE A, oE B, toExpr r]
-  | _, _, .foldr (E := E) (V := V) e S => return g ``Tm.foldr #[oE E, oE V, ← tmE sh e, ← tmE sh S]
-  | _, _, .fold (E := E) (V := V) e S => return g ``Tm.fold #[oE E, oE V, ← tmE sh e, ← tmE sh S]
+  | _, _, .foldr (E := E) (V := V) e S => return g ``Tm.foldr #[oE E, oE V, ← tmE e, ← tmE S]
+  | _, _, .fold (E := E) (V := V) e S => return g ``Tm.fold #[oE E, oE V, ← tmE e, ← tmE S]
   | _, _, .var (A := A) (B := B) k => return g ``Tm.var #[oE A, oE B, toExpr k]
-  | _, _, .call (A := A) (B := B) ks c cv os b =>
-    return g ``Tm.call #[oE A, oE B, toExpr ks, toExpr c, toExpr cv, toExpr os,
-      ← match c.slot?.bind (sh[·]?) with | some e => pure e | none => tmE sh b]
+  | _, _, .call (A := A) (B := B) c cv os => return g ``Tm.call #[oE A, oE B, toExpr c, toExpr cv, toExpr os]
   | _, _, .arg (A := A) (B := B) (C := C) (D := D) f x =>
-    return g ``Tm.arg #[oE A, oE B, oE C, oE D, ← tmE sh f, ← tmE sh x]
-  | _, _, .nu (A := A) (B := B) k S b => return g ``Tm.nu #[oE A, oE B, toExpr k, ← tmE sh S, ← tmE sh b]
-  | _, _, .mu (A := A) (B := B) k w n b => return g ``Tm.mu #[oE A, oE B, toExpr k, toExpr w, toExpr n, ← tmE sh b]
-  | _, _, .hylo (A := A) (B := B) k w b => return g ``Tm.hylo #[oE A, oE B, toExpr k, toExpr w, ← tmE sh b]
+    return g ``Tm.arg #[oE A, oE B, oE C, oE D, ← tmE f, ← tmE x]
+  | _, _, .nu (A := A) (B := B) k S b => return g ``Tm.nu #[oE A, oE B, toExpr k, ← tmE S, ← tmE b]
+  | _, _, .mu (A := A) (B := B) k w n b => return g ``Tm.mu #[oE A, oE B, toExpr k, toExpr w, toExpr n, ← tmE b]
+  | _, _, .hylo (A := A) (B := B) k w b => return g ``Tm.hylo #[oE A, oE B, toExpr k, toExpr w, ← tmE b]
 where
   /-- The first of `relE`'s, `valsE`'s pair (the table, beside its flag), `ty` its type. -/
   fst (ty e : Lean.Expr) : Lean.Expr := mkApp3 (mkConst ``Prod.fst [0, 0]) ty (mkConst ``Bool) e
 
 end Expand
 
-/-! ### The share table: each closed part of a program computed once -/
+/-! ### The program's table: each closed part of a program computed once, as a slot entry -/
 
-/-- The closed parts numbered so far, and the slot of each by its key (`Tm.numberKey`). -/
-abbrev Shares := Array Res × (Std.HashMap Lean.Expr Nat × Expand.Lits)
+/-- The table numbered so far (newest first, slots and definitions) with its demand bits (`Defs.dem`, extended by each
+    entry, not read again at each node), the slot of each closed part and its objects by its key (`tmE`),
+    and the column texts written. -/
+abbrev Shares := Defs × List (Held fun _ _ => DemFn) × Std.HashMap Lean.Expr (Nat × Obj × Obj) × Expand.Lits
 
-/-- `t` with each numbered part read as its slot: equal keys are equal terms, slot by slot. -/
-def Tm.numberKey {A B : Obj} (t : Tm A B) : Tm A B := match t with
-  | .call ks c cv os b => .call ks c cv os (if c.slot?.isSome then .zero else b.numberKey)
-  | t => Id.run (t.mapMSz fun c _ => pure c.numberKey)
-termination_by t.size
-decreasing_by all_goals first | assumption | (simp only [Tm.size]; omega)
+/-- The table with one more entry. -/
+def Shares.push (e : Entry) : Shares → Shares := fun (D, d, s) => (e :: D, Held.push Entry.demFn e d, s)
 
-/-- `t` as a slot where it is closed: a slot of an equal part numbered before (its key, `Tm.numberKey`), read as that
-    slot's own term, so a `share k R` always holds slot `k`'s term; else a new slot. -/
-def Tm.numberSlot {A B : Obj} (t : Tm A B) : StateM Shares (Tm A B) := fun (ts, m, l) =>
-  if !Tm.closed t then (t, ts, m, l) else
-  let new (m : Std.HashMap Lean.Expr Nat) (l : Expand.Lits) : Tm A B × Shares := (.slot ts.size t, ts.push ⟨A, B, t⟩, m, l)
+/-- `t` as a slot where it is closed: the slot of an equal part numbered before (its key, `tmE`), else a new slot
+    entry `(slotName k, [], [], A, B, t)`, `k` the table's length, so no two slots share a name. -/
+def Tm.numberSlot {A B : Obj} (t : Tm A B) : StateM Shares (Tm A B) := fun (D, d, m, l) =>
+  if !Tm.closed (Held.dem d) t then (t, D, d, m, l) else
+  let new (m : Std.HashMap Lean.Expr (Nat × Obj × Obj)) (l : Expand.Lits) : Tm A B × Shares :=
+    (.slot D.length, Shares.push ⟨slotName D.length, [], [], A, B, t⟩ (D, d, m, l))
   -- a part `tmE` cannot rebuild (a symbol, general or ALP payload) has no key: a slot of its own, never shared
-  match (Expand.tmE #[] t.numberKey).run l with
+  match (Expand.tmE t).run l with
   | .error _ => new m l
   | .ok (e, l) => match m[e]? with
-    | none => new (m.insert e ts.size) l
-    | some k => match ts[k]? with
-      | some ⟨A', B', R⟩ => if h : A' = A ∧ B' = B then (.slot k (h.1 ▸ h.2 ▸ R), ts, m, l) else new m l
-      | none => new m l
+    | some (k, X, Y) => if X == A && Y == B then (.slot k, D, d, m, l) else new m l
+    | none => new (m.insert e (D.length, A, B)) l
 
-/-- `numberSlot` but at the head of a spine (`hd`), where a node stays as it is: the head and the earlier arguments
-    are each a function of the arguments still to come (`Tm.argGen`), no closed part however closed it reads, and
-    a slot would run it on none of them. -/
+/-- `numberSlot` but where `hd` keeps the node as it is: at the head of a spine the head and the earlier arguments
+    are each a function of the arguments still to come (`Tm.argGen`), no closed part however closed it reads, and a
+    slot would run it on none of them; and an entry's own body, which the entry already computes once. -/
 abbrev Tm.numberWrap (hd : Bool) {A B : Obj} (t : Tm A B) : StateM Shares (Tm A B) :=
   if hd then pure t else t.numberSlot
 
-/-- `t` with each closed part `R` (`Tm.closed`) wrapped as `.share k R`, `k` its slot: a new one appended to the
-    table, or the slot of an equal part numbered before (`Tm.numberSlot`). A call's body is entered, which
-    `Tm.mapM` does not, so its closed parts are computed once per program (`Code.shares`), not at each call site
-    and fixed-point round. A part's own parts get the lower slots. -/
+/-- `t` with each closed part (`Tm.closed`) read as a slot of the table: a new entry, or the slot of an equal part
+    numbered before (`Tm.numberSlot`). A call is a leaf: its entry is numbered once, in the table (`Code.program`).
+    A part's own parts get the older slots. -/
 def Tm.number {A B : Obj} (t : Tm A B) (hd : Bool := false) : StateM Shares (Tm A B) := match t with
   | .arg f x => (do return .arg (← f.number true) (← x.number)) >>= Tm.numberWrap hd
-  | .call ks c cv os b => if c.slot?.isSome then b.number hd else
-    (do return .call ks c cv os (← b.number)) >>= Tm.numberWrap hd
-  | t => do (← t.mapMSz fun c _ => c.number).numberSlot
+  | .call .. => pure t
+  | t => t.mapMSz (fun c _ => c.number) >>= Tm.numberWrap hd
 termination_by t.size
 decreasing_by all_goals first | assumption | (simp only [Tm.size]; omega)
 
-/-- The share table of the closed parts `ts`: slot `k` the code of `ts[k]` under the slots before it (which hold its
-    own parts, `Tm.number`), each computed here, once. -/
-def Code.shares (ts : Array Res) : Code :=
-  { Code.empty with sh := ts.foldl (fun σ ⟨A, B, R⟩ => σ ++ [⟨A, B, R.code { Code.empty with sh := σ }⟩]) [] }
+/-- The table `D` and the terms `ds` of one program numbered together (`Tm.number`): each entry's body once, oldest
+    first, its new slots just older than it, then the terms. The table (`Code.ofDefs`) computes each slot and entry
+    once per program: `emit` builds it once per program, as the constant `n.shares`. -/
+def Code.program (D : Defs) (ds : List Res) : Defs × List Res :=
+  let go : StateM Shares (List Res) := do
+    for e in D.reverse do
+      let t ← e.t.number true
+      modify (Shares.push ⟨e.c, e.os, e.ks, e.A, e.B, t⟩)
+    ds.mapM fun (r : Res) => do pure (⟨r.1, r.2.1, ← r.2.2.number⟩ : Res)
+  let (r, D', _) := go.run ([], [], {}, {})
+  (D', r)
 
-/-- The terms `ds` of one program numbered together (`Tm.number`), with their closed parts, whose table
-    (`Code.shares`) computes each, a call body's included, once per program: `emit` builds it once per program, as
-    the constant `n.shares`. -/
-def Code.program (ds : List Res) : List Res × Array Res :=
-  let r := (ds.mapM (m := StateM Shares) fun (r : Res) => do pure (⟨r.1, r.2.1, ← r.2.2.number⟩ : Res)).run (#[], {}, {})
-  (r.1, r.2.1)
-
-/-- Two call sites of one body `b`, which reads its parameter `0` beside the closed part `(𝟘)°`; each call given a
-    free variable, so neither call is closed. -/
-private def twoCalls (b : Tm .long .long) : Tm .long .long :=
-  .join (.arg (.call [0] `f none [] b) (.var (A := .long) (B := .long) 5)) (.arg (.call [0] `g none [] b) (.var (A := .long) (B := .long) 6))
-
--- the body's closed part is numbered inside both calls, to one slot (`𝟘` its own part, slot 0): two slots in all,
--- each computed once (`Code.shares`), where `Tm.mapM`'s walk numbers none and one slot per site would be four
+-- a closed part read twice, in the bodies of two entries, is one slot: three entries in all
 #guard
-  let b : Tm .long .long := .meet (.var 0) (.conv .zero)
-  let (t, ts, _) := ((twoCalls b).number).run (#[], {}, {})
-  let b' : Tm .long .long := .meet (.var 0) (.slot 1 (.conv (.slot 0 .zero)))
-  ts.size == 2 && (((Expand.tmE #[] t).run' {}).toOption.map toString == ((Expand.tmE #[] (twoCalls b')).run' {}).toOption.map toString)
+  let b (j : Nat) : Tm .long .long := .meet (.var j) (.conv .zero)
+  let D : Defs := [⟨`g, [], [1], .long, .long, b 1⟩, ⟨`f, [], [0], .long, .long, b 0⟩]
+  let (D', _) := Code.program D []
+  D'.length == 4 && Defs.wf D'
+
+/-- Why `D` is not `Defs.wf`: the first entry whose key an entry after it has, or whose body calls a key none has. -/
+def Defs.wfErr : Defs → Option String
+  | [] => none
+  | e :: ds => if Defs.has ds e.c e.os e.A e.B then some s!"`{e.c}` has two entries at one key"
+    else if !e.t.callAll (Defs.has ds) then some s!"the body of `{e.c}` calls a key no entry before it has"
+    else Defs.wfErr ds
 
 /-! ### What `rel_program n` emits: its share table once, each term as `Tm.gen` under it -/
 
@@ -1162,19 +1250,19 @@ partial def spineHead (ctors : List Name) {A B : Obj} : Tm A B → String
 mutual
 /-- The nodes of `t` where `Tm.gen` returns its error table (`Tm.hasCode` false there, true at their parts): the
     constructor, and for a row or a spine its row's symbol. -/
-partial def noCode (ctors : List Name) {A B : Obj} (t : Tm A B) : List String :=
-  if t.hasCode then [] else match t with
+partial def noCode (ctors : List Name) (hc : Calls fun _ _ => Bool) {A B : Obj} (t : Tm A B) : List String :=
+  if t.hasCode hc then [] else match t with
   | .prim r => [s!"prim {r.sym}"]
-  | .arg .. => match argNoCode ctors t with
+  | .arg .. => match argNoCode ctors hc t with
     | [] => [spineHead ctors t]
     | l => l
-  | _ => match t.parts.flatMap fun ⟨_, _, u⟩ => noCode ctors u with
+  | _ => match t.parts.flatMap fun ⟨_, _, u⟩ => noCode ctors hc u with
     | [] => [ctorName ctors t]
     | l => l
 
 /-- The nodes with no code in the arguments of the spine `t`. -/
-partial def argNoCode (ctors : List Name) {A B : Obj} : Tm A B → List String
-  | .arg f x => argNoCode ctors f ++ noCode ctors x
+partial def argNoCode (ctors : List Name) (hc : Calls fun _ _ => Bool) {A B : Obj} : Tm A B → List String
+  | .arg f x => argNoCode ctors hc f ++ noCode ctors hc x
   | _ => []
 end
 
@@ -1330,7 +1418,7 @@ def ioE (io : List Io) (reach : List String) (sh : Lean.Expr) (body : Lean.Name 
     hold or a term threw (`failures`, evaluated here); `n.inputs`, `n.outputs` (each
     statement's name, `csv`, path, an import's inputs first) and `n.io` (`ioE`). -/
 def emit (n : Name) (r : Read) : MetaM Unit := do
-  let (ds, ps, cs, _, objs, os, io, _) := r
+  let (ds, ps, cs, _, objs, os, io, _, _, _, D) := r
   addConst (n ++ `objs) (mkConst ``Objs) (← objsE objs)
   let objsC := mkConst (n ++ `objs)
   -- the registry holds each body as elaborated, not numbered: a call copies it (`callTm`)
@@ -1351,86 +1439,99 @@ def emit (n : Name) (r : Read) : MetaM Unit := do
     !rts.any (·.2.const == o.const)).map fun o => (toString o.const, o)
   let terms : List Res := ds.map (·.2) ++ ps.map (·.2.1) ++
     cs.map (fun (_, _, _, _, _, _, ⟨A, B, R, _⟩) => ⟨A, B, R⟩) ++ cs.map fun (_, _, _, _, _, _, ⟨A, B, _, S⟩) => ⟨A, B, S⟩
-  -- every node of every term the program runs has code (`Tm.hasCode`)
+  -- every node of every term the program runs, and of every entry its calls name, has code (`Tm.hasCode`)
   let ctors := (← getConstInfoInduct ``Tm).ctors
-  let off := (terms.flatMap fun ⟨_, _, t⟩ => noCode ctors t).eraseDups
+  let hc := Defs.hasCode D
+  let off := (terms.flatMap fun ⟨_, _, t⟩ => noCode ctors hc t).eraseDups ++
+    D.flatMap fun e => (noCode ctors hc e.t).map (s!"{e.c}: " ++ ·)
   unless off.isEmpty do
     throwError "rel_program {n}: these nodes have no kernel body (GenK), so the program cannot run: {off}"
   for (x, o) in rts do
-    let off := (noCode ctors o.res.2.2).eraseDups
+    let off := (noCode ctors hc o.res.2.2).eraseDups
     unless off.isEmpty do
       throwError "rel_program: `{x}` is run on tables (`io`, `.run`) and these nodes of its body have no kernel \
         body (GenK): {off}"
-  let (nt, parts) := Code.program (terms ++ rts.map (·.2.res))
-  -- the premise of `Code.program_sound`, kernel-checked as `n.proof.shares` (`Tm.shareOK_iff`); `GenSound` imports this
-  -- module, so this check only names the import the program module is missing
-  unless (← getEnv).contains `Rel.Lang.Tm.shareOK_iff do
-    throwError "rel_program {n}: the certificate `{n}.proof.shares` needs `Rel.Lang.Tm.shareOK_iff`: \
+  -- each key once, each call among the keys before it (`Defs.wf`), so a call reads the one entry of its key
+  if let some m := Defs.wfErr D then throwError "rel_program {n}: the call table: {m}"
+  let (nD, nt) := Code.program D (terms ++ rts.map (·.2.res))
+  if let some m := Defs.wfErr nD then throwError "rel_program {n}: internal: the numbered table: {m}"
+  let entryE (e : Entry) (b : Lean.Expr) : Lean.Expr :=
+    mkAppN (mkConst ``Entry.mk) #[toExpr e.c, toExpr e.os, toExpr e.ks, oE e.A, oE e.B, b]
+  let wfE (d : Name) : Lean.Expr :=
+    mkApp3 (mkConst ``Eq [1]) (mkConst ``Bool) (mkApp (mkConst ``Defs.wf) (mkConst d)) (mkConst ``Bool.true)
+  let rfl' := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
+  -- `lits` carried over every term written below, so each column's text is built once
+  let mut lits : Lits := {}
+  -- the numbered table, each entry's body the constant `n.c.t<i>` (oldest first), read by its key: built once
+  let mut cE : Array Lean.Expr := #[]
+  for e in nD.reverse do
+    let c := n ++ `c ++ Name.mkSimple s!"t{cE.size}"
+    let (b, l) ← (litM (tmE e.t)).run lits
+    lits := l
+    addConst c (g ``Tm #[oE e.A, oE e.B]) b
+    cE := cE.push (entryE e (mkConst c))
+  addConst (n ++ `defs) (mkConst ``Defs) (← mkListLit (mkConst ``Entry) cE.reverse.toList)
+  addDecl (.thmDecl { name := n ++ `wf, levelParams := [], type := wfE (n ++ `defs), value := rfl' })
+  addConst (n ++ `shares) (mkConst ``Code) (g ``Code.ofDefs #[mkConst (n ++ `defs), mkConst (n ++ `wf)])
+  let shC := mkConst (n ++ `shares)
+  let (es, l) ← (nt.mapM (m := StateT Lits MetaM) fun ⟨A, B, t⟩ => return (A, B, ← litM (tmE t))).run lits
+  lits := l
+  -- the certificate: every numbered term and every entry's body meets `Tm.GenHyp` (`n.proof.shares`, by `Tm.monoOK_iff`
+  -- of `n.proof.all`), so `Code.ofDefs_reps` gives each term's code its meaning (`n.proof.sound`). `GenSound` imports
+  -- this module, so this check only names the import the program module is missing
+  unless (← getEnv).contains `Rel.Lang.Code.ofDefs_reps do
+    throwError "rel_program {n}: the certificate `{n}.proof.sound` needs `Rel.Lang.Code.ofDefs_reps`: \
       add `import Rel.Lang.GenSound` to this module"
   let pn := n ++ `proof
-  let inpN := pn ++ `input
-  -- `lits` carried over every term written below, so each column's text is built once
-  let (inps, lits) ← ((terms ++ rts.map (·.2.res)).mapM (m := StateT Lits MetaM) fun ⟨A, B, t⟩ =>
-    return sigE ``Tm A B (← litM (tmE #[] t))).run {}
-  let mut lits := lits
-  let inp ← mkListLit (mkConst ``Res) inps
-  addConst inpN (listT (mkConst ``Res)) inp
+  addConst (pn ++ `terms) (listT (mkConst ``Res)) (← mkListLit (mkConst ``Res) (es.map fun (A, B, e) => sigE ``Tm A B e))
   -- idents built, not quoted: a quoted name resolves here, where `GenSound` is not imported
-  let sOK : Lean.Term := mkIdent `_root_.Rel.Lang.Tm.shareOK
-  let iff : Lean.Term := mkIdent `_root_.Rel.Lang.Tm.shareOK_iff
+  let ok : Lean.Term := mkIdent `_root_.Rel.Lang.Tm.monoOK
+  let iff : Lean.Term := mkIdent `_root_.Rel.Lang.Tm.monoOK_iff
   let gh : Lean.Term := mkIdent `_root_.Rel.Lang.Tm.GenHyp
-  let il : Lean.Term := mkIdent (`_root_ ++ inpN)
+  let il : Lean.Term := mkIdent (`_root_ ++ pn ++ `terms)
+  let dl : Lean.Term := mkIdent (`_root_ ++ n ++ `defs)
   let el (s : Lean.Term) : MetaM Lean.Expr := (do
     let e ← Lean.Elab.Term.withoutErrToSorry (Lean.Elab.Term.elabTerm s none)
     Lean.Elab.Term.synthesizeSyntheticMVarsNoPostponing
     instantiateMVars e).run'
   let oks ← withCurrHeartbeats do
-    unsafe evalExpr (List Bool) (listT (mkConst ``Bool)) (← el (← `(List.map (fun d : Res => $sOK d.2.2) $il)))
+    unsafe evalExpr (List Bool) (listT (mkConst ``Bool))
+      (← el (← `(List.map (fun d : Res => $ok d.2.2) $il ++ List.map (fun e : Entry => $ok e.t) $dl)))
   if let some i := oks.findIdx? (· == false) then
-    throwError "rel_program {n}: term {i}: a shared part has a free variable or a fixed point body is not positive"
-  let allTy ← el (← `(List.all $il (fun d : Res => $sOK d.2.2) = true))
-  let rfl' := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
-  addDecl (.thmDecl { name := pn ++ `all, levelParams := [], type := allTy, value := rfl' })
-  let goal ← el (← `(∀ d ∈ $il, $gh (fun _ R => R.fv = []) d.2.2))
-  let val ← el (← `(fun d hd => ($iff d.2.2).1
-    ((List.all_eq_true.1 $(mkIdent (`_root_ ++ pn ++ `all))) d hd)))
+    let wh := if i < nt.length then s!"term {i}" else s!"the entry {(nD[i - nt.length]?).map (·.c)}"
+    throwError "rel_program {n}: {wh}: a fixed point's body is not positive in its variable"
+  let allT ← el (← `(List.all $il (fun d : Res => $ok d.2.2) = true))
+  let allD ← el (← `(List.all $dl (fun e : Entry => $ok e.t) = true))
+  let allV := mkApp4 (mkConst ``And.intro) allT allD rfl' rfl'
+  addDecl (.thmDecl { name := pn ++ `all, levelParams := [], type := mkApp2 (mkConst ``And) allT allD, value := allV })
+  let goal ← el (← `((∀ d ∈ $il, $gh d.2.2) ∧ ∀ e ∈ $dl, $gh e.t))
+  let all : Lean.Term := mkIdent (`_root_ ++ pn ++ `all)
+  let val ← el (← `(And.intro (fun d hd => ($iff d.2.2).1 (List.all_eq_true.1 ($all).1 d hd))
+    (fun e he => ($iff e.t).1 (List.all_eq_true.1 ($all).2 e he))))
   addDecl (.thmDecl { name := pn ++ `shares, levelParams := [], type := goal, value := val })
-  -- `Code.program_sound_all`: the codes on the empty context and on `Code.args`-bound inputs (`ioGo`);
   -- its type is the statement, so nothing is restated here
-  let sound ← el (← `($(mkIdent `_root_.Rel.Lang.Code.program_sound_all) $il $(mkIdent (`_root_ ++ pn ++ `shares))))
+  let sound ← el (← `($(mkIdent `_root_.Rel.Lang.Code.ofDefs_reps) $dl $(mkIdent (`_root_ ++ n ++ `wf)) $il
+    $(mkIdent (`_root_ ++ pn ++ `shares))))
   addDecl (.thmDecl { name := pn ++ `sound, levelParams := [], type := ← inferType sound, value := sound })
-  -- slot `k`'s term as the constant `n.c.t<k>`, its own parts (lower slots) by theirs: each part's term built once
-  let mut sh : Array Lean.Expr := #[]
-  for ⟨A, B, t⟩ in parts do
-    let c := n ++ `c ++ Name.mkSimple s!"t{sh.size}"
-    let (e, l) ← (litM (tmE sh t)).run lits
-    lits := l
-    addConst c (g ``Tm #[oE A, oE B]) e
-    sh := sh.push (mkConst c)
-  addConst (n ++ `shares) (mkConst ``Code) (g ``Code.shares
-    #[← mkArrayLit (mkConst ``Res) ((parts.toList.zip sh.toList).map fun (⟨A, B, _⟩, c) => sigE ``Tm A B c)])
-  let shC := mkConst (n ++ `shares)
-  let (es, l) ← (nt.mapM (m := StateT Lits MetaM) fun ⟨A, B, t⟩ => return (A, B, ← litM (tmE sh t))).run lits
-  lits := l
   -- each `Once`'s definition as built once, at its placeholders (`Once.ph`): the constant `c.body`,
-  -- the term the row's binding theorem is about (Q3 = H); not numbered, so a call's body is written whole
+  -- the term the row's binding theorem is about (Q3 = H)
   for o in os do
-    let (e, l) ← (litM (tmE #[] o.res.2.2)).run lits
+    let (e, l) ← (litM (tmE o.res.2.2)).run lits
     lits := l
     addConst (o.const ++ `body) (g ``Tm #[oE o.res.1, oE o.res.2.1]) e
-  -- `tmE` checked, not proved: a `Lean.Expr` has no meaning inside Lean's logic. Every term written (each slot's
+  -- `tmE` checked, not proved: a `Lean.Expr` has no meaning inside Lean's logic. Every term written (each entry's
   -- constant, each numbered term, each body), evaluated, is the term `Code.program` gave (the `Once`'s body), node by
-  -- node (`Tm.diffAt`); a `share` compares its slot only (`Tm.numberKey`), since that slot's constant is checked itself
-  let written := (parts.toList.zip sh.toList).map (fun (⟨A, B, _⟩, c) => sigE ``Tm A B c) ++
+  -- node (`Tm.diffAt`)
+  let written := (nD.reverse.zip (List.range nD.length)).map (fun (e, i) =>
+      sigE ``Tm e.A e.B (mkConst (n ++ `c ++ Name.mkSimple s!"t{i}"))) ++
     es.map (fun (A, B, e) => sigE ``Tm A B e) ++ os.map fun o => sigE ``Tm o.res.1 o.res.2.1 (mkConst (o.const ++ `body))
   let vs ← withCurrHeartbeats do
     unsafe evalExpr (List Res) (listT (mkConst ``Res)) (← mkListLit (mkConst ``Res) written)
-  let want := parts.toList ++ nt ++ os.map (·.res)
+  let want := nD.reverse.map (fun e => (⟨e.A, e.B, e.t⟩ : Res)) ++ nt ++ os.map (·.res)
   unless vs.length == want.length do
     throwError "rel_program {n}: internal: {written.length} terms written by `Expand.tmE` evaluate to {vs.length}"
-  let slot (r : Res) : Res := ⟨r.1, r.2.1, r.2.2.numberKey⟩
   for (w, v) in want.zip vs do
-    match Tm.diffAt id (fun i => toString (ctors.getD i .anonymous)) [] (slot w) (slot v) with
+    match Tm.diffAt id (fun i => toString (ctors.getD i .anonymous)) [] w v with
     | .ok none => pure ()
     | .error e => throwError "rel_program {n}: comparing a term written by `Expand.tmE` with `Code.program`'s: {e}"
     | .ok (some d) => throwError "rel_program {n}: internal: a term written by `Expand.tmE`, evaluated, is not the term \
@@ -1453,7 +1554,7 @@ def emit (n : Name) (r : Read) : MetaM Unit := do
         ← none' ``Rel.Known.pairs._default]])
   let mut entries : List Lean.Expr := []
   for ((x, ⟨A, B, t⟩), (_, _, v)) in ds.zip dC do
-    unless !t.dem Dem.empty [] do throwError "rel_program expansion: internal: `{x}` needs keys"
+    unless !t.dem (Dem.empty (Defs.dem nD)) [] do throwError "rel_program expansion: internal: `{x}` needs keys"
     let k := Parse.constOf n x
     addConst k (mkApp2 (mkConst ``Except [0, 0]) (mkConst ``String) (mkApp2 (mkConst ``Tab) (oE A) (oE B))) (← app A B v)
     entries := entries ++ [g ``Gen.entry #[toExpr x, oE A, oE B, mkConst k]]

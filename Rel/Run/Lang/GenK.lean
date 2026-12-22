@@ -66,9 +66,8 @@ def compR {A B C : Obj} (r : Tab A B) (s : Tab B C) : Rel A C := match Tab.compS
     (`Tab.compTabMat`), so it is never read back as rows; else as `compR`. -/
 def compV {A B C : Obj} (r : Tab A B) : Rel B C → Rel A C
   | .bits g w o x ra y rc => match Tab.compTabMat r g w o x ra with
-    | .ok (ka, o', ⟨_, key⟩, ra') =>
-      if ka.toNat * w.toNat ≤ Tab.bitsMax then .bits ka w o' key ra' y rc
-      else match Tab.ofBits g w o x ra y rc with | .ok s => compR r s | .error e => .tab (.error e)
+    | .ok (some (ka, o', ⟨_, key⟩, ra')) => .bits ka w o' key ra' y rc
+    | .ok none => match Tab.ofBits g w o x ra y rc with | .ok s => compR r s | .error e => .tab (.error e)
     | .error e => .tab (.error e)
   | S => match S.runE {} with | .ok s => compR r s | .error e => .tab (.error e)
 
@@ -133,9 +132,14 @@ def cut {A B : Obj} (K : Known A B) (r : Tab A B) : Except String (Tab A B) := d
   match K.ran with | some c => do l.comp (← Tab.idU c.2) | none => pure l
 
 /-- `R ∩ S` of two values that are no `lazy`: a table met with a bit matrix keeps its rows whose bit is set
-    (`Tab.keepBits`), so the matrix is never read back as rows; else `Tab.inter` of the two tables. -/
+    (`Tab.keepBits`), so the matrix is never read back as rows; of two matrices only the one with fewer set bits is
+    read back (`colTotal`), kept by the other's bits, as `R ∩ S` has no more rows than it; else `Tab.inter`. -/
 def meetV {A B : Obj} : Rel A B → Rel A B → Rel A B
   | .bits g w o x ra y rc, .tab t | .tab t, .bits g w o x ra y rc => .tab (t >>= (Tab.keepBits · g w o x ra y rc))
+  | R@(.bits g w o x ra y rc), S@(.bits g' w' o' x' ra' y' rc') => .tab do
+    if (← colTotal .add (g * w) o) ≤ (← colTotal .add (g' * w') o') then
+      R.runE {} >>= (Tab.keepBits · g' w' o' x' ra' y' rc')
+    else S.runE {} >>= (Tab.keepBits · g w o x ra y rc)
   | R, S => .tab do Tab.inter (← R.runE {}) (← S.runE {})
 
 /-- `r` cut to `K`'s sides (`cut`), and the context it makes: `t`'s sides and `t` itself as the pairs, since

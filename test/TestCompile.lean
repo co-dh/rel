@@ -10,7 +10,7 @@ public import Rel.Lang.GenSoundTest public meta import Rel.Lang.AllPrograms publ
 
     Each closed definition of every registered program, re-read as a `Tm`
       (`Expand.reread`) where `Tm.gen` has code at every node (`Tm.hasCode`), run as
-      `(Tm.code η t).runE {}`, `η` the table of the program's closed parts (`Code.program`, `Code.shares`), and required to have
+      `(Tm.code η t).runE {}`, `η` the table of the program's closed parts (`Code.program`, `Code.ofDefs`), and required to have
       the result of the constant `rel_program` generated
       (`n.expanded`). So on these definitions the generated code equals `Tm.gen`'s, and where the term has no
       `Tm.gap` node `Tm.gen_sound` relates `Tm.gen` to `Tm.den` under its hypotheses (the bit-matrix laws,
@@ -52,14 +52,6 @@ partial def reuse (prev : List (Nat × Res)) {A B : Obj} (t : Tm A B) : Except S
   | some k => pure (.var k)
   | none => t.mapM fun c => reuse prev c
 
-/-- `t` with each numbered part read as slot `f k` of another numbering, `k` its own (`Tm.numberKey` at `f = id`):
-    a call's body is entered, as `Tm.number` numbers it. -/
-partial def renumber (f : Nat → Nat) {A B : Obj} (t : Tm A B) : Tm A B := match t with
-  | .call ks c cv os b => match c.slot? with
-    | some k => .slot (f k) .zero
-    | none => .call ks c cv os (renumber f b)
-  | t => Id.run (t.mapMSz fun c _ => pure (renumber f c))
-
 /-- What one program may cost this gate, in ms: its constant evaluated, its re-read and every run of its code. The gate
     checks correctness, so a program's instance is small; an instance that measures size or throughput lives in
     `Bench/` (`make bench`), which no gate imports. -/
@@ -85,14 +77,13 @@ run_cmd do
     let p0 ← IO.monoMsNow
     -- one evaluation of both, so `n.shares`, which every definition of `n.expanded` reads, is computed once
     let gT := listT (pairT (mkConst ``String) (mkConst ``Gen.Gv))
-    let (η1, gs) ← liftTermElabM (unsafe Meta.evalExpr (Code × List (String × Gen.Gv)) (pairT (mkConst ``Code) gT)
+    let (_, gs) ← liftTermElabM (unsafe Meta.evalExpr (Code × List (String × Gen.Gv)) (pairT (mkConst ``Code) gT)
       (mkApp4 (mkConst ``Prod.mk [0, 0]) (mkConst ``Code) gT (mkConst (n ++ `shares)) (mkConst (n ++ `expanded))))
     let r ← match ← liftTermElabM (Expand.reread n (check := false)) with
       | .ok r => pure r
       | .error e => throwError "TestCompile: re-reading {n}: {e}"
     -- a program run on the plan is compared as it ran: its read's terms planned (`Reify.planRun`, `plannedExt`)
-    let (ds, _, _, _, _, fs, _) ← if (Compile.plannedExt.getState (← getEnv)).contains n then liftTermElabM (Compile.Reify.planRun n r)
-      else pure r
+    let (ds, _, _, _, _, fs, _, _, _, _, D) ← liftTermElabM (Compile.Reify.planAsRan n r)
     for (x, _) in ds do
       unless gs.any (·.1 == x) do throwError "TestCompile: `{n}.{x}` is re-read but not in `{n ++ `expanded}`"
     once := once ++ fs.map (toString ·.const)
@@ -105,38 +96,13 @@ run_cmd do
     -- the definitions run so far whose `Tm.gen` table is ok, each a variable numbered past every binder of `ds`
     let base := ds.foldl (fun m (_, ⟨_, _, t⟩) => max m (fresh t)) 0
     let mut prev : List (Nat × Res) := []
-    -- the program numbered as one (`Code.program`): each closed part, a call body's included, computed once
+    -- the program numbered as one (`Code.program`): its table and each closed part, a call body's included, computed
+    -- once (`Code.ofDefs`), as `emit` builds `n.shares`; numbered apart from the generated side, which also numbers
+    -- prints, checks and outputs
     let t0 ← IO.monoMsNow
-    let (dn, ts) := Code.program (ds.map (·.2))
-    -- `Code.shares ts`, reading the generated side's table (`n.shares`, computed evaluating `n.expanded`) instead of
-    -- running every kernel twice: a re-read part `ts[k]`, its own parts read as the generated slots they matched
-    -- (`renumber`; one with none as `gt.size`, which no slot term reads), equal (`Tm.diffAt`) to a generated slot
-    -- term has that slot's code, the same pure function of an equal term; any other part is computed here, as
-    -- `Code.shares` does. `emit` numbers prints, checks and outputs with the definitions, so the two numberings
-    -- differ
-    let some (.defnInfo sc) := (← getEnv).find? (n ++ `shares)
-      | throwError "TestCompile: no definition `{n ++ `shares}`"
-    unless sc.value.isAppOfArity ``Code.shares 1 do
-      throwError "TestCompile: `{n ++ `shares}` is not `Code.shares` of the slot terms: {sc.value}"
-    let gt ← liftTermElabM
-      (unsafe Meta.evalExpr (Array Res) (mkApp (mkConst ``Array [0]) (mkConst ``Res)) sc.value.appArg!)
-    let mut sh : Codes := []
-    let mut slots : Array (Option Nat) := #[]
-    for h : k in [0:ts.size] do
-      let ⟨A, B, u⟩ := ts[k]
-      let key := renumber (fun i => (slots[i]?.join).getD gt.size) u
-      let found : Except String (Option Nat) := gt.findIdxM? fun ⟨C, D, v⟩ => do
-        if C == A && D == B then pure (← Tm.diffAt id (fun _ => "") [] ⟨A, B, key⟩ ⟨C, D, v.numberKey⟩).isNone
-        else pure false
-      let found ← match found with
-        | .ok j => pure j
-        | .error e => throwError "TestCompile: comparing a part of `{n}` with its generated slots: {e}"
-      match found with
-      | some j =>
-        let some x := η1.sh[j]? | throwError "TestCompile: `{n ++ `shares}` has {η1.sh.length} slots, not {gt.size}"
-        slots := slots.push (some j); sh := sh ++ [x]
-      | none => slots := slots.push none; sh := sh ++ [⟨A, B, u.code { Code.empty with sh }⟩]
-    let η0 : Code := { Code.empty with sh }
+    let (nD, dn) := Code.program D (ds.map (·.2))
+    let η0 ← if hw : Defs.wf nD = true then pure (Code.ofDefs nD hw) else
+      throwError "TestCompile: the numbered table of `{n}` is not `Defs.wf`: {Defs.wfErr nD}"
     times := times.push s!"{n}.(share table)\t{(← IO.monoMsNow) - t0}"
     let dn := (ds.map (·.1)).zip dn
     let mut η : Code := η0
@@ -155,7 +121,7 @@ run_cmd do
         if run.contains nm then throwError "TestCompile: `{nm}` is visited twice"
         run := run.insert nm s
         if s != "ok" then open' := open' ++ [nm]
-        if !t.hasCode then none' := none' ++ [(nm, (noCode ctors t).eraseDups)] else
+        if !t.hasCode (Defs.hasCode nD) then none' := none' ++ [(nm, (noCode ctors (Defs.hasCode nD) t).eraseDups)] else
           let t0 ← IO.monoMsNow
           let t' ← match reuse prev t with
             | .ok t' => pure t'

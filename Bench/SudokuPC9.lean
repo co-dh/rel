@@ -1,5 +1,7 @@
 module public import Rel.Programs.CSP.Compile public meta import Rel.Programs.CSP.Compile public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! # Sudoku path consistency (AIMA §6.2.3), 9×9
 
 `SudokuPC`'s program on the 9×9 board of `SudokuAC`, the puzzle
@@ -41,8 +43,10 @@ def nonpeer : Cell ⟶ Cell := row ≫ ne Unit.U ≫ row° ⊓ col ≫ ne Unit.U
 def K₀ : Cell × D ⟶ Cell × D := cor s₀ ≫ (𝟙 ⊔ (peer × ne D.U) ⊔ (nonpeer × (D.U ≫ ⊤ ≫ D.U))) ≫ cor s₀
 /-- `(u,m) ↦ w`: `u X w` and `w` lies in cell `m`. -/
 def sup (X : Cell × D ⟶ Cell × D) : (Cell × D) × Cell ⟶ Cell × D := π₁ ≫ X ⊓ π₂ ≫ π₁°
-/-- `u ↦ v`: for every `m` some `w` in `m` with `u X w X v`. -/
-def pc (X : Cell × D ⟶ Cell × D) : Cell × D ⟶ Cell × D := π₁ \ (sup X ≫ X)
+/-- `u ↦ v`: for every cell `m` some `w` in `m` with `u X w X v`, within `Cell.U × D.U` on both sides (rule G: the
+    division's universes written at the definition, as `𝟙` at `Cell` is every number and only eighty-one are cells). -/
+def pc (X : Cell × D ⟶ Cell × D) : Cell × D ⟶ Cell × D :=
+  (Cell.U × D.U) ≫ ((((Cell.U × D.U) × Cell.U) ≫ π₁) \ (sup X ≫ X)) ≫ (Cell.U × D.U)
 /-- The largest `X ⊑ K₀` with every pair witnessed at every cell. -/
 def K : Cell × D ⟶ Cell × D := Core.Rel.nu fun X => K₀ ⊓ pc X
 /-- The digits left: the diagonal of `K`. -/

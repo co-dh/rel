@@ -111,7 +111,7 @@ theorem ldivTabMat_sides_wf {R : Tab A B} {UB : Tab B B} {UC : Tab C C} {n m g w
 
 /-- **`compTabMat`'s key side keeps `Vals.WF`**: rows of `R.key` gathered. -/
 theorem compTabMat_key_wf {R : Tab A B} {n g w ka M : USize} {o o' ra ra' : Enc} {x : Vals B n} {key : Vals A M}
-    (h : compTabMat R g w o x ra = .ok (ka, o', ⟨M, key⟩, ra')) (hR : R.WF) : Vals.WF key := by
+    (h : compTabMat R g w o x ra = .ok (some (ka, o', ⟨M, key⟩, ra'))) (hR : R.WF) : Vals.WF key := by
   simp only [Tab.compTabMat, bind, Except.bind, pure, Except.pure] at h
   okSplit
   cases h; exact Vals.gather_wf ‹_› hR.1

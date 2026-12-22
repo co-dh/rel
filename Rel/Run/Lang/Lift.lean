@@ -10,6 +10,9 @@ public import Rel.Run.Lang.Tm
 
 namespace Rel.Lang
 
+-- the call table's demand bits (`Defs.dem`): a leaf family runs closed or on demand as the term does (`Tm.constRun`)
+variable (cd : CallDem)
+
 /-- A row of `prims` of `r`'s symbol commutes with keying (`keyLift`, `Prim.keyLifts_ok`) and reads the objects of
     `r` given arguments at `ps` as `r` does, at `A ⟶ B` and keyed at `I×A ⟶ I×B` (`Prim.den` reads only these): a
     spine of `r` given families then runs once on them keyed (`Tm.liftRow`). -/
@@ -23,12 +26,12 @@ def Prim.keyed (r : Prim) (I A B : Obj) (ps : List (Obj × Obj)) : Bool :=
     (`𝟙`, `π₂`) has no `dom t` to run: `⊤` onto its graph `dom(π₁t ∩ π₂)` runs `t` on the pairs a meet or a
     difference hands `⊤`, where the build path read the universe of `A`. -/
 def Tm.constRun (I : Obj) {A B : Obj} (t : Tm A B) : Tm I (.prod A B) :=
-  if t.dem Dem.empty [] then .top (Tm.dom (.meet (.comp .outl t) .outr)) else .comp (.top (Tm.dom t)) (.pair .id t)
+  if t.dem (Dem.empty cd) [] then .top (Tm.dom (.meet (.comp .outl t) .outr)) else .comp (.top (Tm.dom t)) (.pair .id t)
 
 /-- `t` as its constant family (`Tm.const_den`), run by `Tm.constRun`: a `t` from the unit as `uni(∗) t`, which runs
     from the unit's one value where `t` alone needs keys (`Tm.closeUnit`'s rule), so no meet has to hand it its pairs. -/
 def Tm.const (I : Obj) {A B : Obj} (t : Tm A B) : Tm I (.prod A B) :=
-  match A, t with | .one, t => Tm.constRun I (.comp (.uni (m := 1) ()) t) | _, t => Tm.constRun I t
+  match A, t with | .one, t => Tm.constRun cd I (.comp (.uni (m := 1) ()) t) | _, t => Tm.constRun cd I t
 
 /-- The key-preserving relation `I×A ⟶ I×B` of a family `l : I ⟶ A×B`: `(i, a)` to `(i, b)` where `l` holds `(a, b)` at `i`
     (`Tm.key_den`), so a node whose sources are not the family's own reads each fibre beside its key. -/
@@ -47,7 +50,7 @@ def Tm.unkey {I A B : Obj} (M : Tm (.prod I A) (.prod I B)) : Tm I (.prod A B) :
 def Tm.keyArg {I C D : Obj} (l : Option (Tm I (.prod C D))) (k : Tm I (.prod C D) → Option (Tm (.prod I C) D)) :
     Option (Tm (.prod I C) (.prod I D)) := do
   let l ← l
-  if l.dem Dem.empty [] then return .pair .outl (← k l) else return l.key
+  if l.dem (Dem.empty cd) [] then return .pair .outl (← k l) else return l.key
 
 /-- `R\S` within `U`, `V` as a family over `I` of the families `Rl Sl Ul Vl` (`Tm.ldivFam_den`), on the keys in demand:
     the candidates `R°S ∪ ran(U)×ran(V)` less those with an `a`, `R a b`, missing `S a c` (`ldivDen_iff`), where the
@@ -96,8 +99,7 @@ def Subst.unkeyed (I : Obj) (k : Nat) (A B : Obj) : Subst := fun j X Y =>
 mutual
 /-- `fam fun i => t` as one term over the index `I`, `t`'s variables read as families `I ⟶ X×Y` (`Tm.lift_den`):
     the lifting of §e (`Expr.lift`), one case per constructor, `none` where a node has no lift to a family. A leaf
-    is its constant family; `RS` pairs the two families and keeps the pairs whose middles agree, `⟨R,S⟩` those whose
-    sources agree. -/
+    is its constant family; `RS` and `⟨R,S⟩` read one operand's family and run the other keyed on its rows. -/
 def Tm.lift (I : Obj) : {A B : Obj} → Tm A B → Option (Tm I (.prod A B))
   | _, _, .var k => some (.var k)
   | _, _, .top V => return .pair (.top .id) (.comp (← V.lift I) .outr)
@@ -110,9 +112,15 @@ def Tm.lift (I : Obj) : {A B : Obj} → Tm A B → Option (Tm I (.prod A B))
   | _, _, .meet R S => return .meet (← R.lift I) (← S.lift I)
   | _, _, .join R S => return .join (← R.lift I) (← S.lift I)
   | _, _, .diff R S => return .diff (← R.lift I) (← S.lift I)
-  | _, _, .pair R S => return (.comp (.pair (← R.lift I) (← S.lift I))
-      (.comp (.meet .id (.comp (.comp .outl .outl) (.conv (.comp .outr .outl))))
-        (.pair (.comp .outl .outl) (.pair (.comp .outl .outr) (.comp .outr .outr)))))
+  -- `⟨R,S⟩`: each row of one operand joined with the other keyed at its key and source, as `RS`; `S`'s rows where
+  -- `R`'s family runs on demand (`⟨𝟙,S⟩`), since it has no rows of its own to start from
+  | _, _, .pair R S => do
+    let r ← R.lift I
+    let s ← S.lift I
+    if r.dem (Dem.empty cd) [] then
+      return .comp (.pair .id s) (.pair (.comp .outr .outl) (.pair (.comp (.pair .outl (.comp .outr .outl)) (← R.liftK I r)) (.comp .outr .outr)))
+    else
+      return .comp (.pair .id r) (.pair (.comp .outr .outl) (.pair (.comp .outr .outr) (.comp (.pair .outl (.comp .outr .outl)) (← S.liftK I s))))
   -- the divisions quantify over a fibre: their candidates less the counterexamples, per key (`Tm.ldivFam`);
   -- `R/S = (S°\R°)°`
   | _, _, .ldiv R S U V => return Tm.ldivFam (← R.lift I) (← S.lift I) (← U.lift I) (← V.lift I)
@@ -133,14 +141,14 @@ def Tm.lift (I : Obj) : {A B : Obj} → Tm A B → Option (Tm I (.prod A B))
   | _, _, .mu k w n b => return .mu k w n (← b.lift I)
   | _, _, .hylo k w b => return .hylo k w (← b.lift I)
   -- a closed spine is its constant family; an open one is its row run once on the keyed arguments (`Tm.liftRow`)
-  | _, _, .arg (C := C) (D := D) f x => if (Tm.arg f x).fv.isEmpty then some ((Tm.arg f x).const I) else do
+  | _, _, .arg (C := C) (D := D) f x => if (Tm.arg f x).fv.isEmpty then some ((Tm.arg f x).const cd I) else do
       let l ← x.lift I
       match Tm.liftRanDom I f l with
       | some r => return r
-      | none => return .unkey (.arg (← f.liftRow I [(C, D)]) (← Tm.keyArg (x.lift I) (x.liftK I)))
+      | none => return .unkey (.arg (← f.liftRow I [(C, D)]) (← Tm.keyArg cd (x.lift I) (x.liftK I)))
   | _, _, t@(.val _) | _, _, t@(.uni _) | _, _, t@.zero | _, _, t@.id | _, _, t@.outl | _, _, t@.outr
   | _, _, t@(.pi ..) | _, _, t@.mem | _, _, t@.inl | _, _, t@.inr | _, _, t@(.alpha ..) | _, _, t@(.prim _)
-  | _, _, t@(.call ..) => some (t.const I)
+  | _, _, t@(.call ..) => some (t.const cd I)
 
 /-- `t` keyed, `I×A ⟶ B`, given its family `l` (`Tm.lift_den`'s third part), run on the (key, source) pairs in demand,
     as the build path's `keyed` (`liftRows`): a closed `t` is `π₂t`, `∪ ∩ −` and `⟨R,S⟩` of keyed parts are keyed, `RS` is
@@ -168,7 +176,7 @@ def Tm.liftK (I : Obj) : {A B : Obj} → Tm A B → Tm I (.prod A B) → Option 
       -- `ran` keyed is its family read at the (key, source) pairs in demand, `key(l)π₂`: the row keyed would run
       -- its keyed argument whole, which on demand has no domain (`dom` has its own, `liftDomK`)
       | none => if (do Tm.liftRanDom I f (← x.lift I)).isSome then some (.comp l.key .outr) else
-        match (do return Tm.comp (.arg (← f.liftRow I [(C, D)]) (← Tm.keyArg (x.lift I) (x.liftK I))) .outr) with
+        match (do return Tm.comp (.arg (← f.liftRow I [(C, D)]) (← Tm.keyArg cd (x.lift I) (x.liftK I))) .outr) with
         | some k => some k
         | none => some (.comp l.key .outr)
     -- `μX.b` keyed binds `X` keyed (`I×A ⟶ B`): `b` keyed, its family reads of `X` read `X`'s family (`Subst.unkeyed`)
@@ -184,7 +192,7 @@ def Tm.liftK (I : Obj) : {A B : Obj} → Tm A B → Tm I (.prod A B) → Option 
     call's body reads no family). -/
 def Tm.liftRow (I : Obj) (ps : List (Obj × Obj)) : {A B : Obj} → Tm A B → Option (Tm (.prod I A) (.prod I B))
   | A, B, .prim r => if r.keyed I A B ps then some (.prim r) else none
-  | _, _, .arg (C := C) (D := D) f x => return .arg (← f.liftRow I ((C, D) :: ps)) (← Tm.keyArg (x.lift I) (x.liftK I))
+  | _, _, .arg (C := C) (D := D) f x => return .arg (← f.liftRow I ((C, D) :: ps)) (← Tm.keyArg cd (x.lift I) (x.liftK I))
   | _, _, _ => none
 end
 
