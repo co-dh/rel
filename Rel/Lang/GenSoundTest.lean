@@ -91,11 +91,18 @@ run_cmd do
   logInfo m!"Expand.tmE rebuilds {built.length} of {cands.size} definitions; refuses {refused.length}: {refused.take 3}"
   let has (p : Lean.Expr → Bool) (e : Lean.Expr) := (e.find? p).isSome
   let objs (i : Nat) (x : Lean.Expr) := x.getAppArgs[i]?.any fun o => !o.isAppOf ``List.nil
+  -- `Tm.call`'s arity and the place of its objects `os`, read from the constructor: a count written here would match
+  -- nothing once the constructor changes, and the search below would test no call
+  let (callN, callOs) ← liftTermElabM do
+    Meta.forallTelescope (← getConstInfoCtor ``Tm.call).type fun xs _ => do
+      let some i ← xs.findIdxM? fun x => return (← x.fvarId!.getUserName) == `os
+        | throwError "GenSoundTest: `Tm.call` has no argument `os`"
+      return (xs.size, i)
   let wants : List (String × (Lean.Expr → Bool)) :=
     [("a constant", has fun x => x.isAppOf ``Tm.val || x.isAppOf ``Tm.uni),
      ("a fold", has fun x => x.isAppOf ``Tm.fold || x.isAppOf ``Tm.foldr),
      ("a call to a generic definition", has fun x =>
-       x.isAppOfArity ``Tm.call 7 && objs 5 x)]
+       x.isAppOfArity ``Tm.call callN && objs callOs x)]
   for (what, p) in wants do
     let some (k, nm, ⟨A, B, t⟩, ⟨A', B', c⟩, e) := built.find? (p ·.2.2.2.2)
       | throwError "GenSoundTest: no definition with code and a keyed ok table holds {what}"
