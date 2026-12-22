@@ -962,64 +962,6 @@ def rtBinds (env : Env) (rt : Rt) (p : Pos) (bs : List (String × Expr)) : Excep
 def rtNamesE (env : Env) (rt : Rt) (e : Expr) : Expr :=
   e.subst (e.names.filterMap fun y => let c := rtName env rt y; if c == y then none else some (y, .name e.pos c))
 
-structure LawRow where
-  params : List String
-  lhs : Expr
-  rhs : Expr
-  eq : Bool
-  hyps : List (Expr × Option (Bool × Expr))
-
-/-- The relator laws (AOP §5.1) that no theorem row of `prog` states for the definition `g` of the name of a parametric
-    object with parameters `xs` (architecture §7): composition, mono, converse, and identity, `g(𝟙) = 𝟙` or, on the
-    canonical values of a definition `c`, `c ⊑ g(𝟙)`, `ran(c) g(𝟙) ran(c) = ran(c)`, `𝟙 ⊑ c c°`. A row states a law when
-    `Expr.match?` binds each law variable to a distinct parameter of the row; empty when every law is stated. -/
-def relatorLaws (env : Env) (prog : Program) (g : String) (xs : List String) : List String :=
-  -- a name read as its constant, so that `ran` is the prelude's whatever the scope spells it
-  let head (y : String) : String := if (env.defs.lookup y).isSome then y else match env.res y with
-    | .ext e => e.const.toString
-    | _ => y
-  let vars (v : String) := match xs with | [_] => [v] | _ => xs.map (v ++ ·)  -- `RA`, `RX`: one per parameter
-  let (rs, ss) := (vars "R", vars "S")
-  let nm (x : String) : Expr := .name {} x
-  let G (as : List Expr) : Expr := .app {} g as
-  let one : Expr := .op {} .id [] []
-  let ones := G (rs.map fun _ => one)
-  let ran (c : Expr) : Expr := .app {} (`Rel.Prelude.prelude.ran).toString [c]
-  let rows : List LawRow := prog.filterMap fun
-    | .«theorem» _ _ ps e f eq _ hyps .. => some ⟨ps.map (·.name), e, f, eq, hyps⟩
-    | _ => none
-  -- the bindings under which a row states `l = r` (`⊑` when not `eq`) if `hs`, each of `pv` a distinct parameter
-  let states (vs pv : List String) (l r : Expr) (eq : Bool) (hs : List (Expr × Expr)) : List (List (String × Expr)) :=
-    rows.filterMap fun ⟨ps, e, f, eq', hyps⟩ => do
-        guard (eq == eq' && hs.length == hyps.length)
-        let side (a b : Expr) : Option (List (String × Expr)) := do
-          let σ ← l.match? head vs [] a
-          let σ ← r.match? head vs σ b
-          (hs.zip hyps).foldlM (fun σ ((x, y), (a, h)) => match h with
-            | some (false, b) => x.match? head vs σ a >>= (y.match? head vs · b)
-            | _ => none) σ
-        let σ ← (side e f).orElse fun _ => if eq then side f e else none
-        let ys := pv.filterMap fun v => match σ.lookup v with
-          | some (.name _ y) => if ps.contains y then some y else none
-          | _ => none
-        guard (ys.length == pv.length && ys.eraseDups.length == ys.length)
-        pure σ
-  let law (vs : List String) (l r : Expr) (eq : Bool) (hs : List (Expr × Expr)) : List String :=
-    if (states vs vs l r eq hs).isEmpty then
-      ["`" ++ (if hs.isEmpty then "" else s!"if {", ".intercalate (hs.map fun (a, b) => s!"{a.show} ⊑ {b.show}")} then ") ++
-        s!"{l.show} {if eq then "=" else "⊑"} {r.show}`"]
-    else []
-  let canon (c : Expr) : Bool :=
-    !(states [] [] (.comp (.comp (ran c) ones) (ran c)) (ran c) true []).isEmpty &&
-      !(states [] [] one (.comp c (.conv {} c)) false []).isEmpty
-  let identity := if !(states [] [] ones one true []).isEmpty ||
-      (states ["c"] [] (nm "c") ones false []).any fun σ => (σ.lookup "c").any canon then []
-    else [s!"`{ones.show} = 𝟙`, or on the canonical values of a definition `c` the three rows `c ⊑ {ones.show}`, " ++
-      s!"`ran(c) {ones.show} ran(c) = ran(c)` and `𝟙 ⊑ c c°`"]
-  law (rs ++ ss) (G (rs.zipWith (fun r s => .comp (nm r) (nm s)) ss)) (.comp (G (rs.map nm)) (G (ss.map nm))) true [] ++
-    law (rs ++ ss) (G (rs.map nm)) (G (ss.map nm)) false (rs.zipWith (fun r s => (nm r, nm s)) ss) ++
-    law rs (G (rs.map (.conv {} ∘ nm))) (.conv {} (G (rs.map nm))) true [] ++ identity
-
 /-- The declarations of `prog`, in order, from the environment `env`: each closed definition (no keys) with its
     core term, each `print` and `check` with its terms; nothing evaluated: a definition is in scope as its built
     term. A parametric definition is called where `calls` gives its constant `own.x`; else, when `emitting`, it is
@@ -1273,23 +1215,6 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
         let mut x := e
         for (q, k, y) in if steps.isEmpty then [(p, eq, f)] else steps.map fun (q, k, y, _) => (q, k, y) do
           let (c, sp) ← checkOf env q (.comp a x) (.comp a y) k specs; specs := sp; cs := cs ++ [c]; x := y
-  -- a definition of a parametric object's name is its relator only with the relator laws proved (architecture §7):
-  -- `∋` is `listMem`, extensional only on canonical arrays, so a definition alone may be no relator
-  for d in prog do
-    if let .defn p g ps b _ := d then
-      if let some xs := prog.findSome? fun | .obj _ m (.pf xs _) => if m == g then some xs else none | _ => none then
-        -- a body that is a relator (`L`, or another parametric object's) at the parameters in order is that relator,
-        -- whose laws hold where it is defined
-        let params (as : List Expr) := as.length == xs.length && as.length == ps.length &&
-          (as.zip ps).all fun | (.name _ y, q) => y == q.name | _ => false
-        let delegates := match b with
-          | .rel (.op _ .map _ as) => params as
-          | .rel (.app _ h as) => h != g && (env.pf? h).isSome && (env.def? h).isSome && params as
-          | _ => false
-        let missing := if delegates then [] else relatorLaws env prog g xs
-        unless missing.isEmpty do
-          throw ⟨p, s!"`{g}` is the relator of `obj {g}` only with its laws (AOP §5.1) proved, and no theorem row " ++
-            s!"states {"; ".intercalate missing}: add each as `theorem <name>(…) : … by <lemma>`"⟩
   -- each in order, the ones before it called in its body, so a form its body gives one is built here (`callDef`)
   let mut mine : List (String × Def) := []
   for (env₀, p, n, qs, e, ty, vs, d) in pend do
@@ -1314,6 +1239,13 @@ def _root_.Rel.Lang.OExp.qual (q : String → String) : OExp → OExp
   | .app p n as => .app p (q n) (as.attach.map fun ⟨a, _⟩ => a.qual q)
   | .fix p o => .fix p (o.qual q)
   | o@(.var ..) => o
+
+/-- The home `h`'s name `n` as an importer's types name it: its constant where `h` declares the object (`own`, plain or
+    parametric), an object `h` reads from another program at that one's constant, else as written (design §2.3). -/
+def qualIn (h : Lean.Name) (own : String → Bool) (res : String → Found) (n : String) : String :=
+  if own n then (Parse.constOf h n).toString else match res n with
+  | .ext x => if x.obj then x.const.toString else n
+  | _ => n
 
 /-- What the program `own` declares, `prog`, read after the programs `homes` its names reach (their definitions
     and objects), each read in order with its own resolver `res h` (module design §2.3), its definitions in scope
@@ -1345,10 +1277,7 @@ def read (calls : Lean.Name → Option Once) (homes : List (Lean.Name × Program
     io := io ++ io'.map (·.rename cn)
     -- a declared type names its objects by their constants, as the importer's `objs` keys them: the importer's scope
     -- may hold two programs' `N`, which the home's own `N` is not (design §2.3)
-    let qo (n : String) : String := match (e.objs.lookup (Parse.constOf h n).toString), e.pfs.lookup n, res h n with
-      | some _, _, _ | none, some _, _ => (Parse.constOf h n).toString
-      | none, none, .ext x => if x.obj then x.const.toString else n
-      | _, _, _ => n
+    let qo := qualIn h (fun n => (e.objs.lookup (Parse.constOf h n).toString).isSome || (e.pfs.lookup n).isSome) (res h)
     let qt (t : OExp × OExp) : OExp × OExp := (t.1.qual qo, t.2.qual qo)
     rt := rt'.map fun (y, P, ys) => (cn y, { P with name := cn P.name, ty := P.ty.map qt }, ys.map (·.map cn))
     for d in hp do
@@ -1378,6 +1307,41 @@ def read (calls : Lean.Name → Option Once) (homes : List (Lean.Name × Program
 /-! ### Constants as the `Expr` that builds them (`tmE`), and the registry -/
 
 open Lean Meta
+
+/-- The objects `read` gives `prog`, from the declarations alone (no walk), as the walk reads them: each home's by
+    `objInfo` at its constant, so the importer's types name the same object (§2.3), its parametric ones at the importer's
+    names; then `prog`'s own, each at those before it. `res h`: the home `h`'s resolver, `res own` the program's. -/
+def objsOf (homes : List (Lean.Name × Program)) (prog : Program) (own : Lean.Name) (res : Lean.Name → String → Found) :
+    MetaM Objs := do
+  let mut xo : List (Lean.Name × ObjInfo) := []
+  let mut pfs : List (String × (List String × OExp)) := []
+  for (h, hp) in homes do
+    let mut env : Env := { res := res h, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i), pfs }
+    for d in hp do
+      match d with
+      | .obj _ n (.pf xs body) => env := { env with pfs := (n, (xs, body)) :: env.pfs }
+      | .obj _ n od =>
+        let c := (Parse.constOf h n).toString
+        match ← (objInfo env c od).run with
+        | .ok i => env := { env with objs := (n, i) :: (c, i) :: env.objs }
+        | .error ε => throwError "the object `{n}` of {h}: {ε.msg}"
+      | _ => pure ()
+    let qo := qualIn h (fun n => (env.objs.lookup (Parse.constOf h n).toString).isSome || (env.pfs.lookup n).isSome) (res h)
+    for d in hp do
+      if let some (_, x) := Parse.extOf h d then
+        match d, env.objs.lookup x.const.toString with
+        | .obj _ _ (.pf xs b), _ => pfs := (x.const.toString, (xs, b.qual qo)) :: pfs
+        | .obj .., some i => xo := (x.const, i) :: xo
+        | _, _ => pure ()
+  let mut env : Env := { res := res own, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i), pfs }
+  for d in prog do
+    match d with
+    | .obj _ n (.pf xs body) => env := { env with pfs := (n, (xs, body)) :: env.pfs }
+    | .obj _ n od => match ← (objInfo env n od).run with
+      | .ok i => env := { env with objs := (n, i) :: env.objs }
+      | .error ε => throwError "the object `{n}` of {own}: {ε.msg}"
+    | _ => pure ()
+  return env.objs
 
 /-- The constant `c : ty := v`, compiled, with the heartbeats a `def` command of its own would have: one
     `rel_program` command adds them all, and a program's count of constants is no measure of any one's cost.
