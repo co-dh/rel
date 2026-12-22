@@ -2195,11 +2195,13 @@ meta def addSound (n : Name) (ds : List (String × Option Name)) (src : SrcTab) 
   let join (l r a b ha hb : Lean.Expr) : MetaM Lean.Expr := do
     unless ← pure (a == b) <||> withReducibleAndInstances (isDefEq a b) do throwError "the emitted term's value is not the plan's: {a} against {b}"
     mkExpectedTypeHint (← mkEqTrans ha (← mkEqSymm (← mkExpectedTypeHint hb (← mkEq r a)))) (← mkEq l r)
-  let U := mkApp (mkConst ``Defs.unnumber) N
+  -- both sides nested right: `Code.sharePre` brackets a shared run of first factors its own way
+  let nested (D : Lean.Expr) : MetaM Lean.Expr := return mkApp (mkConst ``Defs.nestR) (← testsOf D)
+  let U := mkApp (mkConst ``Defs.nestR) (mkApp (mkConst ``Defs.unnumber) N)
   let (a, ha) ← cbvVal U
-  let (b, hb) ← cbvVal (← testsOf V)
+  let (b, hb) ← cbvVal (← nested V)
   withCurrHeartbeats do
-    let hU ← join U (← testsOf P) a b ha (← atP testsOf (← mkExpectedTypeHint hb (← mkEq (← testsOf W) b)))
+    let hU ← join U (← nested P) a b ha (← atP nested (← mkExpectedTypeHint hb (← mkEq (← nested W) b)))
     addT (pn ++ `tab) (mkApp2 (mkConst ``Callee.Tab) (mkApp (mkConst ``Defs.den) N) S) (← mkAppM ``And.right #[← mkAppM ``Defs.emit_tab #[mkConst (n ++ `wf), hS, hU]])
   let some terms := (← getConstInfo (pn ++ `terms)).value? | throwError "{pn ++ `terms} has no value"
   let mut bad := []

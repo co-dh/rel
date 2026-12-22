@@ -185,14 +185,101 @@ theorem Defs.unpart_tab {δ : Callee} : ∀ {D : Defs}, Callee.Tab δ D → Call
 /-- The table a numbered one was made from: slots put back, then cut parts, the derived entries left out. -/
 def Defs.unnumber (D : Defs) : Defs := D.unslot.unpart.filter (·.c.part?.isNone)
 
+/-- `R ≫ S` with the chain `R` nested right onto `S`. -/
+def Tm.compR : {A B C : Obj} → Tm A B → Tm B C → Tm A C
+  | _, _, _, .comp R S, T => R.compR (S.compR T)
+  | _, _, _, R, T => .comp R T
+
+theorem Tm.compR_den (ρ : Val) {A B C : Obj} (R : Tm A B) (T : Tm B C) :
+    (R.compR T).den ρ = (Tm.comp R T).den ρ := by
+  induction R with
+  | comp R S ihR ihS => simp only [Tm.compR, ihR, ihS, Tm.den, Relation.comp_assoc]
+  | _ => simp only [Tm.compR]
+
+/-- `t` with every chain nested right: two bracketings of one composition (`Tm.Assoc`) are one term, as
+    `Code.sharePre` nests a shared run of first factors left. -/
+def Tm.nestR : {A B : Obj} → Tm A B → Tm A B
+  | _, _, .comp R S => R.nestR.compR S.nestR
+  | _, _, .conv R => .conv R.nestR
+  | _, _, .arg f x => .arg f.nestR x.nestR
+  | _, _, .top V => .top V.nestR
+  | _, _, .meet R S => .meet R.nestR S.nestR
+  | _, _, .join R S => .join R.nestR S.nestR
+  | _, _, .diff R S => .diff R.nestR S.nestR
+  | _, _, .pair R S => .pair R.nestR S.nestR
+  | _, _, .ldiv R S U V => .ldiv R.nestR S.nestR U.nestR V.nestR
+  | _, _, .rdiv R S U V => .rdiv R.nestR S.nestR U.nestR V.nestR
+  | _, _, .lam R => .lam R.nestR
+  | _, _, .foldr e S => .foldr e.nestR S.nestR
+  | _, _, .fold e S => .fold e.nestR S.nestR
+  | _, _, .nu k S b => .nu k S.nestR b.nestR
+  | _, _, .mu k w n b => .mu k w n b.nestR
+  | _, _, .hylo k w b => .hylo k w b.nestR
+  | _, _, .call c cv os => .call c cv os
+  | _, _, .val R => .val R
+  | _, _, .uni U => .uni U
+  | _, _, .zero => .zero
+  | _, _, .id => .id
+  | _, _, .outl => .outl
+  | _, _, .outr => .outr
+  | _, _, .mem => .mem
+  | _, _, .inl => .inl
+  | _, _, .inr => .inr
+  | _, _, .alpha F h => .alpha F h
+  | _, _, .prim r => .prim r
+  | _, _, .var k => .var k
+  | _, _, .pi R k hA hB => .pi R k hA hB
+
+/-- A chain heads no spine, so `argDen` reads neither bracketing of one (`𝟘`). -/
+theorem Tm.compR_argDen (ρ : Val) {A B C : Obj} (R : Tm A B) (T : Tm B C) (ss : List ((C D : Obj) × _root_.Rel C.El D.El)) :
+    (R.compR T).argDen ρ ss = (Tm.comp R T).argDen ρ ss := by
+  induction R with
+  | comp R S ihR ihS => simp only [Tm.compR, ihR, Tm.argDen]
+  | _ => simp only [Tm.compR]
+
+theorem Tm.nestR_den {A B : Obj} (t : Tm A B) :
+    ∀ ρ : Val, t.nestR.den ρ = t.den ρ ∧ ∀ ss, t.nestR.argDen ρ ss = t.argDen ρ ss := by
+  induction t with
+  | comp R S ihR ihS =>
+    intro ρ
+    exact ⟨by simp only [Tm.nestR, Tm.compR_den, Tm.den, (ihR ρ).1, (ihS ρ).1],
+      fun ss => by simp only [Tm.nestR, Tm.compR_argDen, Tm.argDen]⟩
+  | conv R ih => intro ρ; exact ⟨by simp only [Tm.nestR, Tm.den, (ih ρ).1], fun ss => by simp only [Tm.nestR, Tm.argDen, (ih ρ).2]⟩
+  | arg f x ihf ihx =>
+    intro ρ
+    exact ⟨by simp only [Tm.nestR, Tm.den, (ihx ρ).1, (ihf ρ).2], fun ss => by simp only [Tm.nestR, Tm.argDen, (ihx ρ).1, (ihf ρ).2]⟩
+  | top V ih | lam V ih => intro ρ; exact ⟨by simp only [Tm.nestR, Tm.den, (ih ρ).1], fun _ => by simp only [Tm.nestR, Tm.argDen]⟩
+  | meet R S ihR ihS | join R S ihR ihS | diff R S ihR ihS | pair R S ihR ihS | foldr R S ihR ihS | fold R S ihR ihS =>
+    intro ρ; exact ⟨by simp only [Tm.nestR, Tm.den, (ihR ρ).1, (ihS ρ).1], fun _ => by simp only [Tm.nestR, Tm.argDen]⟩
+  | ldiv R S U V ihR ihS ihU ihV | rdiv R S U V ihR ihS ihU ihV =>
+    intro ρ
+    exact ⟨by simp only [Tm.nestR, Tm.den, (ihR ρ).1, (ihS ρ).1, (ihU ρ).1, (ihV ρ).1], fun _ => by simp only [Tm.nestR, Tm.argDen]⟩
+  | nu k S b ihS ihb =>
+    intro ρ
+    exact ⟨by simp only [Tm.nestR, Tm.den, (ihS ρ).1, fun X => (ihb (ρ.bind k X)).1], fun _ => by simp only [Tm.nestR, Tm.argDen]⟩
+  | mu k w n b ih | hylo k w b ih =>
+    intro ρ; exact ⟨by simp only [Tm.nestR, Tm.den, fun X => (ih (ρ.bind k X)).1], fun _ => by simp only [Tm.nestR, Tm.argDen]⟩
+  | _ => intro ρ; exact ⟨by simp only [Tm.nestR], fun _ => by simp only [Tm.nestR]⟩
+
+/-- Each body's chains nested right (`Tm.nestR`). -/
+def Defs.nestR : Defs → Defs
+  | [] => []
+  | ⟨c, os, ks, A, B, t⟩ :: ds => ⟨c, os, ks, A, B, t.nestR⟩ :: Defs.nestR ds
+
+theorem Defs.nestR_tab {δ : Callee} : ∀ {D : Defs}, Callee.Tab δ D.nestR ↔ Callee.Tab δ D
+  | [] => Iff.rfl
+  | e :: ds => by
+    simp only [Defs.nestR, Callee.Tab, List.forall_mem_cons]
+    exact and_congr (forall_congr' fun ss => by simp only [Callee.Has, (e.t.nestR_den _).1]) Defs.nestR_tab
+
 /-- **The table a program emits means its source table**: `N` the emitted table (`Defs.wf`: each key once, each body's
     calls among the entries after it), `S` the source's, whose bodies are `Tm.WF`, `h` that `N` with its slots and cut parts put
-    back is `S` planned. `N`'s own meaning then reads `S` and the planned `S` entry by entry, the premises of each `d.den`. -/
-theorem Defs.emit_tab {N S : Defs} (hN : Defs.wf N = true) (hS : S.WF) (h : N.unnumber = S.planAt.tests cd) :
+    back is `S` planned, up to bracketing. `N`'s own meaning then reads `S` and the planned `S` entry by entry, the premises of each `d.den`. -/
+theorem Defs.emit_tab {N S : Defs} (hN : Defs.wf N = true) (hS : S.WF) (h : N.unnumber.nestR = (S.planAt.tests cd).nestR) :
     Callee.Tab (Defs.den N) S.planAt ∧ Callee.Tab (Defs.den N) S :=
   have hU : Callee.Tab (Defs.den N) N.unnumber := fun e he =>
     Defs.unpart_tab (Defs.unslot_tab (Defs.den_get hN)) e (List.mem_filter.1 he).1
-  have hT := (Defs.tests_tab (Defs.planAt_WF hS)).1 (h ▸ hU)
+  have hT := (Defs.tests_tab (Defs.planAt_WF hS)).1 (Defs.nestR_tab.1 (h ▸ Defs.nestR_tab.2 hU))
   ⟨hT, (Defs.planAt_tab hS).1 hT⟩
 
 -- the comparison `Defs.read` is stated with: core's on names does not reduce in an importing module (`nameEq`)
@@ -367,7 +454,7 @@ open Lean Meta in
 run_meta do
   let env ← getEnv
   let mut seen : NameSet := {}
-  let mut todo := [``Defs.planAt, ``Defs.tests, ``Defs.dem, ``Defs.unnumber, ``Defs.slots, ``Tm.unslot, ``Tm.plan]
+  let mut todo := [``Defs.planAt, ``Defs.tests, ``Defs.dem, ``Defs.unnumber, ``Defs.nestR, ``Defs.slots, ``Tm.unslot, ``Tm.plan]
   while !todo.isEmpty do
     let c :: rest := todo | break
     todo := rest
