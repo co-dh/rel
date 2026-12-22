@@ -103,19 +103,28 @@ theorem Tm.uni_coref (ρ : Val) {A : Obj} {m : USize} (u : Vals A m) : ∀ x y, 
 /-- A coreflexive the plan reads as a universe, with the term a division runs it as (`GenK.ldiv` runs its universes with
     no demand): `uni` as itself, `U × V` as its closed universe `Tm.prodUni` (`Tm.prodUni_den`). -/
 -- pointfree-allow (owner E, 12-21): compiler meta-code returning `Option (Σ' term, certificate)`, not a relation
-def Tm.uniRun : {X : Obj} → (t : Tm X X) →
-    Option (Σ' W : Tm X X, PLift ((∀ ρ, W.den ρ = t.den ρ ∧ ∀ x y, t.den ρ x y → x = y) ∧ (t.WF → W.WF)))
-  | _, .uni u => some ⟨.uni u, ⟨fun ρ => ⟨rfl, Tm.uni_coref ρ u⟩, fun h => h⟩⟩
-  | _, .pair (.comp .outl U) (.comp .outr V) => match U.uniRun, V.uniRun with
-    | some ⟨W₁, ⟨h₁, w₁⟩⟩, some ⟨W₂, ⟨h₂, w₂⟩⟩ => some ⟨W₁.prodUni W₂, ⟨fun ρ =>
-        ⟨by
-          change _ = (U.prod V).den ρ
-          rw [Tm.prodUni_den ρ _ _ ((h₁ ρ).1 ▸ (h₁ ρ).2) ((h₂ ρ).1 ▸ (h₂ ρ).2), Tm.prod_den, (h₁ ρ).1, (h₂ ρ).1], fun x y ⟨⟨m, hm, hu⟩, ⟨n, hn, hv⟩⟩ => by
-          simp only [Tm.den] at hm hn
-          exact Prod.ext (hm.symm.trans ((h₁ ρ).2 _ _ hu)) (hn.symm.trans ((h₂ ρ).2 _ _ hv))⟩,
-        fun h => ⟨rfl, w₁ h.1.2, w₂ h.2.2⟩⟩⟩
+-- `A = B` in the certificate, not the type, and the projections matched apart: a match at `Tm (A × B) (A × B)` has no
+-- equation lemma
+def Tm.uniRun : {A B : Obj} → (t : Tm A B) →
+    Option (Σ' W : Tm A B, PLift (A = B ∧ (∀ ρ, W.den ρ = t.den ρ ∧ ∀ x y, t.den ρ x y → x ≍ y) ∧ (t.WF → W.WF)))
+  | _, _, .uni u => some ⟨.uni u, ⟨rfl, fun ρ => ⟨rfl, fun x y h => heq_of_eq (Tm.uni_coref ρ u x y h)⟩, fun h => h⟩⟩
+  | _, _, .pair (.comp p U) (.comp q V) => match p, q with
+    | .outl, .outr => match U.uniRun, V.uniRun with
+      | some W₁, some W₂ => some (by
+        have e₁ := W₁.2.down.1; have e₂ := W₂.2.down.1
+        subst e₁ e₂
+        have h₁ := W₁.2.down.2.1; have w₁ := W₁.2.down.2.2; have h₂ := W₂.2.down.2.1; have w₂ := W₂.2.down.2.2
+        refine ⟨W₁.1.prodUni W₂.1, ⟨rfl, fun ρ => ?_, fun h => ⟨rfl, w₁ h.1.2, w₂ h.2.2⟩⟩⟩
+        have c₁ := fun x y h => eq_of_heq ((h₁ ρ).2 x y h)
+        have c₂ := fun x y h => eq_of_heq ((h₂ ρ).2 x y h)
+        refine ⟨?_, fun x y ⟨⟨m, hm, hu⟩, ⟨n, hn, hv⟩⟩ => ?_⟩
+        · change _ = (U.prod V).den ρ
+          rw [Tm.prodUni_den ρ _ _ ((h₁ ρ).1 ▸ c₁) ((h₂ ρ).1 ▸ c₂), Tm.prod_den, (h₁ ρ).1, (h₂ ρ).1]
+        · simp only [Tm.den] at hm hn
+          exact heq_of_eq (Prod.ext (hm.symm.trans (c₁ _ _ hu)) (hn.symm.trans (c₂ _ _ hv))))
+      | _, _ => none
     | _, _ => none
-  | _, _ => none
+  | _, _, _ => none
 
 /-- The universe a left neighbour `U` hands the next term's sources (`Tm.uniLeft_den`): `U` where it is one
     (`Tm.uniRun`), `ran(U)` where it is a variable: a definition's universe argument, which its body cannot read. -/
@@ -171,14 +180,24 @@ theorem Tm.spine_eq {A B : Obj} (t : Tm A B) : t = t.spine.2.foldl (fun f x => .
   | _ => rfl
 
 /-- How often `t` reads the variable `k`: a read under a fold, `μ`, `ν` or `hylo` counts 2, since those read their
-    parts each round, and a binder of `k` hides it. -/
-partial def Tm.uses (k : Nat) : {A B : Obj} → Tm A B → Nat
+    parts each round, and a binder of `k` hides it. Structural, as `Tm.fv`: `Tm.expand` reads it, and a `partial` one
+    is opaque to every proof about a planned table. -/
+def Tm.uses (k : Nat) : {A B : Obj} → Tm A B → Nat
   | _, _, .var j => if j == k then 1 else 0
   | _, _, .mu j _ _ b | _, _, .hylo j _ b => if j == k then 0 else 2 * b.uses k
   | _, _, .nu j S b => 2 * (S.uses k + if j == k then 0 else b.uses k)
   | _, _, .fold e S => 2 * (e.uses k + S.uses k)
   | _, _, .foldr e S => 2 * (e.uses k + S.uses k)
-  | _, _, t => (t.parts.map fun ⟨_, _, c⟩ => c.uses k).sum
+  | _, _, .top V | _, _, .conv V | _, _, .lam V => V.uses k
+  | _, _, .comp R S => R.uses k + S.uses k
+  | _, _, .meet R S | _, _, .join R S | _, _, .diff R S => R.uses k + S.uses k
+  | _, _, .pair R S => R.uses k + S.uses k
+  | _, _, .arg g x => g.uses k + x.uses k
+  | _, _, .ldiv R S U V => R.uses k + S.uses k + U.uses k + V.uses k
+  | _, _, .rdiv R S U V => R.uses k + S.uses k + U.uses k + V.uses k
+  -- every leaf listed, as `Tm.fv` lists them
+  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi .. | _, _, .call ..
+  | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .prim _ => 0
 
 /-- A call given all its arguments whose entry in `D` passes `ok` (its parameters, body and the arguments), as its
     body with the arguments put for its variables. Any other term, a key `D` lacks, or an argument reading a variable
@@ -239,7 +258,11 @@ theorem Tm.closeUnit_WF {A B : Obj} (t : Tm A B) (h : t.WF) : (t.closeUnit cd).W
 def Tm.closeProd (cd : CallDem) : {A B : Obj} → (t : Tm A B) → (u : Tm A B) ×' (∀ ρ, u.den ρ = t.den ρ) ∧ (t.WF → u.WF)
   | _, _, .comp R S => let ⟨r, hr, wr⟩ := (R.closeProd cd); let ⟨s, hs, ws⟩ := (S.closeProd cd)
     ⟨.comp r s, fun ρ => by simp only [Tm.den, hr, hs], fun h => ⟨wr h.1, ws h.2⟩⟩
-  | .prod _ _, _, .pair (.comp .outl R) (.comp .outr S) => let ⟨r, hr, wr⟩ := (R.closeProd cd); let ⟨s, hs, ws⟩ := (S.closeProd cd)
+  -- the projections matched apart, as `Tm.uniRun` does, for the equation lemmas
+  | _, _, .pair (.comp p R) (.comp q S) => let ⟨r, hr, wr⟩ := (R.closeProd cd); let ⟨s, hs, ws⟩ := (S.closeProd cd)
+    let ⟨p', hp', wp⟩ := (p.closeProd cd); let ⟨q', hq', wq⟩ := (q.closeProd cd)
+    match p, q with
+    | .outl, .outr =>
     have hp : ∀ ρ, (Tm.pair (.comp .outl r) (.comp .outr s)).den ρ = (Tm.pair (.comp .outl R) (.comp .outr S)).den ρ :=
       fun ρ => by simp only [Tm.den, hr, hs]
     -- `lz`: a `bounds` row (`≤`, `<`) asks no keys but runs lazy, bounded by its neighbour, so it is no closed operand;
@@ -249,6 +272,8 @@ def Tm.closeProd (cd : CallDem) : {A B : Obj} → (t : Tm A B) → (u : Tm A B) 
     else ⟨.comp ((Tm.dom r).prodUni (Tm.dom s)) (.pair (.comp .outl r) (.comp .outr s)), fun ρ =>
       (Tm.prodUni_dom_comp_den rfl rfl rfl ρ r s).trans (hp ρ), fun h =>
       ⟨⟨rfl, ⟨rfl, wr h.1.2⟩, rfl, ws h.2.2⟩, ⟨trivial, wr h.1.2⟩, trivial, ws h.2.2⟩⟩
+    | _, _ => ⟨.pair (.comp p' r) (.comp q' s), fun ρ => by simp only [Tm.den, hr, hs, hp', hq'], fun h =>
+      ⟨⟨wp h.1.1, wr h.1.2⟩, wq h.2.1, ws h.2.2⟩⟩
   | _, _, .pair R S => let ⟨r, hr, wr⟩ := (R.closeProd cd); let ⟨s, hs, ws⟩ := (S.closeProd cd)
     ⟨.pair r s, fun ρ => by simp only [Tm.den, hr, hs], fun h => ⟨wr h.1, ws h.2⟩⟩
   | _, _, .meet R S => let ⟨r, hr, wr⟩ := (R.closeProd cd); let ⟨s, hs, ws⟩ := (S.closeProd cd)
@@ -268,16 +293,37 @@ def Tm.planConv (cd : CallDem) {A B : Obj} (r : Tm A B) : Tm B A :=
     | .ok u => u
     | .error _ => .conv r
 
+/-- `t` run with no key: itself where it needs none, else behind its guard `g` (`Tm.guard`) where that closes it. -/
+def Tm.closedBy (cd : CallDem) {A B : Obj} (t : Tm A B)
+    (g : Option ((g : Tm A A) ×' (∀ ρ, g.den ρ ≫ t.den ρ = t.den ρ) ∧ (t.WF → g.WF))) :
+    Option ((u : Tm A B) ×' (∀ ρ, u.den ρ = t.den ρ) ∧ (t.WF → u.WF)) :=
+  if t.dem (Dem.empty cd) [] then
+    -- projections, not `⟨g, h, w⟩`: a match's motive shows `make pointfree` the certificate as a pointwise body
+    g.bind fun g => if (Tm.comp g.1 t).dem (Dem.empty cd) [] then none else some ⟨.comp g.1 t, g.2.1, fun k => ⟨g.2.2 k, k⟩⟩
+  else some ⟨t, fun _ => rfl, fun h => h⟩
+
+/-- The guard of `R × S`, `ran⟨dom R, ⊤(dom S)⟩`, from its operands closed (`Tm.closedBy`); apart from `Tm.guard`, whose
+    equation lemmas a match here would block. -/
+def Tm.prodGuard {A B C D : Obj} {R : Tm A B} {S : Tm C D}
+    (r? : Option ((u : Tm A B) ×' (∀ ρ, u.den ρ = R.den ρ) ∧ (R.WF → u.WF)))
+    (s? : Option ((u : Tm C D) ×' (∀ ρ, u.den ρ = S.den ρ) ∧ (S.WF → u.WF))) :
+    Option ((g : Tm (.prod A C) (.prod A C)) ×' (∀ ρ, g.den ρ ≫ (Tm.pair (.comp .outl R) (.comp .outr S)).den ρ =
+      (Tm.pair (.comp .outl R) (.comp .outr S)).den ρ) ∧ ((Tm.pair (.comp .outl R) (.comp .outr S)).WF → g.WF)) :=
+  r?.bind fun ⟨r, hr, wr⟩ => s?.map fun ⟨s, hs, ws⟩ => ⟨(Tm.dom r).prodUni (Tm.dom s), fun ρ => by
+      have e : (Tm.pair (.comp .outl r) (.comp .outr s)).den ρ = (Tm.pair (.comp .outl R) (.comp .outr S)).den ρ := by
+        simp only [Tm.den, hr, hs]
+      rw [← e]; exact Tm.prodUni_dom_comp_den rfl rfl rfl ρ r s,
+    fun h => ⟨rfl, ⟨rfl, wr h.1.2⟩, rfl, ws h.2.2⟩⟩
+
 /-- A closed coreflexive `g` with `g t = t` that bounds `t`'s source, read down `t`'s left spine, with the evidence:
-    `R × S` of two closed operands behind `ran⟨dom R, ⊤(dom S)⟩`, the closed universe of `dom R × dom S`
-    (`Tm.prodUni_dom_comp_den`), where the source writes `R × S` as the universe of a product (`Z.U × Z.U`). -/
+    `R × S` of two operands closed, or closed by their own guard (a nested product, `(U × V) × W`), behind
+    `ran⟨dom R, ⊤(dom S)⟩`, the closed universe of `dom R × dom S` (`Tm.prodUni_dom_comp_den`), where the source writes `R × S` as the universe of a product (`Z.U × Z.U`). -/
 def Tm.guard (cd : CallDem) : {A B : Obj} → (t : Tm A B) → Option ((g : Tm A A) ×' (∀ ρ, g.den ρ ≫ t.den ρ = t.den ρ) ∧ (t.WF → g.WF))
   | _, _, .comp R S => (R.guard cd).map fun ⟨g, h, w⟩ => ⟨g, fun ρ => by
     show g.den ρ ≫ (R.den ρ ≫ S.den ρ) = R.den ρ ≫ S.den ρ; rw [← Relation.comp_assoc, h ρ], fun h => w h.1⟩
-  | .prod _ _, _, .pair (.comp .outl R) (.comp .outr S) =>
-    if R.dem (Dem.empty cd) [] || S.dem (Dem.empty cd) [] then none
-    else some ⟨(Tm.dom R).prodUni (Tm.dom S), fun ρ => Tm.prodUni_dom_comp_den rfl rfl rfl ρ R S,
-      fun h => ⟨rfl, ⟨rfl, h.1.2⟩, rfl, h.2.2⟩⟩
+  | _, _, .pair (.comp p R) (.comp q S) => match p, q with
+    | .outl, .outr => Tm.prodGuard (R.closedBy cd (R.guard cd)) (S.closedBy cd (S.guard cd))
+    | _, _ => none
   | _, _, _ => none
 
 /-- A term from the unit that needs keys runs at the unit's one key (`Tm.closeUnit`); any other behind its `Tm.guard`. -/
@@ -442,8 +488,9 @@ theorem Tm.uniLeft_den {A M : Obj} (U : Tm A M) {W : Tm M M} (h : U.uniLeft = so
   · split at h
     · next e =>
       subst e
-      obtain ⟨⟨W', ⟨p, w⟩⟩, _, rfl⟩ := Option.map_eq_some_iff.1 h
-      exact ⟨fun ρ => by rw [(p ρ).1]; exact ⟨coref_self (p ρ).2, (p ρ).2⟩, w⟩
+      obtain ⟨⟨W', ⟨_, p, w⟩⟩, _, rfl⟩ := Option.map_eq_some_iff.1 h
+      have c := fun ρ x y h => eq_of_heq ((p ρ).2 x y h)
+      exact ⟨fun ρ => by rw [(p ρ).1]; exact ⟨coref_self (c ρ), c ρ⟩, w⟩
     · cases h
 
 /-- `Tm.uniRight` hands a coreflexive `W` with `W ≫ V = V`. -/
@@ -457,8 +504,9 @@ theorem Tm.uniRight_den {B C : Obj} (V : Tm B C) {W : Tm B B} (h : V.uniRight = 
   · split at h
     · next e =>
       subst e
-      obtain ⟨⟨W', ⟨p, w⟩⟩, _, rfl⟩ := Option.map_eq_some_iff.1 h
-      exact ⟨fun ρ => by rw [(p ρ).1]; exact ⟨coref_self (p ρ).2, (p ρ).2⟩, w⟩
+      obtain ⟨⟨W', ⟨_, p, w⟩⟩, _, rfl⟩ := Option.map_eq_some_iff.1 h
+      have c := fun ρ x y h => eq_of_heq ((p ρ).2 x y h)
+      exact ⟨fun ρ => by rw [(p ρ).1]; exact ⟨coref_self (c ρ), c ρ⟩, w⟩
     · cases h
 
 theorem Tm.cutComp_den (ρ : Val) {A M B C : Obj} (U : Tm A M) (t : Tm M B) (V : Tm B C) :

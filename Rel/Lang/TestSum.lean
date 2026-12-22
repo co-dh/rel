@@ -28,7 +28,7 @@ def both : N ⟶ N := sm ≫ [f, g]
 def rEmpty : N ⟶ N := sm ≫ [e, g]
 def sEmpty : N ⟶ N := sm ≫ [f, e]
 def lOnly : N ⟶ N := il ≫ [f, g]
-def jc : N + N ⟶ N := [f, g]
+def jc : N + N ⟶ N := (ran (N.U ≫ inl) ⊔ ran (N.U ≫ inr)) ≫ [f, g]
 def whole : N ⟶ N := sm ≫ jc
 
 #rel_compile prog

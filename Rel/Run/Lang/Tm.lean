@@ -819,6 +819,63 @@ def Tm.bv : {A B : Obj} → Tm A B → List Nat
   | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi .. | _, _, .var _
   | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .prim _ | _, _, .call .. => []
 
+/-- `s` and `t` are one composition bracketed two ways: a derivation, so the kernel checks a rebracketing by its
+    structure where `comp_assoc` rewriting reads both denotations (`Tm.Fills.reassoc`). -/
+inductive Tm.Assoc : {A B : Obj} → Tm A B → Tm A B → Prop
+  | refl {A B : Obj} (t : Tm A B) : Tm.Assoc t t
+  | symm {A B : Obj} {s t : Tm A B} : Tm.Assoc s t → Tm.Assoc t s
+  | trans {A B : Obj} {s t r : Tm A B} : Tm.Assoc s t → Tm.Assoc t r → Tm.Assoc s r
+  | assoc {A B C D : Obj} (R : Tm A B) (S : Tm B C) (T : Tm C D) :
+      Tm.Assoc (.comp (.comp R S) T) (.comp R (.comp S T))
+  | comp {A B C : Obj} {R R' : Tm A B} {S S' : Tm B C} : Tm.Assoc R R' → Tm.Assoc S S' →
+      Tm.Assoc (.comp R S) (.comp R' S')
+
+/-- `t`'s spine, through `arg`'s function and `conv`, is the variable `k`: there `argDen` reads `𝟘`, not the
+    meaning of what fills `k`, so `Tm.Fills.arg` keeps the hole out of a spine. -/
+def Tm.spineIs (k : Nat) : {A B : Obj} → Tm A B → Bool
+  | _, _, .var j => j == k
+  | _, _, .arg f _ => f.spineIs k
+  | _, _, .conv R => R.spineIs k
+  | _, _, _ => false
+
+/-- `a` is the context `C` with its variable `k`, at `u`'s objects, filled by `u`, up to bracketing: what `holes`
+    splits a calc step into, a derivation `certifyCalc` builds along the split, so `Tm.Fills.den` gives the step
+    from the context read at `u` with no reading of either. A binder on the way to the hole binds no variable of
+    `u`; a part without `k` is kept. -/
+inductive Tm.Fills (k : Nat) {X Y : Obj} (u : Tm X Y) : {A B : Obj} → Tm A B → Tm A B → Prop
+  | hit : Tm.Fills k u (.var k) u
+  | keep {A B : Obj} (t : Tm A B) : t.fv.contains k = false → Tm.Fills k u t t
+  | reassoc {A B : Obj} {C a a' : Tm A B} : Tm.Fills k u C a → Tm.Assoc a a' → Tm.Fills k u C a'
+  | top {A B : Obj} {V V' : Tm B B} : Tm.Fills k u V V' → Tm.Fills k u (.top (A := A) V) (.top V')
+  | comp {A B C : Obj} {R R' : Tm A B} {S S' : Tm B C} : Tm.Fills k u R R' → Tm.Fills k u S S' →
+      Tm.Fills k u (.comp R S) (.comp R' S')
+  | conv {A B : Obj} {R R' : Tm A B} : Tm.Fills k u R R' → Tm.Fills k u (.conv R) (.conv R')
+  | meet {A B : Obj} {R R' S S' : Tm A B} : Tm.Fills k u R R' → Tm.Fills k u S S' →
+      Tm.Fills k u (.meet R S) (.meet R' S')
+  | join {A B : Obj} {R R' S S' : Tm A B} : Tm.Fills k u R R' → Tm.Fills k u S S' →
+      Tm.Fills k u (.join R S) (.join R' S')
+  | diff {A B : Obj} {R R' S S' : Tm A B} : Tm.Fills k u R R' → Tm.Fills k u S S' →
+      Tm.Fills k u (.diff R S) (.diff R' S')
+  | ldiv {A B C : Obj} {R R' : Tm A B} {S S' : Tm A C} {U U' : Tm B B} {V V' : Tm C C} : Tm.Fills k u R R' →
+      Tm.Fills k u S S' → Tm.Fills k u U U' → Tm.Fills k u V V' → Tm.Fills k u (.ldiv R S U V) (.ldiv R' S' U' V')
+  | rdiv {A B C : Obj} {R R' : Tm A C} {S S' : Tm B C} {U U' : Tm A A} {V V' : Tm B B} : Tm.Fills k u R R' →
+      Tm.Fills k u S S' → Tm.Fills k u U U' → Tm.Fills k u V V' → Tm.Fills k u (.rdiv R S U V) (.rdiv R' S' U' V')
+  | pair {A B C : Obj} {R R' : Tm A B} {S S' : Tm A C} : Tm.Fills k u R R' → Tm.Fills k u S S' →
+      Tm.Fills k u (.pair R S) (.pair R' S')
+  | lam {A B : Obj} {R R' : Tm A B} : Tm.Fills k u R R' → Tm.Fills k u (.lam R) (.lam R')
+  | foldr {E V : Obj} {e e' : Tm V V} {S S' : Tm (.prod E V) V} : Tm.Fills k u e e' → Tm.Fills k u S S' →
+      Tm.Fills k u (.foldr e S) (.foldr e' S')
+  | fold {E V : Obj} {e e' : Tm V V} {S S' : Tm (.prod V E) V} : Tm.Fills k u e e' → Tm.Fills k u S S' →
+      Tm.Fills k u (.fold e S) (.fold e' S')
+  | arg {A B C D : Obj} {f f' : Tm A B} {x x' : Tm C D} : f.spineIs k = false → Tm.Fills k u f f' →
+      Tm.Fills k u x x' → Tm.Fills k u (.arg f x) (.arg f' x')
+  | nu {A B : Obj} (j : Nat) {S S' b b' : Tm A B} : (j == k) = false → u.fv.contains j = false →
+      Tm.Fills k u S S' → Tm.Fills k u b b' → Tm.Fills k u (.nu j S b) (.nu j S' b')
+  | mu {A B : Obj} (j : Nat) (w : String) (n : Nat) {b b' : Tm A B} : (j == k) = false →
+      u.fv.contains j = false → Tm.Fills k u b b' → Tm.Fills k u (.mu j w n b) (.mu j w n b')
+  | hylo {A B : Obj} (j : Nat) (w : String) {b b' : Tm A B} : (j == k) = false → u.fv.contains j = false →
+      Tm.Fills k u b b' → Tm.Fills k u (.hylo j w b) (.hylo j w b')
+
 /-- `t` with each variable `k` at `A ⟶ B` replaced by `σ k A B` where that is `some`: a binder keeps its own variable,
     a call's body (closed) is kept. `hd`: `t` is a spine (`Tm.argDen`), where a variable stays, since a spine headed by a
     variable means `𝟘`. -/

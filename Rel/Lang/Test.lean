@@ -7,6 +7,7 @@ public import Rel.Lang.Test.RoundTrip
 public import Rel.Lang.Test.Lists
 public import Rel.Lang.Test.Arith
 public import Rel.Lang.Test.Literals
+public import Rel.Lang.Test.CutSound
 public import Rel.Lang.Test.Chs
 public import Rel.Lang.Test.Prelude
 public import Rel.Lang.Test.Fixpoints

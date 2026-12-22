@@ -97,6 +97,6 @@ def cJM : Obj.one ⟶ Obj.long := count 𝟙 (j (under zM {((), 50)}) yL xL)
 def sJM : Obj.one ⟶ M := jSum (under zM {((), 50)}) yL xL
 -- group `j` is key `j`: `(j, 10j + 4500)`
 def agM : Obj.long ⟶ M × M := aggSum (under zM {((), 50)}) xL
-def agME : M ⟶ M × M := aggE (under zM {((), 50)}) {((), 10)} {((), 4500)}
+def agME : M ⟶ M × M := M.U ≫ aggE (under zM {((), 50)}) {((), 10)} {((), 4500)}
 
 end Rel.Lang.TestFrameScale

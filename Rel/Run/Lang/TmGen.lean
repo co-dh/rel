@@ -1118,6 +1118,9 @@ instance : ToExpr Prim where
       toExpr r.sorted, toExpr r.map, toExpr r.convArg]
   toTypeExpr := mkConst ``Prim
 
+/-- The key of `R ≫ S` at `A ⟶ B ⟶ C` from theirs: `tmE`'s `.comp` clause, which `Tm.runsL` extends one factor at a time. -/
+def compE (A B C : Obj) (r s : Lean.Expr) : Lean.Expr := g ``Tm.comp #[oE A, oE B, oE C, r, s]
+
 /-- `t` as the `Expr` that builds it, constructor by constructor, its objects by `oE` and a constant by `relE`,
     `valsE`; a call by its key. Not a `ToExpr`: it fails where those do (a symbol, general or ALP payload is not
     rebuilt). -/
@@ -1129,7 +1132,7 @@ def tmE : {A B : Obj} → Tm A B → LitM Lean.Expr
   | _, _, .top (A := A) (B := B) V => return g ``Tm.top #[oE A, oE B, ← tmE V]
   | _, _, .outl (A := A) (B := B) => return g ``Tm.outl #[oE A, oE B]
   | _, _, .outr (A := A) (B := B) => return g ``Tm.outr #[oE A, oE B]
-  | _, _, .comp (A := A) (B := B) (C := C) R S => return g ``Tm.comp #[oE A, oE B, oE C, ← tmE R, ← tmE S]
+  | _, _, .comp (A := A) (B := B) (C := C) R S => return compE A B C (← tmE R) (← tmE S)
   | _, _, .conv (A := A) (B := B) R => return g ``Tm.conv #[oE A, oE B, ← tmE R]
   | _, _, .meet (A := A) (B := B) R S => return g ``Tm.meet #[oE A, oE B, ← tmE R, ← tmE S]
   | _, _, .join (A := A) (B := B) R S => return g ``Tm.join #[oE A, oE B, ← tmE R, ← tmE S]
@@ -1236,17 +1239,231 @@ where
   termination_by t.size
   decreasing_by assumption
 
-/-- The matchers a part is read by: `p` is a call of an entry with parameters given all of them (`Tm.headArgs`) that
-    needs no keys, reads only the parameters `ks`, none a binder `bv` binds, and that `Tm.peel`, `Tm.corefl?`,
-    `Tm.keep?` and `Tm.sel?` read as they read a variable, so putting a variable for it changes no fused kernel. -/
+/-! ### Shared first factors: a run of a chain's first factors that heads two chains is one part -/
+
+/-- The number of factors of `t`'s composition, whatever its bracketing. -/
+def Tm.facts : {A B : Obj} → Tm A B → Nat
+  | _, _, .comp R S => R.facts + S.facts
+  | _, _, _ => 1
+
+/-- `t`'s first `k` factors and the rest, each bracketed as in `t`, with the rebracketing: none unless
+    `0 < k < t.facts`. -/
+def Tm.splitAt (k : Nat) : {A B : Obj} → (t : Tm A B) →
+    Option ((M : Obj) × (P : Tm A M) × (Q : Tm M B) ×' Tm.Assoc t (.comp P Q))
+  | _, _, .comp (B := M) R S =>
+    if k = R.facts then some ⟨M, R, S, .refl _⟩
+    else if k < R.facts then (R.splitAt k).map fun ⟨N, P, Q, h⟩ =>
+      ⟨N, P, .comp Q S, .trans (.comp h (.refl S)) (.assoc P Q S)⟩
+    else (S.splitAt (k - R.facts)).map fun ⟨N, P, Q, h⟩ =>
+      ⟨N, .comp R P, Q, .trans (.comp (.refl R) h) (.symm (.assoc R P Q))⟩
+  | _, _, _ => none
+
+/-- `L ≫ S` with `S`'s factors appended one by one, nested left. -/
+def Tm.appL : {A M B : Obj} → (L : Tm A M) → (S : Tm M B) → (u : Tm A B) ×' Tm.Assoc (.comp L S) u
+  | _, _, _, L, .comp S₁ S₂ =>
+    let ⟨v, h₁⟩ := Tm.appL L S₁
+    let ⟨w, h₂⟩ := Tm.appL v S₂
+    ⟨w, .trans (.symm (.assoc L S₁ S₂)) (.trans (.comp h₁ (.refl S₂)) h₂)⟩
+  | _, _, _, L, S => ⟨.comp L S, .refl _⟩
+
+/-- `t`'s composition nested left, so each run of its first factors is a part. -/
+def Tm.assocL : {A B : Obj} → (t : Tm A B) → (u : Tm A B) ×' Tm.Assoc t u
+  | _, _, .comp R S => let ⟨l, h⟩ := R.assocL; let ⟨u, h₂⟩ := Tm.appL l S; ⟨u, .trans (.comp h (.refl S)) h₂⟩
+  | _, _, t => ⟨t, .refl t⟩
+
+/-- `t` with its first `j` factors one part nested left (`Tm.assocL`), the rest as bracketed in `t`; all of `t`
+    nested left where `j` is not below its factors. -/
+def Tm.headL (j : Nat) {A B : Obj} (t : Tm A B) : (u : Tm A B) ×' Tm.Assoc t u :=
+  match t.splitAt j with
+  | some ⟨_, P, Q, h⟩ => let ⟨P', h'⟩ := P.assocL; ⟨.comp P' Q, .trans h (.comp h' (.refl Q))⟩
+  | none => t.assocL
+
+/-- `t` with each chain `sel` answers `j` for rebracketed by `Tm.headL j`, outside every binder's body, with the
+    evidence that `k`, read nowhere in `t`, is filled nowhere (`Tm.Fills` without a hole): `sel` reads each
+    chain as written, `inC` marks a node inside one. -/
+def Tm.rebr {m : Type → Type} [Monad m] (sel : {A B : Obj} → Tm A B → m (Option Nat)) (k : Nat) {X Y : Obj}
+    (u : Tm X Y) (inC : Bool) : {A B : Obj} → (t : Tm A B) → OptionT m ((t' : Tm A B) ×' Tm.Fills k u t t')
+  | _, _, .comp R S => do
+    let ⟨R', hR⟩ ← Tm.rebr sel k u true R
+    let ⟨S', hS⟩ ← Tm.rebr sel k u true S
+    if inC then return ⟨_, .comp hR hS⟩
+    let s : Option Nat ← OptionT.lift (sel (.comp R S))
+    match s with
+    | none => return ⟨_, .comp hR hS⟩
+    | some j => let ⟨w, h⟩ := (Tm.comp R' S').headL j; return ⟨w, .reassoc (.comp hR hS) h⟩
+  | _, _, .top V => do let ⟨_, h⟩ ← Tm.rebr sel k u false V; return ⟨_, .top h⟩
+  | _, _, .conv R => do let ⟨_, h⟩ ← Tm.rebr sel k u false R; return ⟨_, .conv h⟩
+  | _, _, .lam R => do let ⟨_, h⟩ ← Tm.rebr sel k u false R; return ⟨_, .lam h⟩
+  | _, _, .meet R S => do
+    let ⟨_, h₁⟩ ← Tm.rebr sel k u false R; let ⟨_, h₂⟩ ← Tm.rebr sel k u false S; return ⟨_, .meet h₁ h₂⟩
+  | _, _, .join R S => do
+    let ⟨_, h₁⟩ ← Tm.rebr sel k u false R; let ⟨_, h₂⟩ ← Tm.rebr sel k u false S; return ⟨_, .join h₁ h₂⟩
+  | _, _, .diff R S => do
+    let ⟨_, h₁⟩ ← Tm.rebr sel k u false R; let ⟨_, h₂⟩ ← Tm.rebr sel k u false S; return ⟨_, .diff h₁ h₂⟩
+  | _, _, .pair R S => do
+    let ⟨_, h₁⟩ ← Tm.rebr sel k u false R; let ⟨_, h₂⟩ ← Tm.rebr sel k u false S; return ⟨_, .pair h₁ h₂⟩
+  | _, _, .foldr e S => do
+    let ⟨_, h₁⟩ ← Tm.rebr sel k u false e; let ⟨_, h₂⟩ ← Tm.rebr sel k u false S; return ⟨_, .foldr h₁ h₂⟩
+  | _, _, .fold e S => do
+    let ⟨_, h₁⟩ ← Tm.rebr sel k u false e; let ⟨_, h₂⟩ ← Tm.rebr sel k u false S; return ⟨_, .fold h₁ h₂⟩
+  | _, _, .ldiv R S U V => do
+    let ⟨_, h₁⟩ ← Tm.rebr sel k u false R; let ⟨_, h₂⟩ ← Tm.rebr sel k u false S
+    let ⟨_, h₃⟩ ← Tm.rebr sel k u false U; let ⟨_, h₄⟩ ← Tm.rebr sel k u false V; return ⟨_, .ldiv h₁ h₂ h₃ h₄⟩
+  | _, _, .rdiv R S U V => do
+    let ⟨_, h₁⟩ ← Tm.rebr sel k u false R; let ⟨_, h₂⟩ ← Tm.rebr sel k u false S
+    let ⟨_, h₃⟩ ← Tm.rebr sel k u false U; let ⟨_, h₄⟩ ← Tm.rebr sel k u false V; return ⟨_, .rdiv h₁ h₂ h₃ h₄⟩
+  | _, _, .arg g x => do
+    if hg : g.spineIs k = false then
+      let ⟨_, h₁⟩ ← Tm.rebr sel k u false g; let ⟨_, h₂⟩ ← Tm.rebr sel k u false x; return ⟨_, .arg hg h₁ h₂⟩
+    else failure
+  | _, _, .nu j S b => do
+    if h : (j == k) = false ∧ u.fv.contains j = false ∧ b.fv.contains k = false then
+      let ⟨_, hS⟩ ← Tm.rebr sel k u false S; return ⟨_, .nu j h.1 h.2.1 hS (.keep b h.2.2)⟩
+    else failure
+  | _, _, t => if h : t.fv.contains k = false then return ⟨t, .keep t h⟩ else failure
+
+/-- The run of the first `j` factors of `t` nested left, `Tm.headL j`'s part, as a term. -/
+def Tm.headPart (j : Nat) {A B : Obj} (t : Tm A B) : Res :=
+  match t.splitAt j with
+  | some ⟨M, P, _, _⟩ => ⟨A, M, P.assocL.1⟩
+  | none => ⟨A, B, t.assocL.1⟩
+
+/-- The last factor of a composition. -/
+def Tm.lastF : {A B : Obj} → Tm A B → (X : Obj) × Tm X B
+  | _, _, .comp _ S => S.lastF
+  | A, _, t => ⟨A, t⟩
+
+/-- The first factor of a composition. -/
+def Tm.firstF : {A B : Obj} → Tm A B → (Y : Obj) × Tm A Y
+  | _, _, .comp R _ => R.firstF
+  | _, B, t => ⟨B, t⟩
+
+/-- Whether a fused kernel reads `p` as written (`Tm.map?`, `Tm.sel?`, `Tm.keep?`, `Tm.corefl?`), so that a slot or a
+    variable put for it would run it unfused. -/
+def Tm.fused (D : Defs) (hw : Defs.wf D = true) (fm : Calls fun A B => Option (FiltFn A B)) (cf : Calls fun _ _ => Bool)
+    {A B : Obj} (p : Tm A B) : Bool :=
+  p.map?.isSome || p.sel?.isSome || (p.keep? D hw fm).isSome ||
+    (if h : A = B then ((h ▸ p : Tm B B).corefl? cf).isSome else false)
+
+/-- Where a run of first factors of a chain in the body `i` (parameters `ks`, binders `bv`) is computed once, given its
+    demand bit `d` and its free variables `fv`: `none` closed, one slot of the program; `some i` reading only the
+    parameters, once per call of that entry (each instance of a generic entry its own body, so the scope is the body's
+    place, not its name). -/
+def Tm.preScope (i : Nat) (ks bv : List Nat) (d : Bool) (fv : List Nat) : Option (Option Nat) :=
+  if d then none
+  else if fv.isEmpty then some none
+  else if fv.all ks.contains && !fv.any bv.contains then some (some i) else none
+
+/-- A run of first factors nested left, with its key (`tmE`) and its free variables (`Tm.fv`). -/
+abbrev Run := Res × Option Lean.Expr × List Nat
+
+/-- `t`'s key, or none where `tmE` fails (the literals then as they were). -/
+def Tm.key? {A B : Obj} (t : Tm A B) : StateM Expand.Lits (Option Lean.Expr) := fun l =>
+  match (Expand.tmE t).run l with | .ok (k, l) => (some k, l) | .error _ => (none, l)
+
+/-- The runs of `L ≫ S`'s first factors longer than `L` (key `kL`, free variables `fL`), newest first onto `acc`, each
+    from the one before and one factor of `S` (`tmE`'s and `Tm.fv`'s `.comp` clauses), and `L ≫ S` nested left. -/
+def Tm.runsL {A M : Obj} (L : Tm A M) (kL : Option Lean.Expr) (fL : List Nat) :
+    {B : Obj} → Tm M B → List Run → StateM Expand.Lits ((Tm A B × Option Lean.Expr × List Nat) × List Run)
+  | _, .comp S₁ S₂, acc => do let ((L₁, k₁, f₁), acc) ← Tm.runsL L kL fL S₁ acc; Tm.runsL L₁ k₁ f₁ S₂ acc
+  | B, S, acc => do
+    let k ← match kL with | some a => pure ((← S.key?).map (Expand.compE A M B a)) | none => pure none
+    let f := fL ++ S.fv
+    return ((.comp L S, k, f), (⟨A, B, .comp L S⟩, k, f) :: acc)
+
+/-- Every run of two or more of `t`'s first factors nested left, the longest first (the `j`-th from the end is
+    `Tm.headPart (j + 1)`) with its key and free variables, in one pass over the factors; and `t` nested left
+    (`Tm.assocL`) with its own. -/
+def Tm.runs : {A B : Obj} → Tm A B → StateM Expand.Lits ((Tm A B × Option Lean.Expr × List Nat) × List Run)
+  | _, _, .comp R S => do let ((L, k, f), acc) ← R.runs; Tm.runsL L k f S acc
+  | _, _, t => do let k ← t.key?; return ((t, k, t.fv), [])
+
+/-- Whether cutting `t` after its `j`-th factor leaves every fused kernel (`Tm.fused`): neither the part nor the two
+    factors across the cut are read by one. -/
+def Tm.preOk (D : Defs) (hw : Defs.wf D = true) (fm : Calls fun A B => Option (FiltFn A B)) (cf : Calls fun _ _ => Bool)
+    (j : Nat) {A B : Obj} (t : Tm A B) : Bool :=
+  !(t.headPart j).2.2.fused D hw fm cf && match t.splitAt j with
+    | some ⟨_, P, Q, _⟩ => !(Tm.comp P.lastF.2 Q.firstF.2).fused D hw fm cf
+    | none => true
+
+/-- Each run of first factors by its scope (`Tm.preScope`) and key (`tmE`): the distinct chains it heads. -/
+abbrev PreCnt := Std.HashMap (Option Nat × Lean.Expr) (List (Option Nat × Lean.Expr))
+
+/-- The matchers a part is read by: `p` needs no keys, reads only the parameters `ks`, none a binder `bv` binds, no fused
+    kernel reads it (`Tm.fused`), and it is a call of an entry with parameters given all of them (`Tm.headArgs`) that
+    `Tm.peel` reads as it reads a variable, or a composition reading a parameter (`Code.sharePre`'s run of first
+    factors; `Tm.peel` reads no composition), so putting a variable for it changes no fused kernel. -/
 def Tm.cuttable (D : Defs) (hw : Defs.wf D = true) (fm : Calls fun A B => Option (FiltFn A B))
     (cf : Calls fun _ _ => Bool) (cd : CallDem) (ks bv : List Nat) {A B : Obj} (p : Tm A B) : Bool :=
-  match p.headArgs with
-  | some (c, os, n) => n != 0 && (match D.find? c os A B with | some (ks', _, _) => ks'.length == n | none => false) &&
-      !p.dem (Dem.empty cd) [] && p.fv.all ks.contains && !p.fv.any bv.contains &&
-      (Tm.peel D hw p).1.headArgs == some (c, os, n) && (p.keep? D hw fm).isNone && p.sel?.isNone &&
-      (if h : A = B then ((h ▸ p : Tm B B).corefl? cf).isNone else true)
-  | none => false
+  !p.dem (Dem.empty cd) [] && p.fv.all ks.contains && !p.fv.any bv.contains && !p.fused D hw fm cf &&
+  match p with
+  | .comp .. => !p.fv.isEmpty
+  | _ => match p.headArgs with
+    | some (c, os, n) => n != 0 && (match D.find? c os A B with | some (ks', _, _) => ks'.length == n | none => false) &&
+        (Tm.peel D hw p).1.headArgs == some (c, os, n)
+    | none => false
+
+/-- The distinct chains each run of first factors of the chain `t` (in the body `c`) heads, by the run's scope and key
+    (`tmE`): two copies of a chain that numbering (closed) or `Entry.cut` (`Tm.cuttable`) computes once are one, each
+    copy of any other chain its own (the copy count `m`), as is a copy that is the body `rk` itself, which numbering keeps
+    (`Tm.number`'s `hd`). A run with no key (a symbol, general or ALP payload) is counted nowhere, so never shared. -/
+def Tm.preCount (D : Defs) (hw : Defs.wf D = true) (fm : Calls fun A B => Option (FiltFn A B))
+    (cf : Calls fun _ _ => Bool) (cd : CallDem) (c : Nat) (ks bv : List Nat) (rk : Option Lean.Expr) {A B : Obj}
+    (t : Tm A B) : StateM (Expand.Lits × PreCnt × Nat) (Option Nat) := do
+  let (l, n, m) ← get
+  let (rs, l) := (Prod.snd <$> t.runs).run l
+  let some (⟨_, _, w⟩, some key, wf) := rs.head? | return none
+  -- a run's demand bit is its first factor's (`Tm.dem`'s `.comp` clause)
+  let d := t.firstF.2.dem (Dem.empty cd) []
+  let ck : Option Nat × Lean.Expr := match Tm.preScope c ks bv d wf with
+    | some none => if rk == some key then (none, .bvar m) else (none, key)
+    | some (some i) => if Tm.cuttable D hw fm cf cd ks bv w then (some i, key) else (some i, .bvar m)
+    | none => (none, .bvar m)
+  let n := rs.foldl (fun n (_, k?, f) => match Tm.preScope c ks bv d f, k? with
+    | some sc, some key => let cs := n.getD (sc, key) []; if cs.contains ck then n else n.insert (sc, key) (ck :: cs)
+    | _, _ => n) n
+  set (l, n, m + 1)
+  return none
+
+/-- The longest run of first factors of the chain `t` (in the body `c`) that heads two distinct chains (`Tm.preCount`'s
+    `n`) and that no fused kernel reads (`Tm.preOk`); a run refused leaves the next shorter one to try. -/
+def Tm.preSel (D : Defs) (hw : Defs.wf D = true) (fm : Calls fun A B => Option (FiltFn A B)) (cf : Calls fun _ _ => Bool)
+    (cd : CallDem) (n : PreCnt) (c : Nat) (ks bv : List Nat) {A B : Obj} (t : Tm A B) : StateM Expand.Lits (Option Nat) := do
+  let rs := (← t.runs).2
+  let d := t.firstF.2.dem (Dem.empty cd) []
+  for ((_, k?, f), i) in rs.zipIdx do
+    if let (some sc, some key) := (Tm.preScope c ks bv d f, k?) then
+      if (n.getD (sc, key) []).length ≥ 2 && t.preOk D hw fm cf (rs.length + 1 - i) then return some (rs.length + 1 - i)
+  return none
+
+/-- `D` with each chain's longest shared run of first factors (`Tm.preSel`) one part nested left (`Tm.headL`), outside
+    binder bodies: numbering then makes a closed one one slot, `Entry.cut` one reading only its entry's parameters one
+    argument. Each body means what it meant: `Tm.rebr`'s evidence with its `k` read nowhere (`Tm.Fills.den_fresh`). A
+    body already read by an entry-body reader (`filterBody?`, `joinBody?`, `ascFn?`) reads each parameter once, so no
+    run of it is shared and it is not changed. The table's entries only, not a program's terms: a term inlines the
+    entries it reads, so keying its runs at every depth cost TestFrameQuery 4x the command's heartbeats. -/
+def Code.sharePre (D : Defs) : Defs :=
+  if hw : Defs.wf D = true then
+    let fm := Defs.filt D hw; let cf := Defs.corefl D
+    let cd := Held.dem (D.reverse.foldl (fun d e => Held.push Entry.demFn e d) [])
+    let fresh {A B : Obj} (t : Tm A B) := (t.fv ++ t.bv).foldl max 0 + 1
+    -- a body that is a chain numbering keeps whole (`Tm.number`'s `hd`), so its copies count apart
+    let rk {A B : Obj} (t : Tm A B) (l : Expand.Lits) : Option Lean.Expr := match t with
+      | .comp .. => ((Expand.tmE (t.headPart t.facts).2.2).run l).toOption.map (·.1)
+      | _ => none
+    -- `bv` and the root key read once per body, outside the selector `rebr` calls at every chain
+    let (l, n, _) := D.zipIdx.foldl (fun s (e, i) =>
+      let bv := e.t.bv; let r := rk e.t s.1
+      ((Tm.rebr (fun {_ _} u => Tm.preCount D hw fm cf cd i e.ks bv r u) (fresh e.t) (Tm.id (A := .one))
+        false e.t).run.run s).2) ({}, {}, 0)
+    -- `rebr` fails only where its `k` is read, and `fresh t` is read nowhere in `t`: the body kept as it is there
+    let go (i : Nat) (e : Entry) : StateM Expand.Lits Entry := do
+      let bv := e.t.bv
+      let r ← (Tm.rebr (fun {_ _} u => Tm.preSel D hw fm cf cd n i e.ks bv u) (fresh e.t) (Tm.id (A := .one)) false e.t).run
+      return { e with t := (r.map (·.1)).getD e.t }
+    (D.zipIdx.mapM fun (e, i) => go i e).run' l
+  else D
+
 
 /-- Why the entry `e` is not cut (`none`: no part is read twice), or its cut: the derived entry `(e.c ++ _part, e.os)` whose body is `e`'s with each
     part read twice or more (`Tm.cuttable`, by its key `tmE`) a fresh variable `lᵢ`, and `e`'s new body, that entry
@@ -1304,6 +1521,8 @@ def Defs.uncut (D : Defs) : List (Lean.Name × String) :=
     first, its new slots just older than it, then the terms. The table (`Code.ofDefs`) computes each slot and entry
     once per program: `emit` builds it once per program, as the constant `n.shares`. -/
 def Code.program (D : Defs) (ds : List Res) : Defs × List Res :=
+  -- the shared runs of first factors made parts first, so the cut and the numbering below share them
+  let D := Code.sharePre D
   -- the matchers' readings of `D` built once, not per entry
   let cutE : CallDem → Nat → (e : Entry) → StateM Expand.Lits (Except (Option String) (Entry × Tm e.A e.B)) :=
     if hw : Defs.wf D = true then let fm := Defs.filt D hw; let cf := Defs.corefl D; fun cd r e => Entry.cut D hw fm cf cd r e
@@ -1334,6 +1553,15 @@ def Code.program (D : Defs) (ds : List Res) : Defs × List Res :=
   let D : Defs := [⟨`g, [], [1], .long, .long, b 1⟩, ⟨`f, [], [0], .long, .long, b 0⟩]
   let (D', _) := Code.program D []
   D'.length == 4 && Defs.wf D'
+
+-- a closed run of first factors heading two chains is one slot (`Code.sharePre`): bracketed right, neither chain has
+-- it as a part
+#guard
+  let P : Tm .long .long := .conv .zero
+  let D : Defs := [⟨`g, [], [1], .long, .long, .comp P (.comp P (.meet (.var 1) (.var 1)))⟩,
+    ⟨`f, [], [0], .long, .long, .comp P (.comp P (.var 0))⟩]
+  let (D', _) := Code.program D []
+  Defs.wf D' && D'.any fun e => e.c.slot?.isSome && match e.t with | .comp .. => true | _ => false
 
 /-- Why `D` is not `Defs.wf`: the first entry whose key an entry after it has, or whose body calls a key none has. -/
 def Defs.wfErr : Defs → Option String

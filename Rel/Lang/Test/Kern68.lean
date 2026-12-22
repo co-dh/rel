@@ -41,7 +41,7 @@ def f8 : N ⟶ N := x ≫ ⦇zr, ⊥⦈
 def f9 : N ⟶ N := z ≫ x ≫ ⦇zr, plus⦈
 def p (R : N ⟶ N) : N ⟶ N := ran (x ≫ ⦇zr, π₁ ⊔ π₂ ≫ R⦈)
 def Fm : K ⟶ N × N := {(0, (1, 2)), (0, (2, 3)), (1, (3, 3)), (2, (1, 1))}
-def pF : K ⟶ N × N := fam fun k => p (fib Fm k)
+def pF : K ⟶ N × N := K.U ≫ fam fun k => p (fib Fm k)
 def pr : N ⟶ N.L := x ≫ «prefix»
 def su : N ⟶ N.L := x ≫ suffix
 -- a sum side read by its two summands, `[𝟙,𝟘]` and `[𝟘,𝟙]`, since a literal writes no `inl`/`inr`
@@ -104,7 +104,8 @@ def suE : N ⟶ N.L := {(1, [3, 1, 2]), (1, [1, 2]), (1, [2]), (1, []), (2, []),
 #guard (do pure ((← prog.f7.map Tab.toList).isPerm (← prog.f7E.map Tab.toList))).toOption == some true
 #guard (do pure ((← prog.f8.map Tab.toList).isPerm (← prog.f8E.map Tab.toList))).toOption == some true
 #guard (do pure ((← prog.Fm.map Tab.toList).isPerm (← prog.FmE.map Tab.toList))).toOption == some true
-#guard (do pure ((← prog.pF.map Tab.toList).isPerm (← prog.pFE.map Tab.toList))).toOption == some true
+-- `pF`'s table may repeat a row, and its meaning is the set: compared canonical
+#guard (do pure ((← prog.pF >>= Tab.canon).toList.isPerm (← prog.pFE.map Tab.toList))).toOption == some true
 #guard (do pure ((← prog.pr.map Tab.toList).isPerm (← prog.prE.map Tab.toList))).toOption == some true
 #guard (do pure ((← prog.su.map Tab.toList).isPerm (← prog.suE.map Tab.toList))).toOption == some true
 #guard (prog.z.map Tab.toList).toOption == some []

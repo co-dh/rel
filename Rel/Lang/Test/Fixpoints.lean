@@ -20,11 +20,11 @@ def cE : N ⟶ N := {(0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (0, 1), (0, 2), (0,
 -- `R*` (the prelude's `star`) against the hand-written `μ` and its value; `R°*` and `R*°` against its converse; `X`, a
 -- name of the program, is not captured by the `μ` of `(R X)*` (`star`)
 def X : N ⟶ N := {(3, 4)}
-def rs : N ⟶ N := star R
-def rcs : N ⟶ N := star R°
-def rsc : N ⟶ N := (star R)°
+def rs : N ⟶ N := N.U ≫ star R
+def rcs : N ⟶ N := N.U ≫ star R°
+def rsc : N ⟶ N := N.U ≫ (star R)°
 def cc : N ⟶ N := c°
-def rx : N ⟶ N := star (R ≫ X)
+def rx : N ⟶ N := N.U ≫ star (R ≫ X)
 def rxMu : N ⟶ N := Core.Rel.mu fun Z => N.U ≫ (𝟙 ⊔ R ≫ X ≫ Z)
 def rxE : N ⟶ N := {(0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (2, 4)}
 -- the points with an infinite `R`-path: the rounds from `𝟙` written out, which stop changing at the second (`infPath`)

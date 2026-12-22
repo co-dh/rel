@@ -48,8 +48,8 @@ end Rel.TestWumpus.stench
 namespace Rel.TestWumpus.wmay
 open Rel Rel.Prog Rel.Prelude Rel.Programs.wumpus
 
-def wmay' : N ⟶ Obj.one × C := wmay⟪S⟫
-def wcand' : N ⟶ Obj.one × C := wcand⟪V, S⟫
+def wmay' : N ⟶ Obj.one × C := N.U ≫ wmay⟪S⟫
+def wcand' : N ⟶ Obj.one × C := N.U ≫ wcand⟪V, S⟫
 
 #rel_compile given
 
@@ -63,8 +63,8 @@ end Rel.TestWumpus.wmay
 namespace Rel.TestWumpus.wumpus
 open Rel Rel.Prog Rel.Prelude Rel.Programs.wumpus
 
-def wumpus' : N ⟶ C × C := wumpusCell⟪V, S⟫
-def noWumpus' : N ⟶ C × C := noWumpus⟪V, S⟫
+def wumpus' : N ⟶ C × C := N.U ≫ wumpusCell⟪V, S⟫
+def noWumpus' : N ⟶ C × C := N.U ≫ noWumpus⟪V, S⟫
 
 #rel_compile given
 

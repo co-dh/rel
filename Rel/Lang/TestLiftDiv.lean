@@ -32,12 +32,12 @@ def Sk : K ⟶ N × N := {(0, (0, 0)), (0, (1, 1)), (1, (0, 1))}
 def rd (R S : N ⟶ N) : N ⟶ N := N.U ≫ (R / S) ≫ N.U
 def ld (R S : N ⟶ N) : N ⟶ N := N.U ≫ (R \ S) ≫ N.U
 def sd (R S : N ⟶ N) : N ⟶ N := N.U ≫ symDiv R S ≫ N.U
-def rdK : K ⟶ N × N := rd⟪Rk, Sk⟫
-def ldK : K ⟶ N × N := ld⟪Rk, Sk⟫
-def sdK : K ⟶ N × N := sd⟪Rk, Sk⟫
+def rdK : K ⟶ N × N := K.U ≫ rd⟪Rk, Sk⟫
+def ldK : K ⟶ N × N := K.U ≫ ld⟪Rk, Sk⟫
+def sdK : K ⟶ N × N := K.U ≫ sd⟪Rk, Sk⟫
 -- any body at the key, and a call given a family and a closed relation (`S₀` at every key)
-def rdBody : K ⟶ N × N := fam fun k => N.U ≫ (fib Rk k / fib Sk k) ≫ N.U
-def rdMix : K ⟶ N × N := fam fun k => rd (fib Rk k) S₀
+def rdBody : K ⟶ N × N := K.U ≫ fam fun k => N.U ≫ (fib Rk k / fib Sk k) ≫ N.U
+def rdMix : K ⟶ N × N := K.U ≫ fam fun k => rd (fib Rk k) S₀
 def rdMix₁ : N ⟶ N := N.U ≫ (R₁ / S₀) ≫ N.U
 
 #rel_compile prog
