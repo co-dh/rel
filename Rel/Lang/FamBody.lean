@@ -168,7 +168,7 @@ theorem Tm.uniIn_den (ρ : Val) {D : Defs} (hD : Callee.Tab ρ.δ D) {X Y : Obj}
     (t.uniIn D).den ρ = t.den ρ := by
   induction t with
   | pair P Q ihP ihQ | comp P Q ihP ihQ => simp only [Tm.uniIn, Tm.den, ihP, ihQ]
-  | call c cv os => exact Tm.expand_den ρ hD _
+  | call c cv os => simp only [Tm.uniIn, Tm.expand, Tm.unfold_den ρ hD]
   | _ => rfl
 
 /-- `t` is a universe as the plan reads one (`Tm.uniRun`), built of `uni`, `π₁`, `π₂`, so `Tm.WF` (`Tm.uniOnly_WF`). -/
