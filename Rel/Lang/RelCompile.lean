@@ -1982,17 +1982,28 @@ meta def planRun (n : Name) (r : Expand.Read) (lean : String → Option Name) : 
   let read ← ds.filterMapM fun (x, _) => do
     let some d := lean x | return none
     return (← srcOf? d).map fun r => (x, r.s)
-  let tabs ← read.mapM fun (_, s) => unsafe evalExpr Defs (mkConst ``Defs) (mkConst (s.getPrefix ++ `defs))
+  -- and each own definition with relation parameters at no object variable, run on tables (`emit`'s `c.run`)
+  let pars ← os.filterMapM fun o => do
+    let .str p x := o.const | return none
+    let some d := (if p == n && !o.params.isEmpty && o.gen.isEmpty then lean x else none) | return none
+    let some r ← srcOf? d | return none
+    if (← inferType (mkConst r.s)).isForall then return none
+    return some (o.const, x, d, r.s)
+  let tabs ← (read.map (·.2) ++ pars.map (·.2.2.2)).mapM fun (s : Name) =>
+    unsafe evalExpr Defs (mkConst ``Defs) (mkConst (s.getPrefix ++ `defs))
   let P := Defs.planAt <| (tabs.flatten ++ D).foldr (fun e acc => if acc.any (fun e' => e'.c == e.c && e'.os == e.os) then acc else e :: acc) []
   let cd := P.dem
   -- each definition on its own heartbeats, as `reifyAll` reads each: the reify before it spent the command's
-  let ds ← ds.mapM fun (x, w) => withCurrHeartbeats do
-    let some s := read.lookup x | return (x, w)
+  -- the term `s : Tm A B` as its value
+  let resOf (x : String) (s : Name) : MetaM Res := do
     let (``Tm, #[A, B]) := (← whnfR (← inferType (mkConst s))).getAppFnArgs
       | throwError "#rel_compile: `{x}` is closed, but {s} is no closed term `Tm A B`"
     let e := mkApp4 (mkConst ``Sigma.mk [0, 0]) o' (Expand.sigM ``Tm) A (mkApp4 (mkConst ``Sigma.mk [0, 0]) o'
       (.lam `B o' (mkApp2 (mkConst ``Tm) A (.bvar 0)) .default) B (mkConst s))
-    let v ← unsafe evalExpr Res (mkConst ``Res) e
+    unsafe evalExpr Res (mkConst ``Res) e
+  let ds ← ds.mapM fun (x, w) => withCurrHeartbeats do
+    let some s := read.lookup x | return (x, w)
+    let v ← resOf x s
     unless v.1 == w.1 && v.2.1 == w.2.1 do
       throwError "#rel_compile: `{x}`: {s} is at {repr v.1} ⟶ {repr v.2.1}, the program reads it at {repr w.1} ⟶ {repr w.2.1}"
     let p : Res := ⟨v.1, v.2.1, Tm.plan P v.2.2⟩
@@ -2014,6 +2025,19 @@ meta def planRun (n : Name) (r : Expand.Read) (lean : String → Option Name) : 
       if p.2.2.dem (Dem.empty cd) [] then h.putStrLn s!"  needs keys at {demLeaves ctors cd p}"
       if (← IO.getEnv "REL_PLAN_SHAPE").isSome then h.putStrLn s!"  plan {shape ctors 40 p}\n  build {shape ctors 40 w}"
     return (x, p)
+  -- each of `pars` its reified term planned (`n.d.s`), whose parameter `k` is the slot `k` its tables bind (`Once.binds`)
+  let os ← os.mapM fun o => withCurrHeartbeats do
+    let some (x, d, s) := pars.lookup o.const | return o
+    let v ← resOf x s
+    -- a constant at other objects or parameters is another form of the definition (a division's body at its pair,
+    -- `egli`; a call that fixed a parameter, `rk U`), built as the walk builds it
+    unless v.1 == o.res.1 && v.2.1 == o.res.2.1 do return o
+    let ps ← forallTelescope (← getConstInfo d).type fun xs _ => xs.toList.mapM fun y => do
+      let (``Hom, #[X, Y]) := (← inferType y).consumeMData.getAppFnArgs
+        | throwError "#rel_compile: `{x}`: its parameter {y} is no relation `X ⟶ Y`"
+      return (← unsafe evalExpr Obj o' X, ← unsafe evalExpr Obj o' Y)
+    unless ps.length == o.params.length do return o
+    return { o with res := ⟨v.1, v.2.1, Tm.plan P v.2.2⟩, params := (ps.zip o.params).map fun ((X, Y), (_, _, b)) => (X, Y, b) }
   let (kd, ds) := ds.partition fun (_, p) => p.2.2.dem (Dem.empty cd) []
   for (x, _) in kd do
     if io.any (fun | .output _ _ _ _ _ _ _ k => k == some (Parse.constOf n x) | _ => false) then
