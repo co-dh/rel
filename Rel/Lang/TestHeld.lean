@@ -67,4 +67,23 @@ meta def linear (what : String) (run : Nat → IO Unit) : IO Unit := do
     unless a ≤ 200 do throw (.userError s!"Defs.code: {a} allocations to read one slot twice: its code is built again")
   else throw (.userError "slotChain is not Defs.wf")
 
+
+-- `Entry.cut`: a call of an entry with parameters read twice in a body is computed once, through the derived entry
+-- `g._part` given `g`'s parameter and the call; a row's part (`dom x`, which `asc` reads by its form) stays inline;
+-- a parameter read at two pairs of objects leaves the body whole and is reported (`Defs.uncut`)
+#guard
+  let fx : Tm .long .long := .arg (.call `f none []) (.var (A := .long) (B := .long) 1)
+  let D : Defs := [⟨`g, [], [1], .long, .long, .join fx fx⟩, ⟨`f, [], [0], .long, .long, .var 0⟩]
+  let (D', _) := Code.program D []
+  Defs.wf D' && D'.any (·.c == `g._part) && Defs.uncut D == []
+#guard
+  let dx : Tm .long .long := .arg (.prim domRow) (.var (A := .long) (B := .long) 1)
+  let D : Defs := [⟨`g, [], [1], .long, .long, .join dx dx⟩]
+  (Code.program D []).1.length == 1
+#guard
+  let fx : Tm .long .long := .arg (.call `f none []) (.var (A := .long) (B := .long) 1)
+  let D : Defs := [⟨`g, [], [1], .long, .long, .join (.join fx fx) (.join (.var 1) (.comp (.var (A := .long) (B := .one) 1) (.top (A := .one) .id)))⟩,
+    ⟨`f, [], [0], .long, .long, .var 0⟩]
+  (Code.program D []).1.length == 2 && Defs.uncut D == [(`g, "parameter 1 read at two pairs of objects")]
+
 end Rel.Lang.TestHeld

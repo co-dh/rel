@@ -1205,14 +1205,120 @@ def Tm.number {A B : Obj} (t : Tm A B) (hd : Bool := false) : StateM Shares (Tm 
 termination_by t.size
 decreasing_by all_goals first | assumption | (simp only [Tm.size]; omega)
 
+/-- The entry a call given its arguments names, and how many it is given: `(c, os, n)` for `c` under `n` `arg`s. -/
+def Tm.headArgs : {A B : Obj} → Tm A B → Option (Lean.Name × List Obj × Nat)
+  | _, _, .call c _ os => some (c, os, 0)
+  | _, _, .arg f _ => f.headArgs.map fun (c, os, n) => (c, os, n + 1)
+  | _, _, _ => none
+
+/-- `t` with each part that `f` answers, at a non-head position (`Tm.subst`'s `hd`) and outside every binder's body,
+    replaced by `f`'s term, every other part walked into. A binder's body runs once per round or not at all, so
+    nothing in it is computed ahead of it. -/
+def Tm.walkCut {σ : Type} (f : {C D : Obj} → Tm C D → StateM σ (Option (Tm C D))) {A B : Obj} (t : Tm A B)
+    (hd : Bool := false) : StateM σ (Tm A B) := do
+  if !hd then if let some u ← f t then return u
+  match t with
+  | .arg g x => return .arg (← g.walkCut f true) (← x.walkCut f)
+  | .conv R => return .conv (← R.walkCut f hd)
+  | .nu k S b => return .nu k (← S.walkCut f) b
+  | .mu .. | .hylo .. | .call .. => pure t
+  | t => t.mapMSz fun c _ => c.walkCut f
+termination_by t.size
+decreasing_by all_goals first | assumption | (simp only [Tm.size]; omega)
+
+/-- The objects each variable of `t` is read at. -/
+def Tm.varPairs {A B : Obj} (t : Tm A B) : List (Nat × Obj × Obj) :=
+  (Id.run ((go t).run [])).2
+where
+  go {A B : Obj} (t : Tm A B) : StateM (List (Nat × Obj × Obj)) Unit := match t with
+    | .var (A := A) (B := B) k => modify ((k, A, B) :: ·)
+    | t => discard <| t.mapMSz fun c _ => do go c; pure c
+  termination_by t.size
+  decreasing_by assumption
+
+/-- The matchers a part is read by: `p` is a call of an entry with parameters given all of them (`Tm.headArgs`) that
+    needs no keys, reads only the parameters `ks`, none a binder `bv` binds, and that `Tm.peel`, `Tm.corefl?`,
+    `Tm.keep?` and `Tm.sel?` read as they read a variable, so putting a variable for it changes no fused kernel. -/
+def Tm.cuttable (D : Defs) (hw : Defs.wf D = true) (fm : Calls fun A B => Option (FiltFn A B))
+    (cf : Calls fun _ _ => Bool) (cd : CallDem) (ks bv : List Nat) {A B : Obj} (p : Tm A B) : Bool :=
+  match p.headArgs with
+  | some (c, os, n) => n != 0 && (match D.find? c os A B with | some (ks', _, _) => ks'.length == n | none => false) &&
+      !p.dem (Dem.empty cd) [] && p.fv.all ks.contains && !p.fv.any bv.contains &&
+      (Tm.peel D hw p).1.headArgs == some (c, os, n) && (p.keep? D hw fm).isNone && p.sel?.isNone &&
+      (if h : A = B then ((h ▸ p : Tm B B).corefl? cf).isNone else true)
+  | none => false
+
+/-- Why the entry `e` is not cut (`none`: no part is read twice), or its cut: the derived entry `(e.c ++ _part, e.os)` whose body is `e`'s with each
+    part read twice or more (`Tm.cuttable`, by its key `tmE`) a fresh variable `lᵢ`, and `e`'s new body, that entry
+    given `e`'s parameters (each at the one pair its body reads it at) then the parts: within one call of `e` each
+    such part is computed once (`Tm.derived_den`). -/
+def Entry.cut (D : Defs) (hw : Defs.wf D = true) (fm : Calls fun A B => Option (FiltFn A B))
+    (cf : Calls fun _ _ => Bool) (cd : CallDem) (e : Entry) : StateM Expand.Lits (Except (Option String) (Entry × Tm e.A e.B)) := do
+  if e.ks.isEmpty then return .error none
+  let t := e.t
+  let ok {C D' : Obj} (p : Tm C D') := Tm.cuttable D hw fm cf cd e.ks t.bv p
+  let key {C D' : Obj} (p : Tm C D') : StateM Expand.Lits (Option Lean.Expr) := fun l =>
+    match (Expand.tmE p).run l with | .ok (k, l) => (some k, l) | .error _ => (none, l)
+  -- each cuttable part's copies, by its key, nested ones included
+  let (_, l, n) := (t.walkCut (σ := Expand.Lits × Std.HashMap Lean.Expr Nat) (fun p => fun (l, n) =>
+      if !ok p then (none, l, n) else match key p l with
+        | (some k, l) => (none, l, n.insert k (n.getD k 0 + 1))
+        | (none, l) => (none, l, n))).run (← get, {})
+  set l
+  if !n.toList.any (·.2 ≥ 2) then return .error none
+  let base := (t.fv ++ t.bv ++ e.ks).foldl max 0 + 1
+  -- outermost first: a part inside a cut copy is computed with it
+  let (t', l, ps) := (t.walkCut (σ := Expand.Lits × List (Lean.Expr × Nat × Res)) (fun {C D'} p => fun (l, ps) =>
+      if !ok p then (none, l, ps) else match key p l with
+        | (some k, l) => if n.getD k 0 < 2 then (none, l, ps) else match ps.find? (·.1 == k) with
+          | some (_, i, _) => (some (.var (A := C) (B := D') i), l, ps)
+          | none => let i := base + ps.length; (some (.var i), l, ps ++ [(k, i, ⟨C, D', p⟩)])
+        | (none, l) => (none, l, ps))).run (← get, [])
+  set l
+  let pairs := t'.varPairs.eraseDups
+  let mut vs : List (Nat × Res) := []
+  for k in e.ks do
+    match pairs.filter (·.1 == k) with
+    | [] => pure ()
+    | [(_, X, Y)] => vs := vs ++ [(k, ⟨X, Y, .var k⟩)]
+    | _ => return .error (some s!"parameter {k} read at two pairs of objects")
+  let bs := vs ++ ps.map fun (_, i, p) => (i, p)
+  if !t'.fv.all (bs.map (·.1)).contains then return .error (some "the body reads a variable that is no parameter")
+  let c := Lean.Name.str e.c "_part"  -- read back by `Lean.Name.part?`
+  return .ok (⟨c, e.os, bs.map (·.1), e.A, e.B, t'⟩, (Tm.call c none e.os).applyAll (bs.map (·.2)))
+
+/-- The entries of `D` with parameters that `Entry.cut` leaves whole, and why: a parameter at two pairs is the one
+    reason that leaves a part read twice computed twice. -/
+def Defs.uncut (D : Defs) : List (Lean.Name × String) :=
+  if hw : Defs.wf D = true then
+    let cd := Held.dem (D.reverse.foldl (fun d e => Held.push Entry.demFn e d) [])
+    (Id.run ((D.filterMapM fun e => do
+      match ← Entry.cut D hw (Defs.filt D hw) (Defs.corefl D) cd e with
+      | .error m => pure (m.map (e.c, ·))
+      | .ok _ => pure none).run {})).1
+  else [(.anonymous, "the table is not Defs.wf")]
+
 /-- The table `D` and the terms `ds` of one program numbered together (`Tm.number`): each entry's body once, oldest
     first, its new slots just older than it, then the terms. The table (`Code.ofDefs`) computes each slot and entry
     once per program: `emit` builds it once per program, as the constant `n.shares`. -/
 def Code.program (D : Defs) (ds : List Res) : Defs × List Res :=
+  -- the matchers' readings of `D` built once, not per entry
+  let cutE : CallDem → (e : Entry) → StateM Expand.Lits (Except (Option String) (Entry × Tm e.A e.B)) :=
+    if hw : Defs.wf D = true then let fm := Defs.filt D hw; let cf := Defs.corefl D; fun cd e => Entry.cut D hw fm cf cd e
+    else fun _ _ => pure (.error none)
   let go : StateM Shares (List Res) := do
     for e in D.reverse do
-      let t ← e.t.number true
-      modify (Shares.push ⟨e.c, e.os, e.ks, e.A, e.B, t⟩)
+      let cut ← modifyGet fun (s : Shares) => let (r, l) := (cutE (Held.dem s.2.1) e).run s.2.2.2; (r, s.1, s.2.1, s.2.2.1, l)
+      match cut with
+      | .ok (c, b) =>
+        -- the derived entry first: its caller reads it
+        let t ← c.t.number true
+        modify (Shares.push ⟨c.c, c.os, c.ks, c.A, c.B, t⟩)
+        let b ← b.number true
+        modify (Shares.push ⟨e.c, e.os, e.ks, e.A, e.B, b⟩)
+      | .error _ =>
+        let t ← e.t.number true
+        modify (Shares.push ⟨e.c, e.os, e.ks, e.A, e.B, t⟩)
     ds.mapM fun (r : Res) => do pure (⟨r.1, r.2.1, ← r.2.2.number⟩ : Res)
   let (r, D', _) := go.run ([], [], {}, {})
   (D', r)
