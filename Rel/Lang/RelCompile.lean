@@ -2072,7 +2072,8 @@ meta def planRun (n : Name) (r : Expand.Read) (lean : String → Option Name) : 
 /-- `e`'s value `v` by `cbv`, with `e = v`: each function by its equation lemmas, never by the kernel unfolding a
     recursion. A side alone, never `l = r`: on an equation `cbv` spends the budget comparing the sides. -/
 meta def cbvVal (e : Lean.Expr) : MetaM (Lean.Expr × Lean.Expr) := withCurrHeartbeats do
-  withTheReader Core.Context ({ · with maxRecDepth := 100000 }) do
+  -- a table's value takes as many steps as it has nodes: the heartbeats bound them, no second count
+  withOptions (cbv.maxSteps.set · 100000000) <| withTheReader Core.Context ({ · with maxRecDepth := 100000 }) do
     match ← Meta.Tactic.Cbv.cbvEntry e with
     | .step v h .. => return (← instantiateMVars v, ← instantiateMVars h)
     | .rfl .. => return (e, ← mkEqRefl e)
@@ -2090,24 +2091,38 @@ meta def addSound (n : Name) (ds : List (String × Option Name)) (src : SrcTab) 
     withOptions (Elab.async.set · false) <| addDecl <| .thmDecl { name := c, levelParams := [], type := ty, value := v }
   let entry := mkConst ``Entry
   let (es, vs) := src.S.unzip
-  let S ← mkListLit entry vs
+  let defs := mkConst ``Defs
+  -- each stage on its own heartbeats: the table's size is no cost of one entry
+  let S ← withCurrHeartbeats (mkListLit entry vs)
   -- each body's `WF`: a definition's `n.d.wf`, a family's or a printed term's node by node
-  let wfP ← withLocalDeclD `e entry fun e => do
-    mkLambdaFVars #[e] (mkApp3 (mkConst ``Tm.WF) (mkApp (mkConst ``Entry.A) e) (mkApp (mkConst ``Entry.B) e) (mkApp (mkConst ``Entry.t) e))
-  let hS ← forallEntries wfP (fun e => do
+  let hS ← withCurrHeartbeats do
+   let wfP ← withLocalDeclD `e entry fun e => do
+     mkLambdaFVars #[e] (mkApp3 (mkConst ``Tm.WF) (mkApp (mkConst ``Entry.A) e) (mkApp (mkConst ``Entry.B) e) (mkApp (mkConst ``Entry.t) e))
+   let hS ← forallEntries wfP (fun e => do
     let #[_, _, _, A, B, t] := e.getAppArgs | throwError "{e} is no entry"
     wfProof {} (mkApp3 (mkConst ``Tm.WF) A B t)) (← mkListLit entry es)
-  let hS ← mkExpectedTypeHint hS (mkApp (mkConst ``Defs.WF) S)
+   mkExpectedTypeHint hS (mkApp (mkConst ``Defs.WF) S)
   let P := mkApp (mkConst ``Defs.planAt) S
-  let defs := mkConst ``Defs
-  -- the planned table's value, once: every plan below is taken against it
-  let (V, hV) ← cbvVal P
-  addT (pn ++ `planned) (← mkEq P V) hV
+  -- the planned table's value `V`, once: every plan below is taken against it. Entry by entry from the last, each its
+  -- own theorem `n.proof.planned<i>` that cites the one after it, so the cost is linear in the entries
+  let nil ← withCurrHeartbeats (mkListLit entry [])
+  let mut (D, V, hV) := (nil, nil, ← withCurrHeartbeats (mkEqRefl nil))
+  for (v, i) in vs.reverse.zipIdx do
+    let #[c, os, ks, A, B, t] := v.getAppArgs | throwError "{v} is no entry"
+    let at_ (f : Name) (x t : Lean.Expr) := mkApp4 (mkConst f) x A B t
+    let body := at_ ``Tm.closeOne (mkApp (mkConst ``Defs.dem) V) (at_ ``Tm.openDiv V (at_ ``Tm.planOpen V t))
+    let (b, hb) ← cbvVal body
+    let cons (e l : Lean.Expr) := mkApp3 (mkConst ``List.cons [0]) entry e l
+    let (D', V', k) := (cons v D, cons (mkAppN (mkConst ``Entry.mk) #[c, os, ks, A, B, b]) V, pn ++ .mkSimple s!"planned{i}")
+    withCurrHeartbeats do
+      let hb ← mkExpectedTypeHint hb (← mkEq body b)
+      addT k (← mkEq (mkApp (mkConst ``Defs.planAt) D') V') (mkAppN (mkConst ``Defs.planAt_step) #[c, os, ks, A, B, t, D, V, b, hV, hb])
+    (D, V, hV) := (D', V', mkConst k)
   -- `f P = b` from `f V = b`
   let atP (f : Lean.Expr → MetaM Lean.Expr) (h : Lean.Expr) : MetaM Lean.Expr := do
     let c ← withLocalDeclD `D defs fun D => do mkLambdaFVars #[D] (← f D)
-    mkEqTrans (← mkCongrArg c (mkConst (pn ++ `planned))) h
-  let testsOf (D : Lean.Expr) : MetaM Lean.Expr := return mkApp2 (mkConst ``Defs.tests) (mkApp (mkConst ``Defs.dem) D) D
+    mkEqTrans (← mkCongrArg c hV) h
+  let testsOf (D : Lean.Expr) : MetaM Lean.Expr := pure <| mkApp2 (mkConst ``Defs.tests) (mkApp (mkConst ``Defs.dem) D) D
   -- `l = r` from both values
   let join (l r a b ha hb : Lean.Expr) : MetaM Lean.Expr := do
     unless ← withReducibleAndInstances (isDefEq a b) do throwError "the emitted term's value is not the plan's: {a} against {b}"
@@ -2115,9 +2130,9 @@ meta def addSound (n : Name) (ds : List (String × Option Name)) (src : SrcTab) 
   let U := mkApp (mkConst ``Defs.unnumber) N
   let (a, ha) ← cbvVal U
   let (b, hb) ← cbvVal (← testsOf V)
-  let hU ← join U (← testsOf P) a b ha (← atP testsOf hb)
-  let δ := mkApp (mkConst ``Defs.den) N
-  addT (pn ++ `tab) (mkApp2 (mkConst ``Callee.Tab) δ S) (← mkAppM ``And.right #[← mkAppM ``Defs.emit_tab #[mkConst (n ++ `wf), hS, hU]])
+  withCurrHeartbeats do
+    let hU ← join U (← testsOf P) a b ha (← atP testsOf hb)
+    addT (pn ++ `tab) (mkApp2 (mkConst ``Callee.Tab) (mkApp (mkConst ``Defs.den) N) S) (← mkAppM ``And.right #[← mkAppM ``Defs.emit_tab #[mkConst (n ++ `wf), hS, hU]])
   let some terms := (← getConstInfo (pn ++ `terms)).value? | throwError "{pn ++ `terms} has no value"
   let mut bad := []
   let mut good := []

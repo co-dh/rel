@@ -264,6 +264,11 @@ theorem Defs.slots_cons (e : Entry) (ds : Defs) (c : Lean.Name) (os : List Obj) 
     Defs.planAt (⟨c, os, ks, A, B, t⟩ :: ds) = (fun ds' : Defs =>
       ⟨c, os, ks, A, B, ((t.planOpen ds').openDiv ds').closeOne ds'.dem⟩ :: ds') ds.planAt := by rw [Defs.planAt]
 
+/-- One entry planned against the value `V` of the entries after it: a table's plan entry by entry, each its own lemma. -/
+theorem Defs.planAt_step (c : Lean.Name) (os : List Obj) (ks : List Nat) (A B : Obj) (t : Tm A B) (ds V : Defs) (b : Tm A B)
+    (h : ds.planAt = V) (hb : ((t.planOpen V).openDiv V).closeOne V.dem = b) :
+    Defs.planAt (⟨c, os, ks, A, B, t⟩ :: ds) = ⟨c, os, ks, A, B, b⟩ :: V := by subst h hb; rw [Defs.planAt]
+
 @[cbv_eval] theorem Defs.tests_cons (cd : CallDem) (c : Lean.Name) (os : List Obj) (ks : List Nat) (A B : Obj)
     (t : Tm A B) (ds : Defs) : Defs.tests cd (⟨c, os, ks, A, B, t⟩ :: ds) = ⟨c, os, ks, A, B, t.tests cd⟩ :: ds.tests cd := by
   rw [Defs.tests, List.map_cons]; rfl
@@ -301,6 +306,28 @@ meta def reduceMatch : Simproc := fun e => do
   ((simpAppArgRange · (i.numParams + 1) (i.numParams + 1 + i.numDiscrs)) >> reduceRecMatcher) e
 
 cbv_simproc ↓ reduceMatches (_) := reduceMatch
+
+/-- `Tm.unfold`, its capture test a `Bool`: `cbv` evaluates nothing under the `∀` its body states the test with, and runs
+    its decision by `whnf`, which computes `b.bv` again for each variable. -/
+@[cbv_eval] theorem Tm.unfold_eval (D : Defs) (ok : List Nat → {A B : Obj} → Tm A B → List ((C D : Obj) × Tm C D) → Bool)
+    {A B : Obj} (t : Tm A B) : t.unfold D ok = match t.spine with
+      | (.call c _ os, xs) => match D.find? c os A B with
+        | some (ks, b, _) => if (ks.length == xs.length && ok ks b xs && xs.all fun y => y.2.2.fv.all fun i => !b.bv.contains i) = true
+            then b.subst (Subst.args ks xs) false else t
+        | none => t
+      | _ => t := by
+  have h (ks : List Nat) {A B : Obj} (b : Tm A B) (xs : List ((C D : Obj) × Tm C D)) :
+      (ks.length = xs.length ∧ ok ks b xs ∧ ∀ y ∈ xs, ∀ i ∈ y.2.2.fv, i ∉ b.bv) =
+        ((ks.length == xs.length && ok ks b xs && xs.all fun y => y.2.2.fv.all fun i => !b.bv.contains i) = true) := by
+    simp [and_assoc]
+  unfold Tm.unfold
+  obtain ⟨u, xs⟩ := t.spine
+  cases u <;> try rfl
+  next c _ os =>
+    dsimp only
+    cases D.find? c os A B with
+    | none => rfl
+    | some k => exact if_congr (h ..).to_iff rfl rfl
 
 open Lean Meta Sym.Simp in
 /-- `(f a).1` with `a` evaluated, for an `f` that returns a term with its evidence about `a` (`Tm.closeProd`): the
