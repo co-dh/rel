@@ -2205,7 +2205,7 @@ meta def addSound (n : Name) (ds : List (String × Option Name)) (src : SrcTab) 
       let (w, h') ← cbvVal (mkApp f v)
       withCurrHeartbeats do return (w, ← mkEqTrans (← mkCongrArg f h) h')
   -- `Defs.unnumber`'s own stages
-  let keep := (← unfoldDefinition (mkApp (mkConst ``Defs.unnumber) N)).appFn!
+  let .app keep _ ← unfoldDefinition (mkApp (mkConst ``Defs.unnumber) N) | throwError "`Defs.unnumber` is no `List.filter`"
   let (a, ha) ← stages (mkApp (mkConst ``Defs.unslot) N) [mkConst ``Defs.unpart, keep, nestR]
   let (b, hb) ← stages (← testsOf V) [nestR]
   withCurrHeartbeats do

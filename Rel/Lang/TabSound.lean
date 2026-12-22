@@ -231,7 +231,8 @@ def Tm.nestR : {A B : Obj} → Tm A B → Tm A B
   | _, _, .pi R k hA hB => .pi R k hA hB
 
 /-- A chain heads no spine, so `argDen` reads neither bracketing of one (`𝟘`). -/
-theorem Tm.compR_argDen (ρ : Val) {A B C : Obj} (R : Tm A B) (T : Tm B C) (ss : List ((C D : Obj) × _root_.Rel C.El D.El)) :
+theorem Tm.compR_argDen (ρ : Val) {A B C : Obj} (R : Tm A B) (T : Tm B C)
+    (ss : List ((C D : Obj) × _root_.Rel C.El D.El)) :
     (R.compR T).argDen ρ ss = (Tm.comp R T).argDen ρ ss := by
   induction R with
   | comp R S ihR ihS => simp only [Tm.compR, ihR, Tm.argDen]
@@ -244,19 +245,24 @@ theorem Tm.nestR_den {A B : Obj} (t : Tm A B) :
     intro ρ
     exact ⟨by simp only [Tm.nestR, Tm.compR_den, Tm.den, (ihR ρ).1, (ihS ρ).1],
       fun ss => by simp only [Tm.nestR, Tm.compR_argDen, Tm.argDen]⟩
-  | conv R ih => intro ρ; exact ⟨by simp only [Tm.nestR, Tm.den, (ih ρ).1], fun ss => by simp only [Tm.nestR, Tm.argDen, (ih ρ).2]⟩
+  | conv R ih =>
+    intro ρ
+    exact ⟨by simp only [Tm.nestR, Tm.den, (ih ρ).1], fun ss => by simp only [Tm.nestR, Tm.argDen, (ih ρ).2]⟩
   | arg f x ihf ihx =>
     intro ρ
-    exact ⟨by simp only [Tm.nestR, Tm.den, (ihx ρ).1, (ihf ρ).2], fun ss => by simp only [Tm.nestR, Tm.argDen, (ihx ρ).1, (ihf ρ).2]⟩
+    exact ⟨by simp only [Tm.nestR, Tm.den, (ihx ρ).1, (ihf ρ).2],
+      fun ss => by simp only [Tm.nestR, Tm.argDen, (ihx ρ).1, (ihf ρ).2]⟩
   | top V ih | lam V ih => intro ρ; exact ⟨by simp only [Tm.nestR, Tm.den, (ih ρ).1], fun _ => by simp only [Tm.nestR, Tm.argDen]⟩
   | meet R S ihR ihS | join R S ihR ihS | diff R S ihR ihS | pair R S ihR ihS | foldr R S ihR ihS | fold R S ihR ihS =>
     intro ρ; exact ⟨by simp only [Tm.nestR, Tm.den, (ihR ρ).1, (ihS ρ).1], fun _ => by simp only [Tm.nestR, Tm.argDen]⟩
   | ldiv R S U V ihR ihS ihU ihV | rdiv R S U V ihR ihS ihU ihV =>
     intro ρ
-    exact ⟨by simp only [Tm.nestR, Tm.den, (ihR ρ).1, (ihS ρ).1, (ihU ρ).1, (ihV ρ).1], fun _ => by simp only [Tm.nestR, Tm.argDen]⟩
+    exact ⟨by simp only [Tm.nestR, Tm.den, (ihR ρ).1, (ihS ρ).1, (ihU ρ).1, (ihV ρ).1],
+      fun _ => by simp only [Tm.nestR, Tm.argDen]⟩
   | nu k S b ihS ihb =>
     intro ρ
-    exact ⟨by simp only [Tm.nestR, Tm.den, (ihS ρ).1, fun X => (ihb (ρ.bind k X)).1], fun _ => by simp only [Tm.nestR, Tm.argDen]⟩
+    exact ⟨by simp only [Tm.nestR, Tm.den, (ihS ρ).1, fun X => (ihb (ρ.bind k X)).1],
+      fun _ => by simp only [Tm.nestR, Tm.argDen]⟩
   | mu k w n b ih | hylo k w b ih =>
     intro ρ; exact ⟨by simp only [Tm.nestR, Tm.den, fun X => (ih (ρ.bind k X)).1], fun _ => by simp only [Tm.nestR, Tm.argDen]⟩
   | _ => intro ρ; exact ⟨by simp only [Tm.nestR], fun _ => by simp only [Tm.nestR]⟩
@@ -273,8 +279,9 @@ theorem Defs.nestR_tab {δ : Callee} : ∀ {D : Defs}, Callee.Tab δ D.nestR ↔
     exact and_congr (forall_congr' fun ss => by simp only [Callee.Has, (e.t.nestR_den _).1]) Defs.nestR_tab
 
 /-- **The table a program emits means its source table**: `N` the emitted table (`Defs.wf`: each key once, each body's
-    calls among the entries after it), `S` the source's, whose bodies are `Tm.WF`, `h` that `N` with its slots and cut parts put
-    back is `S` planned, up to bracketing. `N`'s own meaning then reads `S` and the planned `S` entry by entry, the premises of each `d.den`. -/
+    calls among the entries after it), `S` the source's, whose bodies are `Tm.WF`, `h` that `N` with its slots and cut
+    parts put back is `S` planned, up to bracketing. `N`'s own meaning then reads `S` and the planned `S` entry by
+    entry, the premises of each `d.den`. -/
 theorem Defs.emit_tab {N S : Defs} (hN : Defs.wf N = true) (hS : S.WF) (h : N.unnumber.nestR = (S.planAt.tests cd).nestR) :
     Callee.Tab (Defs.den N) S.planAt ∧ Callee.Tab (Defs.den N) S :=
   have hU : Callee.Tab (Defs.den N) N.unnumber := fun e he =>
