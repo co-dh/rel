@@ -2153,8 +2153,9 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
 
 /-- The programs that compiled the declaration `d` (`compiledExt`), this module's and the imported ones'. -/
 meta def programsOf (env : Environment) (d : Name) : List Name :=
-  ((compiledExt.getState env).find? d).toList ++ (List.range env.header.moduleNames.size).flatMap fun i =>
-    ((PersistentEnvExtension.getModuleEntries compiledExt env i).filter (·.1 == d)).toList.map (·.2)
+  let imported := env.header.moduleNames.size.fold (init := []) fun i _ ps =>
+    (PersistentEnvExtension.getModuleEntries compiledExt env i).foldl (init := ps) fun ps e => if e.1 == d then e.2 :: ps else ps
+  ((compiledExt.getState env).find? d).toList ++ imported.reverse
 
 /-- The keys of the calls `t` makes, each after those its entry in `D` makes, added to `seen`. -/
 meta partial def callKeys (D : Defs) (seen : Array (Name × List Obj)) : Res → Array (Name × List Obj)
