@@ -13,7 +13,7 @@ namespace Rel.Lang.Test.DenCross
 open Rel Rel.Prog Rel.Lang.Test.DenPairs
 
 def inc : N ⟶ N := {(1, 2), (2, 3), (3, 4)}
-def four : N ⟶ N := twice inc
+def four : N ⟶ N := thrice inc
 
 #rel_compile prog
 
@@ -29,7 +29,7 @@ def four : N ⟶ N := twice inc
 #guard_msgs in
 #pairs_here prog
 
-/-- info: twice.den twice.rel twice_mono -/
+/-- info: thrice.den thrice.rel thrice_mono -/
 #guard_msgs in
 #pairs_here Rel.Lang.Test.DenPairs.prog
 

@@ -14,6 +14,8 @@ def N.U : N ⟶ N := range 0 9
 def a : Obj.one ⟶ N := {((), 1)}
 def step : N ⟶ N := {(1, 2), (2, 3)}
 def twice (R : N ⟶ N) : N ⟶ N := R ≫ R
+/-- called by `Test.DenCross` alone: two modules of the package cannot both state one pair -/
+def thrice (R : N ⟶ N) : N ⟶ N := R ≫ R ≫ R
 /-- its planned term calls `twice` alone: `a` and `step` are tables in it -/
 def two : Obj.one ⟶ N := a ≫ twice step
 def three : Obj.one ⟶ N := two ≫ step
