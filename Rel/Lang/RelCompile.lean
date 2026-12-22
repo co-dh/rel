@@ -2139,46 +2139,67 @@ meta def addSound (n : Name) (ds : List (String × Option Name)) (src : SrcTab) 
   let entry := mkConst ``Entry
   let (es, vs) := src.S.unzip
   let defs := mkConst ``Defs
-  -- each stage on its own heartbeats: the table's size is no cost of one entry
-  let S ← withCurrHeartbeats (mkListLit entry vs)
+  let nil := mkApp (mkConst ``List.nil [0]) entry
+  let cons (e l : Lean.Expr) := mkApp3 (mkConst ``List.cons [0]) entry e l
+  -- a table is named suffix by suffix (`src<i>`, `val<i>`, the `i`th entry from the last before the ones after it):
+  -- a statement cites the name, so its size is no multiple of the table's
+  let table (k : String) (i : Nat) (e l : Lean.Expr) : MetaM Lean.Expr := do
+    let c := pn ++ .mkSimple s!"{k}{i}"
+    addDecl (forceExpose := true) <| .defnDecl <| mkDefinitionValEx c [] defs (cons e l) .abbrev .safe []
+    return mkConst c
+  let sufs ← vs.reverse.zipIdx.foldlM (init := [nil]) fun ts (e, i) => return (← table "src" i e (ts.headD nil)) :: ts
+  let S := sufs.headD nil
+  -- `n.proof.up<j> : ∀ e ∈ sufs[j], e ∈ S`, each citing the one before, and with it the `j`th entry's membership
+  let mut mems := #[]
+  let mem (e l : Lean.Expr) := mkApp5 (mkConst ``Membership.mem [0, 0]) entry defs (mkApp (mkConst ``List.instMembership [0]) entry) l e
+  let mut up ← withLocalDeclD `e entry fun e => withLocalDeclD `h (mem e S) fun h => mkLambdaFVars #[e, h] h
+  for ((v, l), j) in (vs.zip (sufs.drop 1)).zipIdx do
+    mems := mems.push (mkApp2 up v (mkAppN (mkConst ``List.mem_cons_self [0]) #[entry, v, l]))
+    let (ty, pf) ← withLocalDeclD `e entry fun e => withLocalDeclD `h (mem e l) fun h => do
+      return (← mkForallFVars #[e, h] (mem e S),
+        ← mkLambdaFVars #[e, h] (mkApp2 up e (mkAppN (mkConst ``List.mem_cons_of_mem [0]) #[entry, v, e, l, h])))
+    addT (pn ++ .mkSimple s!"up{j}") ty pf
+    up := mkConst (pn ++ .mkSimple s!"up{j}")
   -- each body's `WF`: a definition's `n.d.wf`, a family's or a printed term's node by node
+  -- each stage on its own heartbeats: the table's size is no cost of one entry
   let hS ← withCurrHeartbeats do
    let wfP ← withLocalDeclD `e entry fun e => do
      mkLambdaFVars #[e] (mkApp3 (mkConst ``Tm.WF) (mkApp (mkConst ``Entry.A) e) (mkApp (mkConst ``Entry.B) e) (mkApp (mkConst ``Entry.t) e))
    let hS ← forallEntries wfP (fun e => do
     let #[_, _, _, A, B, t] := e.getAppArgs | throwError "{e} is no entry"
     wfProof {} (mkApp3 (mkConst ``Tm.WF) A B t)) (← mkListLit entry es)
-   mkExpectedTypeHint hS (mkApp (mkConst ``Defs.WF) S)
+   addT (pn ++ `srcWF) (mkApp (mkConst ``Defs.WF) S) hS
+   return mkConst (pn ++ `srcWF)
   let P := mkApp (mkConst ``Defs.planAt) S
   -- the planned table's value `V`, once: every plan below is taken against it. Entry by entry from the last, each its
   -- own theorem `n.proof.planned<i>` that cites the one after it, so the cost is linear in the entries
-  let nil ← withCurrHeartbeats (mkListLit entry [])
-  let mut (D, V, hV) := (nil, nil, ← withCurrHeartbeats (mkEqRefl nil))
-  for (v, i) in vs.reverse.zipIdx do
+  -- `V` its text, which `cbv` reads, and `W` its name, which the theorems cite
+  let mut (D, V, W, hV) := (nil, nil, nil, ← mkEqRefl nil)
+  for ((v, D'), i) in (vs.reverse.zip (sufs.reverse.drop 1)).zipIdx do
     let #[c, os, ks, A, B, t] := v.getAppArgs | throwError "{v} is no entry"
     let at_ (f : Name) (x t : Lean.Expr) := mkApp4 (mkConst f) x A B t
-    let body := at_ ``Tm.closeOne (mkApp (mkConst ``Defs.dem) V) (at_ ``Tm.openDiv V (at_ ``Tm.planOpen V t))
-    let (b, hb) ← cbvVal body
-    let cons (e l : Lean.Expr) := mkApp3 (mkConst ``List.cons [0]) entry e l
-    let (D', V', k) := (cons v D, cons (mkAppN (mkConst ``Entry.mk) #[c, os, ks, A, B, b]) V, pn ++ .mkSimple s!"planned{i}")
+    let body (V : Lean.Expr) := at_ ``Tm.closeOne (mkApp (mkConst ``Defs.dem) V) (at_ ``Tm.openDiv V (at_ ``Tm.planOpen V t))
+    let (b, hb) ← cbvVal (body V)
+    let (e, k) := (mkAppN (mkConst ``Entry.mk) #[c, os, ks, A, B, b], pn ++ .mkSimple s!"planned{i}")
+    let W' ← table "val" i e W
     withCurrHeartbeats do
-      let hb ← mkExpectedTypeHint hb (← mkEq body b)
-      addT k (← mkEq (mkApp (mkConst ``Defs.planAt) D') V') (mkAppN (mkConst ``Defs.planAt_step) #[c, os, ks, A, B, t, D, V, b, hV, hb])
-    (D, V, hV) := (D', V', mkConst k)
-  -- `f P = b` from `f V = b`
+      let hb ← mkExpectedTypeHint hb (← mkEq (body W) b)
+      addT k (← mkEq (mkApp (mkConst ``Defs.planAt) D') W') (mkAppN (mkConst ``Defs.planAt_step) #[c, os, ks, A, B, t, D, W, b, hV, hb])
+    (D, V, W, hV) := (D', cons e V, W', mkConst k)
+  -- `f P = b` from `f W = b`
   let atP (f : Lean.Expr → MetaM Lean.Expr) (h : Lean.Expr) : MetaM Lean.Expr := do
     let c ← withLocalDeclD `D defs fun D => do mkLambdaFVars #[D] (← f D)
     mkEqTrans (← mkCongrArg c hV) h
   let testsOf (D : Lean.Expr) : MetaM Lean.Expr := pure <| mkApp2 (mkConst ``Defs.tests) (mkApp (mkConst ``Defs.dem) D) D
   -- `l = r` from both values
   let join (l r a b ha hb : Lean.Expr) : MetaM Lean.Expr := do
-    unless ← withReducibleAndInstances (isDefEq a b) do throwError "the emitted term's value is not the plan's: {a} against {b}"
+    unless ← pure (a == b) <||> withReducibleAndInstances (isDefEq a b) do throwError "the emitted term's value is not the plan's: {a} against {b}"
     mkExpectedTypeHint (← mkEqTrans ha (← mkEqSymm (← mkExpectedTypeHint hb (← mkEq r a)))) (← mkEq l r)
   let U := mkApp (mkConst ``Defs.unnumber) N
   let (a, ha) ← cbvVal U
   let (b, hb) ← cbvVal (← testsOf V)
   withCurrHeartbeats do
-    let hU ← join U (← testsOf P) a b ha (← atP testsOf hb)
+    let hU ← join U (← testsOf P) a b ha (← atP testsOf (← mkExpectedTypeHint hb (← mkEq (← testsOf W) b)))
     addT (pn ++ `tab) (mkApp2 (mkConst ``Callee.Tab) (mkApp (mkConst ``Defs.den) N) S) (← mkAppM ``And.right #[← mkAppM ``Defs.emit_tab #[mkConst (n ++ `wf), hS, hU]])
   let some terms := (← getConstInfo (pn ++ `terms)).value? | throwError "{pn ++ `terms} has no value"
   let mut bad := []
@@ -2205,9 +2226,8 @@ meta def addSound (n : Name) (ds : List (String × Option Name)) (src : SrcTab) 
             let some j ← (es.idxOf? e).elim (es.toArray.findIdxM? fun e' => withReducible (isDefEq e' e)) (pure ∘ some)
               | throwError "{e} is no entry of the program's table"
             let v := vs.getD j e
-            let mem ← (vs.take j).foldrM (init := ← mkAppOptM ``List.mem_cons_self #[entry, v, ← mkListLit entry (vs.drop (j + 1))])
-              fun y p => mkAppOptM ``List.mem_cons_of_mem #[entry, y, v, none, p]
-            mkExpectedTypeHint (mkApp2 hT v mem) (mkApp has e)) (mkConst (s.getPrefix ++ `defs))
+            let some m := mems[j]? | throwError "{e} has no membership in the program's table"
+            mkExpectedTypeHint (mkApp2 hT v m) (mkApp has e)) (mkConst (s.getPrefix ++ `defs))
           mkLambdaFVars #[ρ, hT] (mkAppN (mkConst den.name) #[S, ρ, hS, hT, sub])
       let some t := src.ts.lookup x | throwError "{d} was run from no term of its own"
       let some (_, _, X) := (← forallTelescope den.type fun _ b => pure b).eq? | throwError "{d ++ `den} states no equation"
@@ -2228,7 +2248,7 @@ meta def addSound (n : Name) (ds : List (String × Option Name)) (src : SrcTab) 
     match c with
     | .ok c => good := good ++ [c]
     | .error e => bad := bad ++ [e]
-  let sh := mkConst (pn ++ `shares)
+  let sh ← withCurrHeartbeats (mkAppM ``And.right #[mkConst (pn ++ `shares)])
   let tm (A B : Lean.Expr) := mkApp2 (mkConst ``Tm) A B
   let planOf (A B t D : Lean.Expr) := mkAppN (mkConst ``Tm.plan) #[D, A, B, t]
   -- several definitions at a time, as one tuple: `cbv` keeps its values for one call only, so the bodies and slots
@@ -2258,7 +2278,7 @@ meta def addSound (n : Name) (ds : List (String × Option Name)) (src : SrcTab) 
       -- `n.proof.run<g>`, `n.proof.plan<g>`: the values, once for all their readers
       let (ra, rb) := (pn ++ .mkSimple s!"run{g}", pn ++ .mkSimple s!"plan{g}")
       addT ra (← mkEq u a) ha
-      addT rb (← mkEq p b) hb
+      addT rb (← mkEq (← tup (cs.map fun (_, A, B, s, _) => planOf A B s W)) b) hb
       return (a, b, mkConst ra, mkConst rb)
     let (a, b, ha, hb) ← match vals with
       | .ok v => pure v
@@ -2270,13 +2290,13 @@ meta def addSound (n : Name) (ds : List (String × Option Name)) (src : SrcTab) 
           mkLambdaFVars #[p] (← nth i len p)
         let (u, t) := (us.getD i nt, planOf A B s P)
         let (a, b) := (← part i len a, ← part i len b)
-        let hv ← mkExpectedTypeHint (← mkCongrArg at' hb) (← mkEq (planOf A B s V) b)
+        let hv ← mkExpectedTypeHint (← mkCongrArg at' hb) (← mkEq (planOf A B s W) b)
         let ht ← join u t a b (← mkExpectedTypeHint (← mkCongrArg at' ha) (← mkEq u a)) (← atP (fun D => pure (planOf A B s D)) hv)
         let k := Parse.constOf n x
         withLocalDeclD `T (mkApp2 (mkConst ``Tab) A B) fun T => do
           let run ← mkEq (mkConst k) (mkApp3 (mkConst ``Except.ok [0, 0]) (mkConst ``String) (mkApp2 (mkConst ``Tab) A B) T)
           withLocalDeclD `h run fun h => do
-            let pf := mkAppN (mkConst ``Code.run_rep) #[N, S, mkConst (n ++ `wf), ← mkAppM ``And.right #[sh],
+            let pf := mkAppN (mkConst ``Code.run_rep) #[N, S, mkConst (n ++ `wf), sh,
               mkConst (pn ++ `tab), A, B, nt, t, hn, ht, X, hd, T, h]
             addT (k ++ `sound) (← mkForallFVars #[T, h] (← inferType pf)) (← mkLambdaFVars #[T, h] pf)
       if let .error e := r then bad := bad ++ [e]

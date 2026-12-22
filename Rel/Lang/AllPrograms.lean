@@ -80,6 +80,7 @@ public import Rel.Lang.Test.TakeDrop
 public import Rel.Lang.Test.MonoStackCall
 public import Rel.Lang.Test.DenCross
 public import Rel.Lang.Test.DenPairs
+public import Rel.Lang.Test.CutSound
 public import Rel.Programs.AllBy
 public import Rel.Programs.AnyPull
 public import Rel.Programs.Aop.A5_2
