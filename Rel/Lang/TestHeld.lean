@@ -67,4 +67,38 @@ meta def linear (what : String) (run : Nat → IO Unit) : IO Unit := do
     unless a ≤ 200 do throw (.userError s!"Defs.code: {a} allocations to read one slot twice: its code is built again")
   else throw (.userError "slotChain is not Defs.wf")
 
+
+-- `Entry.cut`: a call of an entry with parameters read twice in a body is computed once, through the derived entry
+-- `g._part` given `g`'s parameter and the call; a row's part (`dom x`, which `asc` reads by its form) stays inline;
+-- a parameter read at two pairs of objects leaves the body whole and is reported (`Defs.uncut`)
+#guard
+  let fx : Tm .long .long := .arg (.call `f none []) (.var (A := .long) (B := .long) 1)
+  let D : Defs := [⟨`g, [], [1], .long, .long, .join fx fx⟩, ⟨`f, [], [0], .long, .long, .var 0⟩]
+  let (D', _) := Code.program D []
+  Defs.wf D' && D'.any (·.c.part? == some `g) && Defs.uncut D == []
+#guard
+  let dx : Tm .long .long := .arg (.prim domRow) (.var (A := .long) (B := .long) 1)
+  let D : Defs := [⟨`g, [], [1], .long, .long, .join dx dx⟩]
+  (Code.program D []).1.length == 1
+#guard
+  let fx : Tm .long .long := .arg (.call `f none []) (.var (A := .long) (B := .long) 1)
+  let D : Defs := [⟨`g, [], [1], .long, .long, .join (.join fx fx) (.join (.var 1) (.comp (.var (A := .long) (B := .one) 1) (.top (A := .one) .id)))⟩,
+    ⟨`f, [], [0], .long, .long, .var 0⟩]
+  (Code.program D []).1.length == 2 && Defs.uncut D == [(`g, "parameter 1 read at two pairs of objects")]
+
+/-- The calls of `c` in `t`, its parts' included. -/
+meta partial def callsOf (c : Name) : Res → Nat
+  | ⟨_, _, t⟩ => (match t with | .call c' _ _ => if c' == c then 1 else 0 | _ => 0) + (t.parts.map (callsOf c)).sum
+
+-- a part read inside a cut one and once more outside (`q` in `f(q)` twice and `g(q)` once) is cut in a second round:
+-- `q` is computed once, so the numbered table calls `h` once
+#guard
+  let v : Tm .long .long := .var 1
+  let q : Tm .long .long := .arg (.call `h none []) v
+  let ap (c : Name) : Tm .long .long := .arg (.call c none []) q
+  let id' (c : Name) : Entry := ⟨c, [], [0], .long, .long, .var 0⟩
+  let D : Defs := [⟨`m, [], [1], .long, .long, .join (.join (ap `f) (ap `f)) (ap `g)⟩, id' `f, id' `g, id' `h]
+  let (D', _) := Code.program D []
+  Defs.wf D' && (D'.map fun e => callsOf `h ⟨_, _, e.t⟩).sum == 1 && Defs.uncut D' == []
+
 end Rel.Lang.TestHeld

@@ -168,8 +168,9 @@ theorem Defs.unpart_tab {δ : Callee} : ∀ {D : Defs}, Callee.Tab δ D → Call
   | e :: ds, h => by
     obtain ⟨he, hds⟩ := List.forall_mem_cons.1 h
     have hds' := Defs.unpart_tab hds
-    exact List.forall_mem_cons.2 ⟨fun ss => (he ss).trans (Tm.unfold_den ⟨(Val.args e.ks ss).v, δ⟩
-      (fun e' h' => hds' e' (List.mem_filter.1 h').1) e.t).symm, hds'⟩
+    refine List.forall_mem_cons.2 ⟨fun ss => (he ss).trans ?_, hds'⟩
+    exact (Tm.unfold_den (D := (Defs.unpart ds).filter (·.c.part?.isSome)) (ok := fun _ {_ _} _ _ => true)
+      ⟨(Val.args e.ks ss).v, δ⟩ (fun e' h' => hds' e' (List.mem_filter.1 h').1) e.t).symm
 
 /-- The table a numbered one was made from: slots put back, then cut parts, the derived entries left out. -/
 def Defs.unnumber (D : Defs) : Defs := D.unslot.unpart.filter (·.c.part?.isNone)
@@ -179,8 +180,9 @@ def Defs.unnumber (D : Defs) : Defs := D.unslot.unpart.filter (·.c.part?.isNone
     back is `S` planned. `N`'s own meaning then reads `S` and the planned `S` entry by entry, the premises of each `d.den`. -/
 theorem Defs.emit_tab {N S : Defs} (hN : Defs.wf N = true) (hS : S.WF) (h : N.unnumber = S.planAt.tests cd) :
     Callee.Tab (Defs.den N) S.planAt ∧ Callee.Tab (Defs.den N) S :=
-  have hT := (Defs.tests_tab (Defs.planAt_WF hS)).1 (h ▸ fun e he =>
-    Defs.unpart_tab (Defs.unslot_tab (Defs.den_get hN)) e (List.mem_filter.1 he).1)
+  have hU : Callee.Tab (Defs.den N) N.unnumber := fun e he =>
+    Defs.unpart_tab (Defs.unslot_tab (Defs.den_get hN)) e (List.mem_filter.1 he).1
+  have hT := (Defs.tests_tab (Defs.planAt_WF hS)).1 (h ▸ hU)
   ⟨hT, (Defs.planAt_tab hS).1 hT⟩
 
 /-! ### The planner's functions whose match has no equation lemmas
@@ -284,6 +286,9 @@ def Tm.testMeetT (cd : CallDem) (side : Bool) : {A B : Obj} → Tm A B → Optio
       · rename_i u; show some u.1 = dite _ _ _; rw [dif_pos rfl]
   rw [← this]; unfold Tm.testOne; cases t.testMeet cd side <;> rfl
 
+-- the comparison `Defs.read` is stated with: core's on names does not reduce in an importing module (`nameEq`)
+attribute [local instance 10000] instDecidableEqName_rel
+
 /-! `cbv` reads a table entry by entry by these: `Defs.dem` and `Defs.slots` unfold to a list of held values applied to
 the key, and where that list rewrites, `cbv` types the application by `Calls` not unfolded and keeps a loose variable. -/
 
@@ -308,7 +313,10 @@ the key, and where that list rewrites, `cbv` types the application by `Calls` no
       if h : e.c = c ∧ e.os = os ∧ e.A = A ∧ e.B = B then
         h.2.2.1 ▸ h.2.2.2 ▸ if e.c.slot?.isSome && e.ks.isEmpty && e.t.fv.isEmpty then some (e.t.unslot (Defs.slots ds) false) else none
       else Defs.slots ds c os A B := by
-  rw [Defs.slots, Defs.read_cons]; rfl
+  rw [Defs.slots, Defs.read_cons]
+  by_cases h : e.c = c ∧ e.os = os ∧ e.A = A ∧ e.B = B
+  · obtain ⟨rfl, rfl, rfl, rfl⟩ := h; simp only [and_self, dif_pos]; rfl
+  · simp only [dif_neg h]; rfl
 
 attribute [cbv_opaque] Defs.dem Defs.slots
 
@@ -331,6 +339,8 @@ meta def objArgs : Simproc := fun e => do
 
 cbv_simproc ↓ demObjs (Dem.cd _ _ _ _ _) := objArgs
 cbv_simproc ↓ slotObjs (Defs.slots _ _ _ _ _) := objArgs
+-- an entry rebuilt from another's fields: `cbv` rewrites no field a later one's type names
+cbv_simproc ↓ entryObjs (Entry.mk _ _ _ _ _ _) := objArgs
 
 /-- Terms of two constructors are not equal, whatever their objects. -/
 theorem Tm.idx_ne {A B A' B' : Obj} {s : Tm A B} {t : Tm A' B'} (h : s ≍ t) (hA : A = A') (hB : B = B')
