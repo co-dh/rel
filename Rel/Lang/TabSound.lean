@@ -302,6 +302,39 @@ meta def reduceMatch : Simproc := fun e => do
 
 cbv_simproc ↓ reduceMatches (_) := reduceMatch
 
+open Lean Meta Sym.Simp in
+/-- `(f a).1` with `a` evaluated, for an `f` that returns a term with its evidence about `a` (`Tm.closeProd`): the
+    evidence's type names `a`, so `cbv`, which rewrites no argument a type names, would match on `a` unevaluated. The
+    term's own type does not name `a`. -/
+meta def fstArgs : Simproc := fun e => do
+  let .app _ c := e | return .rfl
+  let f := c.getAppFn
+  let as := c.getAppArgs
+  let rec named (β : Lean.Expr) (k : Nat := 0) : Bool := match β with
+    | .forallE _ α β _ => α.hasLooseBVar k || named β (k + 1)
+    | _ => false
+  let mut ty ← inferType f
+  for (a, i) in as.zipIdx do
+    let .forallE n α β _ ← whnfD ty | return .rfl
+    ty := β.instantiate1 a
+    -- an argument a later one's type names (an object) stays
+    if α.isSort || (← isProp α) || named β then continue
+    let .step a' h .. ← simp a | continue
+    let g ← withLocalDeclD n α fun x => do mkLambdaFVars #[x] (← mkAppM ``PSigma.fst #[mkAppN f (as.setIfInBounds i x)])
+    return .step (← Sym.shareCommon (g.beta #[a'])) (← mkCongrArg g h)
+  return .rfl
+
+cbv_simproc ↓ fstArg (PSigma.fst _) := fstArgs
+
+open Lean Meta Sym.Simp in
+/-- A numeral of `USize` as the emitter prints it. -/
+meta def usizeLit : Simproc := fun e => do
+  let (``OfNat.ofNat, #[_, n, _]) := e.getAppFnArgs | return .rfl
+  let e' ← Sym.shareCommon (mkApp (mkConst ``USize.ofNat) n)
+  return .step e' (← mkEqRefl e')
+
+cbv_simproc ↓ usizeLits ((OfNat.ofNat _ : USize)) := usizeLit
+
 -- the equation lemmas `cbv` rewrites the planner by, generated here once: an importer would generate them per module
 open Lean Meta in
 run_meta do

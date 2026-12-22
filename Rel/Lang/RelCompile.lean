@@ -1970,10 +1970,14 @@ meta def entryE (e : Entry) : MetaM Lean.Expr := do
   return mkAppN (mkConst ``Entry.mk) #[toExpr e.c, ← mkListLit (mkConst ``Obj) (e.os.map Expand.oE), toExpr e.ks, Expand.oE e.A,
     Expand.oE e.B, ← ofExcept ((Expand.tmE e.t).run' {})]
 
-/-- What the terms of a program were planned against: `S` its source table, each entry with its text, and the
-    definitions whose plan `closeRes` ran on their source's universe, whose run is that universe's part of them. -/
+/-- What the terms of a program were planned against: `S` its source table, each entry as its source writes it and as
+    the emitter prints it, `ts` each definition's term as printed, and the definitions whose plan `closeRes` ran on
+    their source's universe, whose run is that universe's part of them.
+    The printed text is the one planned: it names no object (`abbrev N := Obj.long`), so `cbv` compares objects as
+    values, and the plan's value is the emitted term. The kernel checks it is the source's, by unfolding. -/
 structure SrcTab where
-  S : List (Entry × Lean.Expr) := []
+  S : List (Lean.Expr × Lean.Expr) := []
+  ts : List (String × Lean.Expr) := []
   closed : List String := []
 
 /-- The entries of a read table `l` (`n.d.defs`: `::`, `++` and callees' tables), each text once, at its last place. -/
@@ -2030,7 +2034,7 @@ meta def planRun (n : Name) (r : Expand.Read) (lean : String → Option Name) : 
   let S := more ++ S
   let P := Defs.planAt (S.map (·.1))
   let cd := P.dem
-  let onUni ← IO.mkRef []
+  let (onUni, ts) := (← IO.mkRef [], ← IO.mkRef [])
   -- each definition on its own heartbeats, as `reifyAll` reads each: the reify before it spent the command's
   let ds ← ds.mapM fun (x, w) => withCurrHeartbeats do
     let some s := read.lookup x | return (x, w)
@@ -2041,6 +2045,7 @@ meta def planRun (n : Name) (r : Expand.Read) (lean : String → Option Name) : 
     let v ← unsafe evalExpr Res (mkConst ``Res) e
     unless v.1 == w.1 && v.2.1 == w.2.1 do
       throwError "#rel_compile: `{x}`: {s} is at {repr v.1} ⟶ {repr v.2.1}, the program reads it at {repr w.1} ⟶ {repr w.2.1}"
+    ts.modify ((x, ← ofExcept ((Expand.tmE v.2.2).run' {})) :: ·)
     let p : Res := ⟨v.1, v.2.1, Tm.plan P v.2.2⟩
     if (srcs.lookup x).isSome && p.2.2.dem (Dem.empty cd) [] then onUni.modify (x :: ·)
     let p ← match srcs.lookup x with
@@ -2061,7 +2066,8 @@ meta def planRun (n : Name) (r : Expand.Read) (lean : String → Option Name) : 
     if io.any (fun | .output _ _ _ _ _ _ _ k => k == some (Parse.constOf n x) | _ => false) then
       throwError "#rel_compile: `{x}` is output whole, but its term needs keys: write the universe of its source \
         before it (`X.U ≫ …`)"
-  return ((ds, pr, cs, th, objs, os, io, ks ++ kd, dens, srcs, P.tests cd), { S, closed := ← onUni.get })
+  return ((ds, pr, cs, th, objs, os, io, ks ++ kd, dens, srcs, P.tests cd),
+    { S := ← S.mapM fun (e, x) => return (x, ← entryE e), ts := ← ts.get, closed := ← onUni.get })
 
 /-- `e`'s value `v` by `cbv`, with `e = v`: each function by its equation lemmas, never by the kernel unfolding a
     recursion. A side alone, never `l = r`: on an equation `cbv` spends the budget comparing the sides. -/
@@ -2083,17 +2089,14 @@ meta def addSound (n : Name) (ds : List (String × Option Name)) (src : SrcTab) 
       throwError "{c}: loose bound variables: type {ty.looseBVarRange}, value {v.looseBVarRange}"
     withOptions (Elab.async.set · false) <| addDecl <| .thmDecl { name := c, levelParams := [], type := ty, value := v }
   let entry := mkConst ``Entry
-  let es := src.S.map (·.2)
-  let S ← mkListLit entry es
+  let (es, vs) := src.S.unzip
+  let S ← mkListLit entry vs
   -- each body's `WF`: a definition's `n.d.wf`, a family's or a printed term's node by node
-  let srcs := src.S.foldl (init := ({} : NameMap Src)) fun m (_, e) => match e.appArg!.getAppFn.constName? with
-    | some s => m.insert s { s, src := s }
-    | none => m
   let wfP ← withLocalDeclD `e entry fun e => do
     mkLambdaFVars #[e] (mkApp3 (mkConst ``Tm.WF) (mkApp (mkConst ``Entry.A) e) (mkApp (mkConst ``Entry.B) e) (mkApp (mkConst ``Entry.t) e))
   let hS ← forallEntries wfP (fun e => do
     let #[_, _, _, A, B, t] := e.getAppArgs | throwError "{e} is no entry"
-    wfProof srcs (mkApp3 (mkConst ``Tm.WF) A B t)) S
+    wfProof {} (mkApp3 (mkConst ``Tm.WF) A B t)) (← mkListLit entry es)
   let hS ← mkExpectedTypeHint hS (mkApp (mkConst ``Defs.WF) S)
   let P := mkApp (mkConst ``Defs.planAt) S
   let defs := mkConst ``Defs
@@ -2107,7 +2110,7 @@ meta def addSound (n : Name) (ds : List (String × Option Name)) (src : SrcTab) 
   let testsOf (D : Lean.Expr) : MetaM Lean.Expr := return mkApp2 (mkConst ``Defs.tests) (mkApp (mkConst ``Defs.dem) D) D
   -- `l = r` from both values
   let join (l r a b ha hb : Lean.Expr) : MetaM Lean.Expr := do
-    unless ← withReducible (isDefEq a b) do throwError "the emitted term's value is not the plan's: {a} against {b}"
+    unless ← withReducibleAndInstances (isDefEq a b) do throwError "the emitted term's value is not the plan's: {a} against {b}"
     mkExpectedTypeHint (← mkEqTrans ha (← mkEqSymm (← mkExpectedTypeHint hb (← mkEq r a)))) (← mkEq l r)
   let U := mkApp (mkConst ``Defs.unnumber) N
   let (a, ha) ← cbvVal U
@@ -2119,7 +2122,8 @@ meta def addSound (n : Name) (ds : List (String × Option Name)) (src : SrcTab) 
   let mut bad := []
   let mut good := []
   let try' {α : Type} (x : String) (m : MetaM α) : MetaM (Except (String × MessageData) α) :=
-    tryCatchRuntimeEx (.ok <$> m) fun ex => return .error (x, ex.toMessageData)
+    -- each on its own heartbeats, as `reifyAll` reads each
+    tryCatchRuntimeEx (.ok <$> withCurrHeartbeats m) fun ex => return .error (x, ex.toMessageData)
   for ((x, d?), i) in ds.zipIdx do
     let c ← try' x do
       let some d := d? | throwError "no Lean definition of its name"
@@ -2138,12 +2142,13 @@ meta def addSound (n : Name) (ds : List (String × Option Name)) (src : SrcTab) 
             -- one key may be written with an object by its name and by its value
             let some j ← (es.idxOf? e).elim (es.toArray.findIdxM? fun e' => withReducible (isDefEq e' e)) (pure ∘ some)
               | throwError "{e} is no entry of the program's table"
-            let mem ← (es.take j).foldrM (init := ← mkAppOptM ``List.mem_cons_self #[entry, es.getD j e, ← mkListLit entry (es.drop (j + 1))])
-              fun y p => mkAppOptM ``List.mem_cons_of_mem #[entry, y, es.getD j e, none, p]
-            mkExpectedTypeHint (mkApp2 hT (es.getD j e) mem) (mkApp has e)) (mkConst (s.getPrefix ++ `defs))
+            let v := vs.getD j e
+            let mem ← (vs.take j).foldrM (init := ← mkAppOptM ``List.mem_cons_self #[entry, v, ← mkListLit entry (vs.drop (j + 1))])
+              fun y p => mkAppOptM ``List.mem_cons_of_mem #[entry, y, v, none, p]
+            mkExpectedTypeHint (mkApp2 hT v mem) (mkApp has e)) (mkConst (s.getPrefix ++ `defs))
           mkLambdaFVars #[ρ, hT] (mkAppN (mkConst den.name) #[S, ρ, hS, hT, sub])
-      let some (_, l, X) := (← forallTelescope den.type fun _ b => pure b).eq? | throwError "{d ++ `den} states no equation"
-      let #[_, A, B, _] := l.getAppArgs | throwError "the left side of {d ++ `den} is no `Tm.den ρ t`"
+      let some t := src.ts.lookup x | throwError "{d} was run from no term of its own"
+      let some (_, _, X) := (← forallTelescope den.type fun _ b => pure b).eq? | throwError "{d ++ `den} states no equation"
       -- the term the program runs for `c`, the `i`th of `n.proof.terms`, with its membership there
       let rec at_ (l : Lean.Expr) : Nat → MetaM (Lean.Expr × Lean.Expr)
         | 0 => do
@@ -2154,14 +2159,16 @@ meta def addSound (n : Name) (ds : List (String × Option Name)) (src : SrcTab) 
           let (a, h) ← at_ l j
           return (a, mkAppN (mkConst ``List.mem_cons_of_mem [0]) #[res, y, a, l, h])
       let (r, mem) ← at_ terms i
-      let nt := r.appArg!.appArg!
-      return (x, A, B, s, X, hd, mkApp2 (← mkAppM ``And.left #[mkConst (pn ++ `shares)]) r mem, nt)
+      -- its objects as the emitter prints them, as the planned term's are
+      let (``Sigma.mk, #[_, _, A, r']) := r.getAppFnArgs | throwError "{r} is no term with its objects"
+      let (``Sigma.mk, #[_, _, B, nt]) := r'.getAppFnArgs | throwError "{r} is no term with its objects"
+      return (x, A, B, t, X, hd, mkApp2 (← mkAppM ``And.left #[mkConst (pn ++ `shares)]) r mem, nt)
     match c with
     | .ok c => good := good ++ [c]
     | .error e => bad := bad ++ [e]
   let sh := mkConst (pn ++ `shares)
   let tm (A B : Lean.Expr) := mkApp2 (mkConst ``Tm) A B
-  let planOf (A B : Lean.Expr) (s : Name) (D : Lean.Expr) := mkAppN (mkConst ``Tm.plan) #[D, A, B, mkConst s]
+  let planOf (A B t D : Lean.Expr) := mkAppN (mkConst ``Tm.plan) #[D, A, B, t]
   -- several definitions at a time, as one tuple: `cbv` keeps its values for one call only, so the bodies and slots
   -- their terms share are read once
   for (cs, g) in (good.toChunks 16).zipIdx do
