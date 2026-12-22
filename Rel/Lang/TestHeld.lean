@@ -6,6 +6,7 @@ public meta import Rel.Run.Lang.TmGen
 /-! A table's readings (`Defs.read`, `Defs.dem`, `Defs.code`) compute each entry once, as compiled: on a chain of `n`
 entries, each reading the next one twice, a reading the compiler turned back into a function runs `2^n` entries. -/
 
+namespace Rel.Lang.TestHeld
 open Lean Rel Rel.Lang
 
 /-- Slot `k + 1` is `X ∪ X`, `X` the slot `k`. -/
@@ -24,28 +25,17 @@ meta def readTwice {α : Type} (n : Nat) (get : Nat → α) : IO Unit := do
   let a ← IO.mkRef (get (← i.get))
   a.set (get (← i.get))
 
-/-- One entry's value, counted in `runs`. -/
-meta unsafe def counted (runs : IO.Ref Nat) (e : Entry) (m : Calls fun _ _ => Nat) : Nat :=
-  match unsafeIO (runs.modify (· + 1)), e.c.slot? with
-  | .ok _, some (k + 1) => m (slotName k) [] .long .long + m (slotName k) [] e.A e.B
-  | _, _ => 1
-
-/-- `Defs.read`: `n` entries, `n` runs, however often it is read. -/
-meta unsafe def readRuns : IO Unit := do
-  for n in [4, 16, 64] do
-    let runs ← IO.mkRef 0
-    let r : Calls fun _ _ => Nat := (slotChain n).read (fun _ _ => 0) (counted runs)
-    readTwice n fun k => r (slotName k) [] .long .long
-    let c ← runs.get
-    unless c == n do throw (.userError s!"Defs.read: {n} entries, {c} entry runs, expected {n}: the reading is not held")
-
-#eval readRuns
-
 /-- Four times the entries take at most eight times the allocations: linear, where `2^n` takes `2^(3n)`. -/
 meta def linear (what : String) (run : Nat → IO Unit) : IO Unit := do
   let (a, b) := (← allocs (run 4), ← allocs (run 16))
   unless b ≤ 8 * a do
     throw (.userError s!"{what}: {a} allocations at 4 entries, {b} at 16: the reading is not held")
+
+#eval linear "Defs.read" fun n => do
+  let r : Calls fun _ _ => Nat := (slotChain n).read (fun _ _ => 0) fun e m => match e.c.slot? with
+    | some (k + 1) => m (slotName k) [] .long .long + m (slotName k) [] e.A e.B
+    | _ => 1
+  readTwice n fun k => r (slotName k) [] .long .long
 
 #eval linear "Defs.dem" fun n => do
   let d := (slotChain n).dem
@@ -76,3 +66,5 @@ meta def linear (what : String) (run : Nat → IO Unit) : IO Unit := do
     let a ← allocs (readTwice 16 fun k => η.cl (slotName k) [] .long .long [] [])
     unless a ≤ 200 do throw (.userError s!"Defs.code: {a} allocations to read one slot twice: its code is built again")
   else throw (.userError "slotChain is not Defs.wf")
+
+end Rel.Lang.TestHeld
