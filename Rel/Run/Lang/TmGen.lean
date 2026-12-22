@@ -1427,12 +1427,15 @@ def Code.sharePre (D : Defs) (ds : List Res) : Defs × List Res :=
     let rk {A B : Obj} (i : Nat) (t : Tm A B) (l : Expand.Lits) : Option Lean.Expr := match t with
       | .comp .. => if i < D.length then ((Expand.tmE (t.headPart t.facts).2.2).run l).toOption.map (·.1) else none
       | _ => none
+    -- `bv` and the root key read once per body, outside the selector `rebr` calls at every chain
     let (l, n, _) := ((List.range bs.length).zip bs).foldl (fun s (i, ks, ⟨_, _, t⟩) =>
-      ((Tm.rebr (fun {_ _} u => Tm.preCount D hw fm cf cd i ks t.bv (rk i t s.1) u) (fresh t) (Tm.id (A := .one))
+      let bv := t.bv; let r := rk i t s.1
+      ((Tm.rebr (fun {_ _} u => Tm.preCount D hw fm cf cd i ks bv r u) (fresh t) (Tm.id (A := .one))
         false t).run.run s).2) ({}, {}, 0)
     -- `rebr` fails only where its `k` is read, and `fresh t` is read nowhere in `t`: the body kept as it is there
     let go {A B : Obj} (i : Nat) (ks : List Nat) (t : Tm A B) : StateM Expand.Lits (Tm A B) := do
-      let r ← (Tm.rebr (fun {_ _} u => Tm.preSel D hw fm cf cd n i ks t.bv u) (fresh t) (Tm.id (A := .one)) false t).run
+      let bv := t.bv
+      let r ← (Tm.rebr (fun {_ _} u => Tm.preSel D hw fm cf cd n i ks bv u) (fresh t) (Tm.id (A := .one)) false t).run
       return (r.map (·.1)).getD t
     ((do
       let D' ← ((List.range D.length).zip D).mapM fun (i, e) => do return { e with t := ← go i e.ks e.t }
