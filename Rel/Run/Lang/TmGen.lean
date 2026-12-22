@@ -1169,8 +1169,9 @@ end Expand
 /-! ### The program's table: each closed part of a program computed once, as a slot entry -/
 
 /-- The table numbered so far (newest first, slots and definitions) with its demand bits (`Defs.dem`, extended by each
-    entry, not read again at each node), the slot of each closed part by its key (`tmE`), and the column texts written. -/
-abbrev Shares := Defs × List (Held fun _ _ => DemFn) × Std.HashMap Lean.Expr Nat × Expand.Lits
+    entry, not read again at each node), the slot of each closed part and its objects by its key (`tmE`),
+    and the column texts written. -/
+abbrev Shares := Defs × List (Held fun _ _ => DemFn) × Std.HashMap Lean.Expr (Nat × Obj × Obj) × Expand.Lits
 
 /-- The table with one more entry. -/
 def Shares.push (e : Entry) : Shares → Shares := fun (D, d, s) => (e :: D, Held.push Entry.demFn e d, s)
@@ -1179,14 +1180,14 @@ def Shares.push (e : Entry) : Shares → Shares := fun (D, d, s) => (e :: D, Hel
     entry `(slotName k, [], [], A, B, t)`, `k` the table's length, so no two slots share a name. -/
 def Tm.numberSlot {A B : Obj} (t : Tm A B) : StateM Shares (Tm A B) := fun (D, d, m, l) =>
   if !Tm.closed (Held.dem d) t then (t, D, d, m, l) else
-  let new (m : Std.HashMap Lean.Expr Nat) (l : Expand.Lits) : Tm A B × Shares :=
+  let new (m : Std.HashMap Lean.Expr (Nat × Obj × Obj)) (l : Expand.Lits) : Tm A B × Shares :=
     (.slot D.length, Shares.push ⟨slotName D.length, [], [], A, B, t⟩ (D, d, m, l))
   -- a part `tmE` cannot rebuild (a symbol, general or ALP payload) has no key: a slot of its own, never shared
   match (Expand.tmE t).run l with
   | .error _ => new m l
   | .ok (e, l) => match m[e]? with
-    | none => new (m.insert e D.length) l
-    | some k => if (Defs.find? D (slotName k) [] A B).isSome then (.slot k, D, d, m, l) else new m l
+    | some (k, X, Y) => if X == A && Y == B then (.slot k, D, d, m, l) else new m l
+    | none => new (m.insert e (D.length, A, B)) l
 
 /-- `numberSlot` but where `hd` keeps the node as it is: at the head of a spine the head and the earlier arguments
     are each a function of the arguments still to come (`Tm.argGen`), no closed part however closed it reads, and a

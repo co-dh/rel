@@ -58,6 +58,15 @@ meta def linear (what : String) (run : Nat → IO Unit) : IO Unit := do
     readTwice n fun k => η.cl (slotName k) [] .long .long [] []
   else throw (.userError "slotChain is not Defs.wf")
 
+-- `Pre.demBits`: asking 100 variables' bits walks the term no more often than asking one
+#eval show IO Unit from do
+  let x : Pre := (List.range 300).foldl (fun x _ => .conv x) (.var {} 7 (.base "ℕ") (.base "ℕ") (some false))
+  let ask (n : Nat) : IO Unit := do
+    let d := x.demBits
+    for k in List.range n do discard <| IO.mkRef (d k)
+  let (a, b) := (← allocs (ask 1), ← allocs (ask 100))
+  unless b ≤ a + 5000 do throw (.userError s!"Pre.demBits: {a} allocations to ask one bit, {b} to ask 100: the list is not held")
+
 -- the second read of a slot's code runs no entry
 #eval show IO Unit from do
   let D := slotChain 16
