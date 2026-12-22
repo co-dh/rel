@@ -2098,8 +2098,12 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
   let plan := rel_compile.plan.get (← getOptions) || (← IO.getEnv "REL_PLAN_ALL").isSome
   -- each relation definition as its term `prog.d.s` with `d.den` (`Tm.plan_den`), read before the program runs;
   -- under `rel_compile.plan` the program runs `(prog.d.s).plan` (`planRun`), else the read's term
-  let run (keep : List Name) (gaps : IO.Ref (List (Name × MessageData))) (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
-    gaps.set (← Reify.reifyAll n ps r.2.2.2.2.1 keep)
+  let run (keep : List Name) (gaps : IO.Ref (List (Name × MessageData))) (n : Name) (objs : MetaM Objs) (r : Expand.Read) :
+      MetaM Expand.Read := do
+    let (ds, pr, cs, th, _, os, io, ks, dens, srcs, D) := r
+    let objs ← objs
+    let r := (ds, pr, cs, th, objs, os, io, ks, dens, srcs, D)
+    gaps.set (← Reify.reifyAll n ps objs keep)
     -- on its own heartbeats, as each read is: the reads' sum is no cost of the plan
     if plan then withCurrHeartbeats (Reify.planRun n r (Reify.leanOf keep)) else pure r
   let compile (keep : List Name) : CommandElabM Bool := do

@@ -1181,6 +1181,15 @@ def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
     if let .«theorem» .. := decl then siblings := (c, sig) :: siblings
   unless unproved.isEmpty do throwError "{"\n".intercalate unproved}"
 
+/-- The resolver of the program `h` read for `n` (scope `ns`, `os` open): `n`'s own, or the scope `h` was declared in. -/
+def resOf (env : Environment) (opts : Options) (reg : Expand.Registry) (n ns : Name) (os : List OpenDecl) (h : Name) :
+    String → Found :=
+  -- a re-read sees the scope `define` saw, where the constants under `n` were not yet declared
+  if h == n then (resolverAt env opts reg ns os n.isPrefixOf).1 else
+  match reg.progs.find? (·.1 == h) with
+  | some (_, ns, os) => (resolverAt env opts reg ns os).1
+  | none => fun _ => .none
+
 /-- Read `prog` as the program `n`, whose scope is `ns` with `os` open, after the programs `homes` it reads. -/
 def readAt (n : Name) (prog : Program) (homes : List Name) (ns : Name) (os : List OpenDecl) :
     CommandElabM Expand.Read := do
@@ -1188,12 +1197,7 @@ def readAt (n : Name) (prog : Program) (homes : List Name) (ns : Name) (os : Lis
   let opts ← getOptions
   let reg := Expand.relRegistry.getState env
   let progs ← homes.mapM fun m => return (m, ← programOf m)
-  let resOf (h : Name) : String → Found :=
-    -- a re-read sees the scope `define` saw, where the constants under `n` were not yet declared
-    if h == n then (resolverAt env opts reg ns os n.isPrefixOf).1 else
-    match reg.progs.find? (·.1 == h) with
-    | some (_, ns, os) => (resolverAt env opts reg ns os).1
-    | none => fun _ => .none
+  let resOf := resOf env opts reg n ns os
   let calls ← liftTermElabM reg.call?
   let seen (c : Name) := !n.isPrefixOf c
   match ← liftTermElabM (Expand.read (fun c => if seen c then calls c else none) progs prog n resOf
@@ -1760,7 +1764,7 @@ end LeanOut
     comment `stx[0]`, when written, is `n`'s. -/
 def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × Nat)) (more : List Name := [])
     (scope : Option (Name × List OpenDecl) := none) (sites : List (String × Syntax) := [])
-    (run : Name → Expand.Read → MetaM Expand.Read := fun _ r => pure r) : CommandElabM Unit := do
+    (run : Name → MetaM Objs → Expand.Read → MetaM Expand.Read := fun _ _ r => pure r) : CommandElabM Unit := do
   let n := (← getCurrNamespace) ++ id.getId
   let (ns, os) := scope.getD (← getCurrNamespace, ← getOpenDecls)
   liftTermElabM do
@@ -1785,7 +1789,9 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
   let one := match (resolverAt env opts reg ns os).1 "1" with | .ext e => [e.const] | _ => []
   let homes := (reg.progs.toList.map (·.1)).filter ((more ++ homesOf reg (one ++ used)).contains ·)
   -- `run`: the terms that run, from the read (`#rel_compile`: each definition's `(n.d.s).plan`)
-  let r ← liftTermElabM (run n (← withRef stx (readAt n prog homes ns os)))
+  -- `run` reads the objects from the declarations (`Expand.objsOf`), not from the read
+  let progs ← homes.mapM fun m => return (m, ← programOf m)
+  let r ← liftTermElabM (run n (Expand.objsOf progs prog n (resOf env opts reg n ns os)) (← withRef stx (readAt n prog homes ns os)))
   let thms := r.2.2.2.1
   let inScope := reg.thms.filterMap fun (c, sig) =>
     match c with
